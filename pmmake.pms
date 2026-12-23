@@ -1,0 +1,28 @@
+# Z-Studio project definition for PascalMake (pmmake).
+# Source: src/zstudio.lpr; generated project file: src/zstudio.lpi.
+# All paths are relative to this script; no drive letters or machine paths.
+
+defaults begin
+  kind        = lcl;
+  apptype     = gui;
+  optimize    = 2;
+  debuginfo   = on;
+  modes       = Debug, Release;
+  defaultmode = Release;
+  unitpath    = 'src';
+  output      = 'bin';
+  intdir      = 'Temp\dcu\ZStudio';
+  emitpaths   = off;
+  scan        = off;
+end
+
+project ZStudio begin
+  kind   = lcl;
+  source = 'src\zstudio.lpr';
+  unit   = 'src\zstudio.util.pas',
+           'src\zstudio.catalog.pas',
+           'src\zstudio.config.pas',
+           'src\zstudio.main.pas',
+           'src\zstudio.detail.pas',
+           'src\zstudio.settings.pas';
+end

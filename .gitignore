@@ -1,0 +1,27 @@
+# Lazarus / FPC build outputs
+/bin/
+/Temp/
+/src/Temp/
+lib/
+*.ppu
+*.o
+*.or
+*.exe
+*.dll
+*.a
+*.compiled
+
+# Local settings and test outputs
+/config/local.json
+zstudio.local.json
+*.local.json
+*.log
+*.bmp
+
+# Editor / OS noise
+.idea/
+.vscode/
+__history/
+__recovery/
+.DS_Store
+Thumbs.db
