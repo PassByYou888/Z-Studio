@@ -5,133 +5,211 @@ unit ZStudio.Config;
 interface
 
 uses
-  SysUtils, Classes, IniFiles, Process, ShellApi, Windows, ZStudio.Util;
+  SysUtils, Classes, IniFiles, Process, ShellApi, FileUtil,
+  {$IFDEF MSWINDOWS}Windows,{$ENDIF}
+  ZStudio.Util;
 
 type
+  TZStudioMode = (zmGui, zmCheck, zmList, zmSearch, zmLaunch, zmRunRepo,
+    zmDownloadRepo, zmDownloadModel, zmImportKb, zmSmoke);
+
   TZStudioOptions = record
-    CatalogOverride: string;
+    Mode: TZStudioMode;
+    DbOverride: string;
+    SeedDbOverride: string;
     DemoRootOverride: string;
+    InstallRootOverride: string;
+    ModelsRootOverride: string;
+    KnowledgeRootOverride: string;
+    PmmakeOverride: string;
+    ModelscopeOverride: string;
     OutFile: string;
     ShotDir: string;
-    Smoke: Boolean;
-    Check: Boolean;
-    ListMode: Boolean;
-    Launch: Boolean;
-    LaunchKey: string;
+    Query: string;
+    Kind: string;
+    Category: string;
+    Target: string;
+    IncludePattern: string;
+    Limit: Integer;
+    AllowBuild: Boolean;
+    Force: Boolean;
+    ResetDb: Boolean;
+  end;
+
+  TZStudioPaths = record
+    DemoRoot: string;
+    InstallRoot: string;
+    ModelsRoot: string;
+    KnowledgeRoot: string;
+    PmmakeExe: string;
+    ModelscopeExe: string;
   end;
 
 var
   GOptions: TZStudioOptions;
 
 procedure ResetOptions(var Options: TZStudioOptions);
-function FindCatalogFile(const OverridePath: string): string;
-function BaseDirForCatalog(const CatalogFile: string): string;
-function AssetPathFor(const CatalogFile, RelImage: string): string;
+function LocalAppDir: string;
 function SettingsFilePath: string;
-function LoadSettingsDemoRoot: string;
-function SaveSettingsDemoRoot(const Root: string): Boolean;
-function ResolveDemoRoot(const CliOverride: string): string;
-function ExePathFor(const DemoRoot, LocalExe: string): string;
-function LaunchProcess(const ExePath: string; out PID: Integer; out ErrMsg: string): Boolean;
+function FindSeedDb(const OverridePath: string): string;
+function EnsureDatabase(var Options: TZStudioOptions): string;
+function BaseDirForDb(const DbFile: string): string;
+function AssetPathFor(const DbFile, RelImage: string): string;
+function LoadSettings: TZStudioPaths;
+function SaveSettings(const Paths: TZStudioPaths): Boolean;
+function ResolvePaths(const Options: TZStudioOptions): TZStudioPaths;
+function LaunchDetached(const ExePath, WorkDir: string; out PID: Integer; out ErrMsg: string): Boolean;
 function OpenExternalUrl(const URL: string): Boolean;
+function OpenFolder(const Dir: string): Boolean;
 
 implementation
 
 procedure ResetOptions(var Options: TZStudioOptions);
 begin
-  Options.CatalogOverride := '';
-  Options.DemoRootOverride := '';
-  Options.OutFile := '';
-  Options.ShotDir := '';
-  Options.Smoke := False;
-  Options.Check := False;
-  Options.ListMode := False;
-  Options.Launch := False;
-  Options.LaunchKey := '';
+  FillChar(Options, SizeOf(Options), 0);
+  Options.Mode := zmGui;
+  Options.Limit := 100;
+  Options.AllowBuild := True;
 end;
 
-function FindCatalogFile(const OverridePath: string): string;
-var
-  ExeDir, ParentDir, Cwd, Candidate: string;
-begin
-  if Trim(OverridePath) <> '' then
-    Exit(ExpandFileName(OverridePath));
-  ExeDir := ExcludeTrailingPathDelimiter(ExtractFileDir(ParamStr(0)));
-  Candidate := IncludeTrailingPathDelimiter(ExeDir) + 'data' + PathDelim + 'catalog.json';
-  if FileExists(Candidate) then
-    Exit(Candidate);
-  ParentDir := ExcludeTrailingPathDelimiter(ExtractFileDir(ExeDir));
-  Candidate := IncludeTrailingPathDelimiter(ParentDir) + 'data' + PathDelim + 'catalog.json';
-  if FileExists(Candidate) then
-    Exit(Candidate);
-  Cwd := ExcludeTrailingPathDelimiter(GetCurrentDir);
-  Candidate := IncludeTrailingPathDelimiter(Cwd) + 'data' + PathDelim + 'catalog.json';
-  if FileExists(Candidate) then
-    Exit(Candidate);
-  Result := IncludeTrailingPathDelimiter(ExeDir) + 'data' + PathDelim + 'catalog.json';
-end;
-
-function BaseDirForCatalog(const CatalogFile: string): string;
-var
-  Dir: string;
-begin
-  Dir := ExcludeTrailingPathDelimiter(ExtractFileDir(CatalogFile));
-  if SameText(ExtractFileName(Dir), 'data') then
-    Result := ExcludeTrailingPathDelimiter(ExtractFileDir(Dir))
-  else
-    Result := Dir;
-end;
-
-function AssetPathFor(const CatalogFile, RelImage: string): string;
-begin
-  if Trim(RelImage) = '' then
-    Exit('');
-  Result := IncludeTrailingPathDelimiter(BaseDirForCatalog(CatalogFile)) + NormalizeSlashes(RelImage);
-end;
-
-function SettingsFilePath: string;
+function LocalAppDir: string;
 var
   Base: string;
 begin
   Base := SysUtils.GetEnvironmentVariable('LOCALAPPDATA');
   if Base = '' then
     Base := GetAppConfigDir(False);
-  Base := ExcludeTrailingPathDelimiter(Base);
-  Result := IncludeTrailingPathDelimiter(IncludeTrailingPathDelimiter(Base) + 'ZStudio') + 'settings.ini';
+  Result := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(Base) + PathDelim + 'ZStudio');
 end;
 
-function LoadSettingsDemoRoot: string;
+function SettingsFilePath: string;
+begin
+  Result := LocalAppDir + 'settings.ini';
+end;
+
+function FindSeedDb(const OverridePath: string): string;
+var
+  ExeDir, ParentDir, Cwd, Candidate: string;
+begin
+  if Trim(OverridePath) <> '' then
+    Exit(ExpandFileName(OverridePath));
+  ExeDir := ExcludeTrailingPathDelimiter(ExtractFileDir(ParamStr(0)));
+  Candidate := IncludeTrailingPathDelimiter(ExeDir) + 'data' + PathDelim + 'zstudio.db';
+  if FileExists(Candidate) then
+    Exit(Candidate);
+  ParentDir := ExcludeTrailingPathDelimiter(ExtractFileDir(ExeDir));
+  Candidate := IncludeTrailingPathDelimiter(ParentDir) + 'data' + PathDelim + 'zstudio.db';
+  if FileExists(Candidate) then
+    Exit(Candidate);
+  Cwd := ExcludeTrailingPathDelimiter(GetCurrentDir);
+  Candidate := IncludeTrailingPathDelimiter(Cwd) + 'data' + PathDelim + 'zstudio.db';
+  if FileExists(Candidate) then
+    Exit(Candidate);
+  Result := IncludeTrailingPathDelimiter(ExeDir) + 'data' + PathDelim + 'zstudio.db';
+end;
+
+function EnsureDatabase(var Options: TZStudioOptions): string;
+var
+  Seed, TargetDir: string;
+begin
+  if Trim(Options.DbOverride) <> '' then
+    Result := ExpandFileName(Trim(Options.DbOverride))
+  else
+    Result := LocalAppDir + 'zstudio.db';
+  if (not FileExists(Result)) or Options.ResetDb or (FileUtil.FileSize(Result) = 0) then
+  begin
+    Seed := FindSeedDb(Options.SeedDbOverride);
+    if (not FileExists(Seed)) then
+      raise Exception.Create('Seed database not found: ' + Seed);
+    if SameText(ExpandFileName(Seed), ExpandFileName(Result)) then
+      Exit;
+    TargetDir := ExtractFileDir(Result);
+    if TargetDir <> '' then
+      ForceDirectories(TargetDir);
+    if FileExists(Result) then
+      SysUtils.DeleteFile(Result);
+    if not FileUtil.CopyFile(Seed, Result) then
+      raise Exception.Create('Cannot copy seed database to: ' + Result);
+  end;
+end;
+
+function BaseDirForDb(const DbFile: string): string;
+var
+  Dir: string;
+begin
+  Dir := ExcludeTrailingPathDelimiter(ExtractFileDir(ExpandFileName(DbFile)));
+  if SameText(ExtractFileName(Dir), 'data') then
+    Result := ExcludeTrailingPathDelimiter(ExtractFileDir(Dir))
+  else
+    Result := Dir;
+end;
+
+function AssetPathFor(const DbFile, RelImage: string): string;
+var
+  Rel: string;
+  Candidates: array[0..3] of string;
+  I: Integer;
+  ExeDir: string;
+begin
+  if Trim(RelImage) = '' then
+    Exit('');
+  Rel := NormalizeSlashes(RelImage);
+  if ExtractFileDrive(Rel) <> '' then
+    Exit(Rel);
+  ExeDir := ExcludeTrailingPathDelimiter(ExtractFileDir(ParamStr(0)));
+  Candidates[0] := IncludeTrailingPathDelimiter(BaseDirForDb(DbFile)) + Rel;
+  Candidates[1] := IncludeTrailingPathDelimiter(ExeDir) + Rel;
+  Candidates[2] := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(ExtractFileDir(ExeDir))) + Rel;
+  Candidates[3] := IncludeTrailingPathDelimiter(GetCurrentDir) + Rel;
+  for I := 0 to High(Candidates) do
+    if FileExists(Candidates[I]) then
+      Exit(Candidates[I]);
+  Result := Candidates[0];
+end;
+
+function LoadSettings: TZStudioPaths;
 var
   Ini: TIniFile;
 begin
-  Result := '';
+  Result.DemoRoot := '';
+  Result.InstallRoot := '';
+  Result.ModelsRoot := '';
+  Result.KnowledgeRoot := '';
+  Result.PmmakeExe := '';
+  Result.ModelscopeExe := '';
   if not FileExists(SettingsFilePath) then
     Exit;
   try
     Ini := TIniFile.Create(SettingsFilePath);
     try
-      Result := Trim(Ini.ReadString('paths', 'demo_root', ''));
+      Result.DemoRoot := Trim(Ini.ReadString('paths', 'demo_root', ''));
+      Result.InstallRoot := Trim(Ini.ReadString('paths', 'install_root', ''));
+      Result.ModelsRoot := Trim(Ini.ReadString('paths', 'models_root', ''));
+      Result.KnowledgeRoot := Trim(Ini.ReadString('paths', 'knowledge_root', ''));
+      Result.PmmakeExe := Trim(Ini.ReadString('tools', 'pmmake', ''));
+      Result.ModelscopeExe := Trim(Ini.ReadString('tools', 'modelscope', ''));
     finally
       Ini.Free;
     end;
   except
-    Result := '';
   end;
 end;
 
-function SaveSettingsDemoRoot(const Root: string): Boolean;
+function SaveSettings(const Paths: TZStudioPaths): Boolean;
 var
   Ini: TIniFile;
-  Dir: string;
 begin
   Result := False;
   try
-    Dir := ExtractFileDir(SettingsFilePath);
-    if Dir <> '' then
-      ForceDirectories(Dir);
+    ForceDirectories(LocalAppDir);
     Ini := TIniFile.Create(SettingsFilePath);
     try
-      Ini.WriteString('paths', 'demo_root', Trim(Root));
+      Ini.WriteString('paths', 'demo_root', Trim(Paths.DemoRoot));
+      Ini.WriteString('paths', 'install_root', Trim(Paths.InstallRoot));
+      Ini.WriteString('paths', 'models_root', Trim(Paths.ModelsRoot));
+      Ini.WriteString('paths', 'knowledge_root', Trim(Paths.KnowledgeRoot));
+      Ini.WriteString('tools', 'pmmake', Trim(Paths.PmmakeExe));
+      Ini.WriteString('tools', 'modelscope', Trim(Paths.ModelscopeExe));
       Result := True;
     finally
       Ini.Free;
@@ -141,29 +219,55 @@ begin
   end;
 end;
 
-function ResolveDemoRoot(const CliOverride: string): string;
+function FindOnPath(const ExeName: string): string;
+begin
+  Result := SysUtils.FileSearch(ExeName, SysUtils.GetEnvironmentVariable('PATH'));
+end;
+
+function ResolveOne(const Cli, EnvName, Saved, DefaultValue: string): string;
 var
-  EnvValue: string;
+  V: string;
 begin
-  if Trim(CliOverride) <> '' then
-    Exit(ExpandFileName(Trim(CliOverride)));
-  EnvValue := Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_DEMO_ROOT'));
-  if EnvValue <> '' then
-    Exit(ExpandFileName(EnvValue));
-  Result := LoadSettingsDemoRoot;
-  if Result <> '' then
-    Result := ExpandFileName(Result);
+  if Trim(Cli) <> '' then
+    Exit(ExpandFileName(Trim(Cli)));
+  V := Trim(SysUtils.GetEnvironmentVariable(EnvName));
+  if V <> '' then
+    Exit(V);
+  if Trim(Saved) <> '' then
+    Exit(ExpandFileName(Trim(Saved)));
+  Result := DefaultValue;
 end;
 
-function ExePathFor(const DemoRoot, LocalExe: string): string;
+function ResolvePaths(const Options: TZStudioOptions): TZStudioPaths;
+var
+  S: TZStudioPaths;
 begin
-  Result := '';
-  if (Trim(DemoRoot) = '') or (Trim(LocalExe) = '') then
-    Exit;
-  Result := IncludeTrailingPathDelimiter(ExpandFileName(Trim(DemoRoot))) + NormalizeSlashes(LocalExe);
+  S := LoadSettings;
+  Result.DemoRoot := ResolveOne(Options.DemoRootOverride, 'ZSTUDIO_DEMO_ROOT', S.DemoRoot, '');
+  Result.InstallRoot := ResolveOne(Options.InstallRootOverride, 'ZSTUDIO_INSTALL_ROOT', S.InstallRoot,
+    IncludeTrailingPathDelimiter(LocalAppDir + 'repos'));
+  Result.ModelsRoot := ResolveOne(Options.ModelsRootOverride, 'ZSTUDIO_MODELS_ROOT', S.ModelsRoot,
+    IncludeTrailingPathDelimiter(LocalAppDir + 'models'));
+  Result.KnowledgeRoot := ResolveOne(Options.KnowledgeRootOverride, 'ZSTUDIO_KNOWLEDGE_ROOT', S.KnowledgeRoot, '');
+  if Trim(Options.PmmakeOverride) <> '' then
+    Result.PmmakeExe := ExpandFileName(Trim(Options.PmmakeOverride))
+  else if Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_PMMAKE')) <> '' then
+    Result.PmmakeExe := ExpandFileName(Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_PMMAKE')))
+  else if Trim(S.PmmakeExe) <> '' then
+    Result.PmmakeExe := ExpandFileName(Trim(S.PmmakeExe))
+  else
+    Result.PmmakeExe := FindOnPath('pmmake.exe');
+  if Trim(Options.ModelscopeOverride) <> '' then
+    Result.ModelscopeExe := ExpandFileName(Trim(Options.ModelscopeOverride))
+  else if Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_MODELSCOPE')) <> '' then
+    Result.ModelscopeExe := ExpandFileName(Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_MODELSCOPE')))
+  else if Trim(S.ModelscopeExe) <> '' then
+    Result.ModelscopeExe := ExpandFileName(Trim(S.ModelscopeExe))
+  else
+    Result.ModelscopeExe := FindOnPath('modelscope.exe');
 end;
 
-function LaunchProcess(const ExePath: string; out PID: Integer; out ErrMsg: string): Boolean;
+function LaunchDetached(const ExePath, WorkDir: string; out PID: Integer; out ErrMsg: string): Boolean;
 var
   Proc: TProcess;
 begin
@@ -172,14 +276,17 @@ begin
   ErrMsg := '';
   if not FileExists(ExePath) then
   begin
-    ErrMsg := 'Demo executable not found';
+    ErrMsg := 'Executable not found: ' + ExePath;
     Exit;
   end;
   Proc := TProcess.Create(nil);
   try
     try
       Proc.Executable := ExePath;
-      Proc.CurrentDirectory := ExtractFileDir(ExePath);
+      if Trim(WorkDir) <> '' then
+        Proc.CurrentDirectory := WorkDir
+      else
+        Proc.CurrentDirectory := ExtractFileDir(ExePath);
       Proc.Options := [];
       Proc.Execute;
       PID := Proc.ProcessID;
@@ -207,6 +314,16 @@ begin
   if (Copy(Lower, 1, 8) <> 'https://') and (Copy(Lower, 1, 7) <> 'http://') then
     Exit;
   Result := PtrInt(ShellExecute(0, 'open', PAnsiChar(Trim(URL)), nil, nil, SW_SHOWNORMAL)) > 32;
+end;
+
+function OpenFolder(const Dir: string): Boolean;
+var
+  Path: string;
+begin
+  Path := Trim(Dir);
+  if (Path = '') or (not DirectoryExists(Path)) then
+    Exit(False);
+  Result := PtrInt(ShellExecute(0, 'open', PAnsiChar(Path), nil, nil, SW_SHOWNORMAL)) > 32;
 end;
 
 end.

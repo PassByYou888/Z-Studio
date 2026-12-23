@@ -1,11 +1,11 @@
 object frmMain: TZStudioMainForm
-  Left = 80
-  Top = 60
-  Caption = 'Z-Studio · Z 系能力主入口'
-  ClientHeight = 958
+  Left = 50
+  Top = 40
+  Caption = 'Z-Studio 2.0 · 数据库驱动的本地体验启动器'
+  ClientHeight = 860
   ClientWidth = 1280
   Color = 1970184
-  Constraints.MinHeight = 720
+  Constraints.MinHeight = 700
   Constraints.MinWidth = 1100
   Font.Height = -16
   Font.Name = 'Microsoft YaHei UI'
@@ -19,8 +19,8 @@ object frmMain: TZStudioMainForm
     Left = 0
     Top = 0
     Width = 1280
-    Height = 136
-    Anchors = [akLeft, akTop, akRight]
+    Height = 84
+    Align = alTop
     BevelOuter = bvNone
     BorderStyle = bsNone
     Color = 2692877
@@ -28,1100 +28,420 @@ object frmMain: TZStudioMainForm
     ParentColor = False
     TabOrder = 0
     object lblBrand: TLabel
-      Left = 20
+      Left = 18
       Top = 10
-      Width = 190
-      Height = 40
-      Caption = 'Z-Studio'
+      Width = 220
+      Height = 38
+      Caption = 'Z-Studio 2.0'
       Font.Color = 16775154
-      Font.Height = -30
+      Font.Height = -28
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = [fsBold]
       ParentFont = False
       Transparent = True
     end
     object lblTagline: TLabel
-      Left = 214
-      Top = 21
-      Width = 760
+      Left = 240
+      Top = 18
+      Width = 660
       Height = 24
-      Caption = 'Z 系能力主入口 · 从需求出发，找到能跑的本地 Demo 与真实边界'
+      Caption = '数据库驱动的 Z 系本地体验启动器 · 演示 / 仓库 / 模型 / 知识统一入口'
       Font.Color = 13876137
       Font.Height = -16
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
       Transparent = True
     end
-    object lblScope: TLabel
-      Left = 1036
-      Top = 21
-      Width = 224
+    object lblStats: TLabel
+      Left = 780
+      Top = 44
+      Width = 482
       Height = 24
-      Anchors = [akTop, akRight]
       Alignment = taRightJustify
-      AutoSize = False
-      Caption = 'GitHub 入口 · 6 个真实 Demo'
+      Anchors = [akTop, akRight]
+      Caption = '正在读取数据库...'
       Font.Color = 16757855
       Font.Height = -16
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
       Transparent = True
     end
+    object lblHeaderNote: TLabel
+      Left = 18
+      Top = 52
+      Width = 520
+      Height = 20
+      Caption = '公开种子库脱敏；本机路径与任务日志只写入用户目录'
+      Font.Color = 11442055
+      Font.Height = -13
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
+      Transparent = True
+    end
+  end
+  object pnlSearch: TPanel
+    Left = 0
+    Top = 84
+    Width = 1280
+    Height = 60
+    Align = alTop
+    BevelOuter = bvNone
+    BorderStyle = bsNone
+    Color = 16249581
+    ParentBackground = False
+    ParentColor = False
+    TabOrder = 1
     object lblSearch: TLabel
-      Left = 20
-      Top = 62
-      Width = 50
+      Left = 16
+      Top = 18
+      Width = 44
       Height = 24
       Caption = '搜索'
-      Font.Color = 13876137
+      Font.Color = 2692877
       Font.Height = -16
       Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
       ParentFont = False
       Transparent = True
     end
     object edtSearch: TEdit
-      Left = 74
-      Top = 56
-      Width = 312
-      Height = 32
-      Color = 16249581
-      ParentColor = False
-      TabOrder = 1
+      Left = 66
+      Top = 12
+      Width = 380
+      Height = 34
+      TabOrder = 0
       OnChange = edtSearchChange
     end
-    object lblCategory: TLabel
-      Left = 402
-      Top = 62
-      Width = 50
-      Height = 24
-      Caption = '分类'
-      Font.Color = 13876137
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      Transparent = True
+    object cbKind: TComboBox
+      Left = 460
+      Top = 12
+      Width = 118
+      Height = 34
+      Style = csDropDownList
+      TabOrder = 1
+      OnChange = cbKindChange
     end
-    object btnAll: TButton
-      Left = 456
-      Top = 55
-      Width = 88
-      Height = 32
-      Caption = '全部'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
+    object cbCategory: TComboBox
+      Left = 588
+      Top = 12
+      Width = 210
+      Height = 34
+      Style = csDropDownList
       TabOrder = 2
-      Tag = 0
-      OnClick = btnCategoryClick
+      OnChange = cbCategoryChange
     end
-    object btnCatTts: TButton
-      Left = 548
-      Top = 55
-      Width = 102
-      Height = 32
-      Caption = '文字转语音'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 2
-      Tag = 1
-      OnClick = btnCategoryClick
-    end
-    object btnCatAsr: TButton
-      Left = 654
-      Top = 55
-      Width = 102
-      Height = 32
-      Caption = '语音转文字'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 2
-      Tag = 2
-      OnClick = btnCategoryClick
-    end
-    object btnCatCaption: TButton
-      Left = 760
-      Top = 55
-      Width = 88
-      Height = 32
-      Caption = '图片描述'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 2
-      Tag = 3
-      OnClick = btnCategoryClick
-    end
-    object btnCatChart: TButton
-      Left = 852
-      Top = 55
-      Width = 88
-      Height = 32
-      Caption = '图表报表'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 2
-      Tag = 4
-      OnClick = btnCategoryClick
-    end
-    object btnCatVision: TButton
-      Left = 944
-      Top = 55
-      Width = 88
-      Height = 32
-      Caption = '视觉测量'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 2
-      Tag = 5
-      OnClick = btnCategoryClick
-    end
-    object btnCatMedia: TButton
-      Left = 1036
-      Top = 55
-      Width = 88
-      Height = 32
-      Caption = '媒体推流'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 2
-      Tag = 6
-      OnClick = btnCategoryClick
-    end
-    object lblQuick: TLabel
-      Left = 20
-      Top = 102
-      Width = 150
-      Height = 24
-      Caption = '不知道从哪开始：'
-      Font.Color = 13876137
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      Transparent = True
-    end
-    object btnQuickChart: TButton
-      Left = 172
-      Top = 96
-      Width = 150
-      Height = 30
-      Caption = '① 看图表总览'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
+    object btnSearch: TButton
+      Left = 812
+      Top = 12
+      Width = 78
+      Height = 34
+      Caption = '搜索'
       TabOrder = 3
-      Tag = 0
-      OnClick = btnQuickClick
+      OnClick = btnSearchClick
     end
-    object btnQuickTts: TButton
-      Left = 328
-      Top = 96
-      Width = 170
-      Height = 30
-      Caption = '② 试文字转语音'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 3
-      Tag = 1
-      OnClick = btnQuickClick
+    object btnReset: TButton
+      Left = 898
+      Top = 12
+      Width = 78
+      Height = 34
+      Caption = '重置'
+      TabOrder = 4
+      OnClick = btnResetClick
     end
-    object btnQuickCaption: TButton
-      Left = 504
-      Top = 96
-      Width = 150
-      Height = 30
-      Caption = '③ 试图片描述'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 3
-      Tag = 2
-      OnClick = btnQuickClick
-    end
-    object lblQuickHint: TLabel
-      Left = 672
-      Top = 102
-      Width = 580
-      Height = 24
-      Caption = '也可以直接搜索；每张卡片都写明用途与点击路径。'
-      Font.Color = 11442055
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      Transparent = True
-    end
-  end
-  object lblEmpty: TLabel
-    Left = 80
-    Top = 360
-    Width = 1120
-    Height = 80
-    Anchors = [akLeft, akTop, akRight]
-    Alignment = taCenter
-    AutoSize = False
-    Caption = '没有匹配的入口。换个关键词，或点“全部”查看 6 个真实 Demo。'
-    Font.Color = 13876137
-    Font.Height = -20
-    Font.Name = 'Microsoft YaHei UI'
-    ParentFont = False
-    Transparent = True
-    Visible = False
-    WordWrap = True
-  end
-  object scrCards: TScrollBox
-    Left = 0
-    Top = 136
-    Width = 1280
-    Height = 782
-    Anchors = [akLeft, akTop, akRight, akBottom]
-    BorderStyle = bsNone
-    Color = 1970184
-    ParentColor = False
-    TabOrder = 4
-    object pnlCard1: TPanel
-      Left = 18
-      Top = 16
-      Width = 606
-      Height = 242
-      BevelOuter = bvNone
-      BorderStyle = bsSingle
-      Color = 3087377
-      ParentBackground = False
-      ParentColor = False
+    object btnSettings: TButton
+      Left = 1184
+      Top = 12
+      Width = 78
+      Height = 34
+      Anchors = [akTop, akRight]
+      Caption = '设置'
       TabOrder = 5
-      object imgCard1: TImage
-        Left = 12
-        Top = 26
-        Width = 244
-        Height = 146
-        Center = True
-        Proportional = True
-        Stretch = True
-      end
-      object lblShot1: TLabel
-        Left = 12
-        Top = 176
-        Width = 244
-        Height = 22
-        Alignment = taCenter
-        AutoSize = False
-        Caption = '真实运行截图（非概念图）'
-        Font.Color = 11442055
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-      end
-      object lblTitle1: TLabel
-        Left = 270
-        Top = 8
-        Width = 322
-        Height = 28
-        AutoSize = False
-        Caption = ''
-        Font.Color = 16775154
-        Font.Height = -20
-        Font.Name = 'Microsoft YaHei UI'
-        Font.Style = [fsBold]
-        ParentFont = False
-        Transparent = True
-      end
-      object lblMeta1: TLabel
-        Left = 270
-        Top = 36
-        Width = 322
-        Height = 24
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblPurpose1: TLabel
-        Left = 270
-        Top = 60
-        Width = 322
-        Height = 74
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblClick1: TLabel
-        Left = 270
-        Top = 134
-        Width = 322
-        Height = 68
-        AutoSize = False
-        Caption = ''
-        Font.Color = 10540886
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object btnLaunch1: TButton
-        Left = 270
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '启动 Demo'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 0
-        OnClick = btnCardLaunchClick
-      end
-      object btnDetail1: TButton
-        Left = 388
-        Top = 204
-        Width = 86
-        Height = 32
-        Caption = '看方案'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 0
-        OnClick = btnCardDetailClick
-      end
-      object btnRepo1: TButton
-        Left = 480
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '去仓库'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 0
-        OnClick = btnCardRepoClick
-      end
+      OnClick = btnSettingsClick
     end
-    object pnlCard2: TPanel
-      Left = 638
-      Top = 16
-      Width = 606
-      Height = 242
-      BevelOuter = bvNone
-      BorderStyle = bsSingle
-      Color = 3087377
-      ParentBackground = False
-      ParentColor = False
-      TabOrder = 5
-      object imgCard2: TImage
-        Left = 12
-        Top = 26
-        Width = 244
-        Height = 146
-        Center = True
-        Proportional = True
-        Stretch = True
-      end
-      object lblShot2: TLabel
-        Left = 12
-        Top = 176
-        Width = 244
-        Height = 22
-        Alignment = taCenter
-        AutoSize = False
-        Caption = '真实运行截图（非概念图）'
-        Font.Color = 11442055
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-      end
-      object lblTitle2: TLabel
-        Left = 270
-        Top = 8
-        Width = 322
-        Height = 28
-        AutoSize = False
-        Caption = ''
-        Font.Color = 16775154
-        Font.Height = -20
-        Font.Name = 'Microsoft YaHei UI'
-        Font.Style = [fsBold]
-        ParentFont = False
-        Transparent = True
-      end
-      object lblMeta2: TLabel
-        Left = 270
-        Top = 36
-        Width = 322
-        Height = 24
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblPurpose2: TLabel
-        Left = 270
-        Top = 60
-        Width = 322
-        Height = 74
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblClick2: TLabel
-        Left = 270
-        Top = 134
-        Width = 322
-        Height = 68
-        AutoSize = False
-        Caption = ''
-        Font.Color = 10540886
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object btnLaunch2: TButton
-        Left = 270
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '启动 Demo'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 1
-        OnClick = btnCardLaunchClick
-      end
-      object btnDetail2: TButton
-        Left = 388
-        Top = 204
-        Width = 86
-        Height = 32
-        Caption = '看方案'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 1
-        OnClick = btnCardDetailClick
-      end
-      object btnRepo2: TButton
-        Left = 480
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '去仓库'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 1
-        OnClick = btnCardRepoClick
-      end
-    end
-    object pnlCard3: TPanel
-      Left = 18
-      Top = 270
-      Width = 606
-      Height = 242
-      BevelOuter = bvNone
-      BorderStyle = bsSingle
-      Color = 3087377
-      ParentBackground = False
-      ParentColor = False
-      TabOrder = 5
-      object imgCard3: TImage
-        Left = 12
-        Top = 26
-        Width = 244
-        Height = 146
-        Center = True
-        Proportional = True
-        Stretch = True
-      end
-      object lblShot3: TLabel
-        Left = 12
-        Top = 176
-        Width = 244
-        Height = 22
-        Alignment = taCenter
-        AutoSize = False
-        Caption = '真实运行截图（非概念图）'
-        Font.Color = 11442055
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-      end
-      object lblTitle3: TLabel
-        Left = 270
-        Top = 8
-        Width = 322
-        Height = 28
-        AutoSize = False
-        Caption = ''
-        Font.Color = 16775154
-        Font.Height = -20
-        Font.Name = 'Microsoft YaHei UI'
-        Font.Style = [fsBold]
-        ParentFont = False
-        Transparent = True
-      end
-      object lblMeta3: TLabel
-        Left = 270
-        Top = 36
-        Width = 322
-        Height = 24
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblPurpose3: TLabel
-        Left = 270
-        Top = 60
-        Width = 322
-        Height = 74
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblClick3: TLabel
-        Left = 270
-        Top = 134
-        Width = 322
-        Height = 68
-        AutoSize = False
-        Caption = ''
-        Font.Color = 10540886
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object btnLaunch3: TButton
-        Left = 270
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '启动 Demo'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 2
-        OnClick = btnCardLaunchClick
-      end
-      object btnDetail3: TButton
-        Left = 388
-        Top = 204
-        Width = 86
-        Height = 32
-        Caption = '看方案'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 2
-        OnClick = btnCardDetailClick
-      end
-      object btnRepo3: TButton
-        Left = 480
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '去仓库'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 2
-        OnClick = btnCardRepoClick
-      end
-    end
-    object pnlCard4: TPanel
-      Left = 638
-      Top = 270
-      Width = 606
-      Height = 242
-      BevelOuter = bvNone
-      BorderStyle = bsSingle
-      Color = 3087377
-      ParentBackground = False
-      ParentColor = False
-      TabOrder = 5
-      object imgCard4: TImage
-        Left = 12
-        Top = 26
-        Width = 244
-        Height = 146
-        Center = True
-        Proportional = True
-        Stretch = True
-      end
-      object lblShot4: TLabel
-        Left = 12
-        Top = 176
-        Width = 244
-        Height = 22
-        Alignment = taCenter
-        AutoSize = False
-        Caption = '真实运行截图（非概念图）'
-        Font.Color = 11442055
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-      end
-      object lblTitle4: TLabel
-        Left = 270
-        Top = 8
-        Width = 322
-        Height = 28
-        AutoSize = False
-        Caption = ''
-        Font.Color = 16775154
-        Font.Height = -20
-        Font.Name = 'Microsoft YaHei UI'
-        Font.Style = [fsBold]
-        ParentFont = False
-        Transparent = True
-      end
-      object lblMeta4: TLabel
-        Left = 270
-        Top = 36
-        Width = 322
-        Height = 24
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblPurpose4: TLabel
-        Left = 270
-        Top = 60
-        Width = 322
-        Height = 74
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblClick4: TLabel
-        Left = 270
-        Top = 134
-        Width = 322
-        Height = 68
-        AutoSize = False
-        Caption = ''
-        Font.Color = 10540886
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object btnLaunch4: TButton
-        Left = 270
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '启动 Demo'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 3
-        OnClick = btnCardLaunchClick
-      end
-      object btnDetail4: TButton
-        Left = 388
-        Top = 204
-        Width = 86
-        Height = 32
-        Caption = '看方案'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 3
-        OnClick = btnCardDetailClick
-      end
-      object btnRepo4: TButton
-        Left = 480
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '去仓库'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 3
-        OnClick = btnCardRepoClick
-      end
-    end
-    object pnlCard5: TPanel
-      Left = 18
-      Top = 524
-      Width = 606
-      Height = 242
-      BevelOuter = bvNone
-      BorderStyle = bsSingle
-      Color = 3087377
-      ParentBackground = False
-      ParentColor = False
-      TabOrder = 5
-      object imgCard5: TImage
-        Left = 12
-        Top = 26
-        Width = 244
-        Height = 146
-        Center = True
-        Proportional = True
-        Stretch = True
-      end
-      object lblShot5: TLabel
-        Left = 12
-        Top = 176
-        Width = 244
-        Height = 22
-        Alignment = taCenter
-        AutoSize = False
-        Caption = '真实运行截图（非概念图）'
-        Font.Color = 11442055
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-      end
-      object lblTitle5: TLabel
-        Left = 270
-        Top = 8
-        Width = 322
-        Height = 28
-        AutoSize = False
-        Caption = ''
-        Font.Color = 16775154
-        Font.Height = -20
-        Font.Name = 'Microsoft YaHei UI'
-        Font.Style = [fsBold]
-        ParentFont = False
-        Transparent = True
-      end
-      object lblMeta5: TLabel
-        Left = 270
-        Top = 36
-        Width = 322
-        Height = 24
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblPurpose5: TLabel
-        Left = 270
-        Top = 60
-        Width = 322
-        Height = 74
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblClick5: TLabel
-        Left = 270
-        Top = 134
-        Width = 322
-        Height = 68
-        AutoSize = False
-        Caption = ''
-        Font.Color = 10540886
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object btnLaunch5: TButton
-        Left = 270
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '启动 Demo'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 4
-        OnClick = btnCardLaunchClick
-      end
-      object btnDetail5: TButton
-        Left = 388
-        Top = 204
-        Width = 86
-        Height = 32
-        Caption = '看方案'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 4
-        OnClick = btnCardDetailClick
-      end
-      object btnRepo5: TButton
-        Left = 480
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '去仓库'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 4
-        OnClick = btnCardRepoClick
-      end
-    end
-    object pnlCard6: TPanel
-      Left = 638
-      Top = 524
-      Width = 606
-      Height = 242
-      BevelOuter = bvNone
-      BorderStyle = bsSingle
-      Color = 3087377
-      ParentBackground = False
-      ParentColor = False
-      TabOrder = 5
-      object imgCard6: TImage
-        Left = 12
-        Top = 26
-        Width = 244
-        Height = 146
-        Center = True
-        Proportional = True
-        Stretch = True
-      end
-      object lblShot6: TLabel
-        Left = 12
-        Top = 176
-        Width = 244
-        Height = 22
-        Alignment = taCenter
-        AutoSize = False
-        Caption = '真实运行截图（非概念图）'
-        Font.Color = 11442055
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-      end
-      object lblTitle6: TLabel
-        Left = 270
-        Top = 8
-        Width = 322
-        Height = 28
-        AutoSize = False
-        Caption = ''
-        Font.Color = 16775154
-        Font.Height = -20
-        Font.Name = 'Microsoft YaHei UI'
-        Font.Style = [fsBold]
-        ParentFont = False
-        Transparent = True
-      end
-      object lblMeta6: TLabel
-        Left = 270
-        Top = 36
-        Width = 322
-        Height = 24
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblPurpose6: TLabel
-        Left = 270
-        Top = 60
-        Width = 322
-        Height = 74
-        AutoSize = False
-        Caption = ''
-        Font.Color = 13876137
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object lblClick6: TLabel
-        Left = 270
-        Top = 134
-        Width = 322
-        Height = 68
-        AutoSize = False
-        Caption = ''
-        Font.Color = 10540886
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        Transparent = True
-        WordWrap = True
-      end
-      object btnLaunch6: TButton
-        Left = 270
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '启动 Demo'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 5
-        OnClick = btnCardLaunchClick
-      end
-      object btnDetail6: TButton
-        Left = 388
-        Top = 204
-        Width = 86
-        Height = 32
-        Caption = '看方案'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 5
-        OnClick = btnCardDetailClick
-      end
-      object btnRepo6: TButton
-        Left = 480
-        Top = 204
-        Width = 112
-        Height = 32
-        Caption = '去仓库'
-        Font.Height = -16
-        Font.Name = 'Microsoft YaHei UI'
-        ParentFont = False
-        TabOrder = 6
-        Tag = 5
-        OnClick = btnCardRepoClick
-      end
-    end
-  end
-  object tmrAuto: TTimer
-    Enabled = False
-    Interval = 500
-    OnTimer = tmrAutoTimer
-    Left = 32
-    Top = 720
   end
   object pnlStatus: TPanel
     Left = 0
-    Top = 918
+    Top = 826
     Width = 1280
-    Height = 40
-    Anchors = [akLeft, akRight, akBottom]
+    Height = 34
+    Align = alBottom
     BevelOuter = bvNone
     BorderStyle = bsNone
     Color = 2692877
     ParentBackground = False
     ParentColor = False
-    TabOrder = 6
+    TabOrder = 3
     object lblStatus: TLabel
       Left = 16
-      Top = 9
-      Width = 950
-      Height = 24
-      Anchors = [akLeft, akTop, akRight]
-      AutoSize = False
-      Caption = '正在加载目录…'
+      Top = 7
+      Width = 640
+      Height = 22
+      Caption = '就绪'
+      Font.Color = 16775154
+      Font.Height = -16
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
+      Transparent = True
+    end
+    object lblHint: TLabel
+      Left = 680
+      Top = 7
+      Width = 584
+      Height = 22
+      Alignment = taRightJustify
+      Anchors = [akTop, akRight]
+      Caption = '选中条目后按 Enter 或点击主按钮；搜索实时过滤'
       Font.Color = 13876137
       Font.Height = -16
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
       Transparent = True
     end
-    object btnRoot: TButton
-      Left = 986
-      Top = 5
-      Width = 150
-      Height = 30
-      Anchors = [akTop, akRight]
-      Caption = '设置 Demo 目录'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 7
-      OnClick = btnRootClick
+  end
+  object pnlBody: TPanel
+    Left = 0
+    Top = 144
+    Width = 1280
+    Height = 682
+    Align = alClient
+    BevelOuter = bvNone
+    BorderStyle = bsNone
+    Color = 1970184
+    ParentBackground = False
+    ParentColor = False
+    TabOrder = 2
+    object pnlList: TPanel
+      Left = 0
+      Top = 0
+      Width = 700
+      Height = 682
+      Align = alLeft
+      BevelOuter = bvNone
+      BorderStyle = bsNone
+      Color = clWhite
+      ParentBackground = False
+      ParentColor = False
+      TabOrder = 0
+      object lblListCaption: TLabel
+        Left = 14
+        Top = 10
+        Width = 670
+        Height = 24
+        Anchors = [akLeft, akTop, akRight]
+        Caption = '数据库结果'
+        Font.Color = 2692877
+        Font.Height = -16
+        Font.Name = 'Microsoft YaHei UI'
+        Font.Style = [fsBold]
+        ParentFont = False
+        Transparent = True
+      end
+      object lvResults: TListView
+        Left = 12
+        Top = 40
+        Width = 674
+        Height = 630
+        Anchors = [akLeft, akTop, akRight, akBottom]
+        Columns = <
+          item
+            Caption = '名称'
+            Width = 330
+          end
+          item
+            Caption = '类型'
+            Width = 62
+          end
+          item
+            Caption = '分类'
+            Width = 118
+          end
+          item
+            Caption = '本机状态'
+            Width = 140
+          end>
+        ReadOnly = True
+        RowSelect = True
+        HideSelection = False
+        TabOrder = 0
+        ViewStyle = vsReport
+        OnSelectItem = lvResultsSelectItem
+      end
     end
-    object btnCheck: TButton
-      Left = 1146
-      Top = 5
-      Width = 118
-      Height = 30
-      Anchors = [akTop, akRight]
-      Caption = '检查本机'
-      Font.Height = -16
-      Font.Name = 'Microsoft YaHei UI'
-      ParentFont = False
-      TabOrder = 8
-      OnClick = btnCheckClick
+    object pnlDetail: TPanel
+      Left = 700
+      Top = 0
+      Width = 580
+      Height = 682
+      Align = alClient
+      BevelOuter = bvNone
+      BorderStyle = bsNone
+      Color = clWhite
+      ParentBackground = False
+      ParentColor = False
+      TabOrder = 1
+      object pnlDetailHead: TPanel
+        Left = 0
+        Top = 0
+        Width = 580
+        Height = 200
+        Align = alTop
+        BevelOuter = bvNone
+        BorderStyle = bsNone
+        Color = clWhite
+        ParentBackground = False
+        ParentColor = False
+        TabOrder = 0
+        object lblDetailKind: TLabel
+          Left = 16
+          Top = 10
+          Width = 540
+          Height = 22
+          Anchors = [akLeft, akTop, akRight]
+          Caption = '条目详情'
+          Font.Color = 11442055
+          Font.Height = -14
+          Font.Name = 'Microsoft YaHei UI'
+          ParentFont = False
+          Transparent = True
+        end
+        object imgPreview: TImage
+          Left = 16
+          Top = 38
+          Width = 216
+          Height = 148
+          Proportional = True
+          Stretch = True
+          Center = True
+          Visible = False
+        end
+        object lblDetailTitle: TLabel
+          Left = 248
+          Top = 42
+          Width = 316
+          Height = 62
+          Anchors = [akLeft, akTop, akRight]
+          AutoSize = False
+          Caption = '选择左侧条目查看详情'
+          Font.Color = 2692877
+          Font.Height = -24
+          Font.Name = 'Microsoft YaHei UI'
+          Font.Style = [fsBold]
+          ParentFont = False
+          Transparent = True
+          WordWrap = True
+        end
+        object lblDetailSubtitle: TLabel
+          Left = 248
+          Top = 112
+          Width = 316
+          Height = 62
+          Anchors = [akLeft, akTop, akRight]
+          AutoSize = False
+          Caption = ''
+          Font.Color = 11442055
+          Font.Height = -16
+          Font.Name = 'Microsoft YaHei UI'
+          ParentFont = False
+          Transparent = True
+          WordWrap = True
+        end
+      end
+      object pnlActions: TPanel
+        Left = 0
+        Top = 570
+        Width = 580
+        Height = 112
+        Align = alBottom
+        BevelOuter = bvNone
+        BorderStyle = bsNone
+        Color = clWhite
+        ParentBackground = False
+        ParentColor = False
+        TabOrder = 2
+        object btnPrimary: TButton
+          Left = 14
+          Top = 12
+          Width = 156
+          Height = 40
+          Caption = '一键运行'
+          Font.Style = [fsBold]
+          ParentFont = False
+          TabOrder = 0
+          OnClick = btnPrimaryClick
+        end
+        object btnSecondary: TButton
+          Left = 178
+          Top = 12
+          Width = 156
+          Height = 40
+          Caption = '仅下载仓库'
+          TabOrder = 1
+          OnClick = btnSecondaryClick
+        end
+        object btnOpenFolder: TButton
+          Left = 342
+          Top = 12
+          Width = 110
+          Height = 40
+          Caption = '打开目录'
+          TabOrder = 2
+          OnClick = btnOpenFolderClick
+        end
+        object btnOpenUrl: TButton
+          Left = 460
+          Top = 12
+          Width = 106
+          Height = 40
+          Caption = '打开链接'
+          TabOrder = 3
+          OnClick = btnOpenUrlClick
+        end
+        object lblActivity: TLabel
+          Left = 14
+          Top = 62
+          Width = 552
+          Height = 42
+          Anchors = [akLeft, akTop, akRight]
+          AutoSize = False
+          Caption = '就绪'
+          Font.Color = 11442055
+          Font.Height = -16
+          Font.Name = 'Microsoft YaHei UI'
+          ParentFont = False
+          Transparent = True
+          WordWrap = True
+        end
+      end
+      object memoDetail: TMemo
+        Left = 0
+        Top = 200
+        Width = 580
+        Height = 370
+        Align = alClient
+        BorderStyle = bsNone
+        Color = clWhite
+        Font.Color = 2692877
+        Font.Height = -16
+        Font.Name = 'Microsoft YaHei UI'
+        ParentFont = False
+        ReadOnly = True
+        ScrollBars = ssAutoVertical
+        TabOrder = 1
+      end
     end
+  end
+  object tmrPoll: TTimer
+    Enabled = False
+    Interval = 300
+    OnTimer = tmrPollTimer
+    Left = 16
+    Top = 8
+  end
+  object tmrAuto: TTimer
+    Enabled = False
+    Interval = 700
+    OnTimer = tmrAutoTimer
+    Left = 56
+    Top = 8
   end
 end

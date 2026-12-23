@@ -20,9 +20,10 @@ project ZStudio begin
   kind   = lcl;
   source = 'src\zstudio.lpr';
   unit   = 'src\zstudio.util.pas',
-           'src\zstudio.catalog.pas',
+           'src\zstudio.db.pas',
            'src\zstudio.config.pas',
+           'src\zstudio.store.pas',
+           'src\zstudio.engine.pas',
            'src\zstudio.main.pas',
-           'src\zstudio.detail.pas',
            'src\zstudio.settings.pas';
 end

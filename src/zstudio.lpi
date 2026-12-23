@@ -90,7 +90,7 @@
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
-                <Filename Value="zstudio.catalog.pas"/>
+                <Filename Value="zstudio.db.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
@@ -98,15 +98,16 @@
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
-                <Filename Value="zstudio.main.pas"/>
-                <ComponentName Value="frmMain"/>
-                <HasResources Value="True"/>
-                <ResourceBaseClass Value="Form"/>
+                <Filename Value="zstudio.store.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
-                <Filename Value="zstudio.detail.pas"/>
-                <ComponentName Value="frmDetail"/>
+                <Filename Value="zstudio.engine.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
+                <Filename Value="zstudio.main.pas"/>
+                <ComponentName Value="frmMain"/>
                 <HasResources Value="True"/>
                 <ResourceBaseClass Value="Form"/>
                 <IsPartOfProject Value="True"/>

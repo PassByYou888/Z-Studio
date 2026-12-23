@@ -6,25 +6,51 @@ uses
   Interfaces, Forms,
   SysUtils, Classes,
   fpjson,
-  ZStudio.Config, ZStudio.Catalog, ZStudio.Util, ZStudio.Main;
+  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Main;
 
 const
-  ZSTUDIO_VERSION = '1.0.0';
+  ZSTUDIO_VERSION = '2.0.0';
+  ZSTUDIO_BUILD = '2026-12-23';
+
+var
+  ParseErrorText: string;
 
 procedure PrintUsage;
 begin
-  WriteLn('Z-Studio 1.0.0 - Z 系能力主入口（GitHub 入口版）');
+  WriteLn('Z-Studio ' + ZSTUDIO_VERSION + ' - 数据库驱动的 Z 系本地体验启动器');
   WriteLn('');
   WriteLn('Usage:');
-  WriteLn('  ZStudio.exe                         启动图形界面');
-  WriteLn('  ZStudio.exe --check [--out=FILE]    检查目录、截图与 6 个 Demo 路径');
-  WriteLn('  ZStudio.exe --list  [--out=FILE]    列出目录条目（JSON）');
-  WriteLn('  ZStudio.exe --launch <key>          启动指定 Demo');
+  WriteLn('  ZStudio.exe                              启动图形界面');
+  WriteLn('  ZStudio.exe --check [--out=FILE]         检查数据库、计数、截图资产与本机工具');
+  WriteLn('  ZStudio.exe --list [--kind=K] [--category=C] [--limit=N] [--out=FILE]');
+  WriteLn('                                           列出数据库条目（JSON）');
+  WriteLn('  ZStudio.exe --search <query> [--kind=K] [--category=C] [--limit=N] [--out=FILE]');
+  WriteLn('                                           全文搜索（多词 AND）');
+  WriteLn('  ZStudio.exe --launch <demo-id> [--out=FILE]');
+  WriteLn('                                           启动本机已有 Demo');
+  WriteLn('  ZStudio.exe --download-repo <repo-id> [--force] [--out=FILE]');
+  WriteLn('                                           下载 / 更新开源仓库');
+  WriteLn('  ZStudio.exe --run-repo <repo-id> [--no-build] [--force] [--out=FILE]');
+  WriteLn('                                           下载仓库并构建 / 运行代表 Demo');
+  WriteLn('  ZStudio.exe --download-model <owner/name> [--include=PATTERN] [--out=FILE]');
+  WriteLn('                                           从 ModelScope 下载模型');
+  WriteLn('  ZStudio.exe --import-kb[=<dir>] [--out=FILE]');
+  WriteLn('                                           把本机 Markdown 知识目录导入本机数据库');
   WriteLn('  ZStudio.exe --smoke [--shot-dir=DIR] [--out=FILE]');
-  WriteLn('                                      自动冒烟：搜索、分类、详情与截图');
-  WriteLn('  ZStudio.exe --demo-root=<dir>       临时覆盖本机 Demo 根目录');
-  WriteLn('  ZStudio.exe --catalog=<file>        临时指定 catalog.json');
-  WriteLn('  ZStudio.exe --version               显示版本');
+  WriteLn('                                           自动冒烟：统计、搜索、详情、模型、知识、截图');
+  WriteLn('');
+  WriteLn('Common options:');
+  WriteLn('  --db=<file>           本机数据库路径（默认 %LOCALAPPDATA%\ZStudio\zstudio.db）');
+  WriteLn('  --seed-db=<file>      种子数据库路径');
+  WriteLn('  --reset-db            用种子库重置本机数据库');
+  WriteLn('  --demo-root=<dir>     本机 Demo 根目录');
+  WriteLn('  --install-root=<dir>  仓库下载目录');
+  WriteLn('  --models-root=<dir>   模型下载目录');
+  WriteLn('  --knowledge-root=<dir> 本地知识 Markdown 目录');
+  WriteLn('  --pmmake=<file>       pmmake 可执行文件');
+  WriteLn('  --modelscope=<file>   modelscope 可执行文件');
+  WriteLn('  --out=<file>          把 JSON 结果写入文件');
+  WriteLn('  --version             显示版本');
 end;
 
 procedure EmitJson(Obj: TJSONObject; const OutFile: string);
@@ -33,7 +59,10 @@ var
 begin
   Text := U8ToStr(Obj.AsJSON);
   if Trim(OutFile) <> '' then
+  begin
+    ForceDirectories(ExtractFileDir(OutFile));
     WriteRawTextFile(OutFile, Text);
+  end;
   try
     WriteLn(Text);
   except
@@ -57,325 +86,656 @@ begin
   end;
 end;
 
-function ParseCommandLine: Integer;
-var
-  I: Integer;
-  Arg, Value: string;
-  Modes: Integer;
+function LogsDir: string;
 begin
-  Result := 0;
+  Result := IncludeTrailingPathDelimiter(LocalAppDir) + 'logs';
+  ForceDirectories(Result);
+end;
+
+function NewLogFile(const Prefix, Target: string): string;
+begin
+  Result := IncludeTrailingPathDelimiter(LogsDir) +
+    Prefix + '_' + SafeFileComponent(Target) + '.log';
+end;
+
+function LastNonEmptyLine(const Text: string): string;
+var
+  Lines: TStringList;
+  I: Integer;
+  L: string;
+begin
+  Result := '';
+  Lines := TStringList.Create;
+  try
+    Lines.Text := Text;
+    for I := Lines.Count - 1 downto 0 do
+    begin
+      L := Trim(Lines[I]);
+      if L <> '' then
+      begin
+        if Length(L) > 160 then
+          L := Copy(L, 1, 160) + '...';
+        Exit(L);
+      end;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+function LogTail(const Text: string; MaxChars: Integer): string;
+begin
+  if Length(Text) <= MaxChars then
+    Result := Text
+  else
+    Result := Copy(Text, Length(Text) - MaxChars + 1, MaxChars);
+end;
+
+procedure AddItemJson(Arr: TJSONArray; Item: TSearchItem);
+var
+  O: TJSONObject;
+begin
+  O := TJSONObject.Create;
+  O.Add('kind', StrToU8(Item.Kind));
+  O.Add('id', StrToU8(Item.Id));
+  O.Add('title', StrToU8(Item.Title));
+  O.Add('subtitle', StrToU8(Item.Subtitle));
+  O.Add('category', StrToU8(Item.Category));
+  O.Add('repo_id', StrToU8(Item.RepoId));
+  O.Add('url', StrToU8(Item.Url));
+  O.Add('featured', Item.Featured);
+  Arr.Add(O);
+end;
+
+function ParseCommandLine: Boolean;
+var
+  I, Modes: Integer;
+  Arg, Key, Value: string;
+  EqPos: Integer;
+
+  procedure SetMode(M: TZStudioMode);
+  begin
+    GOptions.Mode := M;
+    Inc(Modes);
+  end;
+
+  function NextValue: string;
+  begin
+    Result := '';
+    if I < ParamCount then
+    begin
+      Inc(I);
+      Result := ParamStr(I);
+    end;
+  end;
+
+begin
+  Result := False;
+  ParseErrorText := '';
   ResetOptions(GOptions);
   Modes := 0;
   I := 1;
   while I <= ParamCount do
   begin
     Arg := ParamStr(I);
-    if Arg = '--help' then
+    if (Arg = '--help') or (Arg = '-h') then
     begin
       PrintUsage;
-      Exit(0);
+      Exit(False);
     end
     else if Arg = '--version' then
     begin
-      WriteLn('Z-Studio ' + ZSTUDIO_VERSION);
-      Exit(0);
+      WriteLn('Z-Studio ' + ZSTUDIO_VERSION + ' (' + ZSTUDIO_BUILD + ')');
+      Exit(False);
+    end
+    else if Arg = '--gui' then
+    begin
+      GOptions.Mode := zmGui;
     end
     else if Arg = '--check' then
-    begin
-      GOptions.Check := True;
-      Inc(Modes);
-    end
+      SetMode(zmCheck)
     else if Arg = '--list' then
-    begin
-      GOptions.ListMode := True;
-      Inc(Modes);
-    end
+      SetMode(zmList)
     else if Arg = '--smoke' then
+      SetMode(zmSmoke)
+    else if Arg = '--import-kb' then
     begin
-      GOptions.Smoke := True;
-      Inc(Modes);
+      SetMode(zmImportKb);
+      if (I < ParamCount) and (Copy(ParamStr(I + 1), 1, 2) <> '--') then
+      begin
+        Inc(I);
+        GOptions.Target := ParamStr(I);
+      end;
+    end
+    else if Arg = '--search' then
+    begin
+      SetMode(zmSearch);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
+      begin
+        ParseErrorText := '--search requires a query';
+        Exit(False);
+      end;
+      GOptions.Query := Value;
     end
     else if Arg = '--launch' then
     begin
-      GOptions.Launch := True;
-      Inc(Modes);
-      if (I < ParamCount) and (Copy(ParamStr(I + 1), 1, 2) <> '--') then
+      SetMode(zmLaunch);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
       begin
-        Inc(I);
-        GOptions.LaunchKey := ParamStr(I);
-      end
-      else
-      begin
-        EmitError('launch', 'argument_missing', '--launch requires a demo key', GOptions.OutFile);
-        Exit(2);
+        ParseErrorText := '--launch requires a demo id';
+        Exit(False);
       end;
+      GOptions.Target := Value;
     end
-    else if Copy(Arg, 1, 9) = '--launch=' then
+    else if Arg = '--download-repo' then
     begin
-      GOptions.Launch := True;
-      Inc(Modes);
-      GOptions.LaunchKey := Copy(Arg, 10, MaxInt);
-    end
-    else if Copy(Arg, 1, 12) = '--demo-root=' then
-      GOptions.DemoRootOverride := Copy(Arg, 13, MaxInt)
-    else if Copy(Arg, 1, 10) = '--catalog=' then
-      GOptions.CatalogOverride := Copy(Arg, 11, MaxInt)
-    else if Copy(Arg, 1, 6) = '--out=' then
-      GOptions.OutFile := Copy(Arg, 7, MaxInt)
-    else if Copy(Arg, 1, 11) = '--shot-dir=' then
-      GOptions.ShotDir := Copy(Arg, 12, MaxInt)
-    else if Arg = '--demo-root' then
-    begin
-      if (I < ParamCount) and (Copy(ParamStr(I + 1), 1, 2) <> '--') then
+      SetMode(zmDownloadRepo);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
       begin
-        Inc(I);
-        GOptions.DemoRootOverride := ParamStr(I);
-      end
-      else
-      begin
-        WriteLn('error: --demo-root requires a directory');
-        Exit(2);
+        ParseErrorText := '--download-repo requires a repo id';
+        Exit(False);
       end;
+      GOptions.Target := Value;
     end
+    else if Arg = '--run-repo' then
+    begin
+      SetMode(zmRunRepo);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
+      begin
+        ParseErrorText := '--run-repo requires a repo id';
+        Exit(False);
+      end;
+      GOptions.Target := Value;
+    end
+    else if Arg = '--download-model' then
+    begin
+      SetMode(zmDownloadModel);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
+      begin
+        ParseErrorText := '--download-model requires owner/name';
+        Exit(False);
+      end;
+      GOptions.Target := Value;
+    end
+    else if Arg = '--no-build' then
+      GOptions.AllowBuild := False
+    else if Arg = '--allow-build' then
+      GOptions.AllowBuild := True
+    else if Arg = '--force' then
+      GOptions.Force := True
+    else if Arg = '--reset-db' then
+      GOptions.ResetDb := True
+    else if Arg = '--kind' then
+      GOptions.Kind := NextValue
+    else if Arg = '--category' then
+      GOptions.Category := NextValue
+    else if Arg = '--limit' then
+      GOptions.Limit := StrToIntDef(NextValue, 50)
+    else if Arg = '--include' then
+      GOptions.IncludePattern := NextValue
     else if Arg = '--out' then
-    begin
-      if (I < ParamCount) and (Copy(ParamStr(I + 1), 1, 2) <> '--') then
-      begin
-        Inc(I);
-        GOptions.OutFile := ParamStr(I);
-      end
-      else
-      begin
-        WriteLn('error: --out requires a file');
-        Exit(2);
-      end;
-    end
+      GOptions.OutFile := NextValue
     else if Arg = '--shot-dir' then
-    begin
-      if (I < ParamCount) and (Copy(ParamStr(I + 1), 1, 2) <> '--') then
-      begin
-        Inc(I);
-        GOptions.ShotDir := ParamStr(I);
-      end
-      else
-      begin
-        WriteLn('error: --shot-dir requires a directory');
-        Exit(2);
-      end;
-    end
+      GOptions.ShotDir := NextValue
+    else if Arg = '--db' then
+      GOptions.DbOverride := NextValue
+    else if Arg = '--seed-db' then
+      GOptions.SeedDbOverride := NextValue
+    else if Arg = '--demo-root' then
+      GOptions.DemoRootOverride := NextValue
+    else if Arg = '--install-root' then
+      GOptions.InstallRootOverride := NextValue
+    else if Arg = '--models-root' then
+      GOptions.ModelsRootOverride := NextValue
+    else if Arg = '--knowledge-root' then
+      GOptions.KnowledgeRootOverride := NextValue
+    else if Arg = '--pmmake' then
+      GOptions.PmmakeOverride := NextValue
+    else if Arg = '--modelscope' then
+      GOptions.ModelscopeOverride := NextValue
     else
     begin
-      WriteLn('error: unknown option: ' + Arg);
-      Exit(2);
+      EqPos := Pos('=', Arg);
+      if EqPos > 0 then
+      begin
+        Key := Copy(Arg, 1, EqPos - 1);
+        Value := Copy(Arg, EqPos + 1, MaxInt);
+        if Key = '--db' then
+          GOptions.DbOverride := Value
+        else if Key = '--seed-db' then
+          GOptions.SeedDbOverride := Value
+        else if Key = '--demo-root' then
+          GOptions.DemoRootOverride := Value
+        else if Key = '--install-root' then
+          GOptions.InstallRootOverride := Value
+        else if Key = '--models-root' then
+          GOptions.ModelsRootOverride := Value
+        else if Key = '--knowledge-root' then
+          GOptions.KnowledgeRootOverride := Value
+        else if Key = '--pmmake' then
+          GOptions.PmmakeOverride := Value
+        else if Key = '--modelscope' then
+          GOptions.ModelscopeOverride := Value
+        else if Key = '--out' then
+          GOptions.OutFile := Value
+        else if Key = '--shot-dir' then
+          GOptions.ShotDir := Value
+        else if Key = '--query' then
+        begin
+          SetMode(zmSearch);
+          GOptions.Query := Value;
+        end
+        else if Key = '--kind' then
+          GOptions.Kind := Value
+        else if Key = '--category' then
+          GOptions.Category := Value
+        else if Key = '--target' then
+          GOptions.Target := Value
+        else if Key = '--include' then
+          GOptions.IncludePattern := Value
+        else if Key = '--limit' then
+          GOptions.Limit := StrToIntDef(Value, 50)
+        else if Key = '--search' then
+        begin
+          SetMode(zmSearch);
+          GOptions.Query := Value;
+        end
+        else if Key = '--launch' then
+        begin
+          SetMode(zmLaunch);
+          GOptions.Target := Value;
+        end
+        else if Key = '--download-repo' then
+        begin
+          SetMode(zmDownloadRepo);
+          GOptions.Target := Value;
+        end
+        else if Key = '--run-repo' then
+        begin
+          SetMode(zmRunRepo);
+          GOptions.Target := Value;
+        end
+        else if Key = '--download-model' then
+        begin
+          SetMode(zmDownloadModel);
+          GOptions.Target := Value;
+        end
+        else if Key = '--import-kb' then
+        begin
+          SetMode(zmImportKb);
+          GOptions.Target := Value;
+        end
+        else
+        begin
+          ParseErrorText := 'unknown option: ' + Arg;
+          Exit(False);
+        end;
+      end
+      else
+      begin
+        ParseErrorText := 'unknown option: ' + Arg;
+        Exit(False);
+      end;
     end;
     Inc(I);
   end;
   if Modes > 1 then
   begin
-    WriteLn('error: choose only one of --check, --list, --launch, --smoke');
-    Exit(2);
+    ParseErrorText := 'choose only one command mode';
+    Exit(False);
   end;
+  Result := True;
 end;
 
-function CatalogHasImages(const Catalog: TZStudioCatalog; const CatalogFile: string): Integer;
+function OpenStore(out Store: TZStudioStore; const Command: string): Boolean;
 var
-  I: Integer;
-  Path: string;
+  DbFile: string;
 begin
-  Result := 0;
-  for I := 0 to Catalog.Count - 1 do
-  begin
-    Path := AssetPathFor(CatalogFile, Catalog.ItemAt(I).ImagePath);
-    if (Path <> '') and FileExists(Path) then
-      Inc(Result);
+  Result := False;
+  Store := nil;
+  try
+    DbFile := EnsureDatabase(GOptions);
+    Store := TZStudioStore.Create(DbFile);
+    Result := True;
+  except
+    on E: Exception do
+    begin
+      EmitError(Command, 'db_open_failed', E.Message, GOptions.OutFile);
+      Result := False;
+    end;
   end;
 end;
 
 function RunCheck: Integer;
 var
-  Catalog: TZStudioCatalog;
-  CatalogFile, DemoRoot, ExePath: string;
-  Obj, ItemObj: TJSONObject;
-  Items: TJSONArray;
-  I, ReadyCount, ImageCount, ServiceCount: Integer;
-  ExeOk, ImgOk, Ok: Boolean;
-  Item: TZStudioItem;
+  Store: TZStudioStore;
+  Paths: TZStudioPaths;
+  C: TZStudioCounts;
+  Obj, DemoObj: TJSONObject;
+  Curated: TList;
+  I, ImageCount, CuratedCount: Integer;
+  It: TSearchItem;
+  ImgPath: string;
+  Ok: Boolean;
 begin
-  Catalog := TZStudioCatalog.Create;
+  Result := 1;
+  if not OpenStore(Store, 'check') then
+    Exit;
   try
-    CatalogFile := FindCatalogFile(GOptions.CatalogOverride);
-    try
-      Catalog.LoadFromFile(CatalogFile);
-    except
-      on E: Exception do
-      begin
-        EmitError('check', 'catalog_load_failed', E.Message, GOptions.OutFile);
-        Exit(1);
-      end;
-    end;
-    DemoRoot := ResolveDemoRoot(GOptions.DemoRootOverride);
+    Store.LoadCounts(C);
+    Paths := ResolvePaths(GOptions);
     Obj := TJSONObject.Create;
     try
-      Items := TJSONArray.Create;
-      ReadyCount := 0;
       ImageCount := 0;
-      ServiceCount := 0;
-      for I := 0 to Catalog.Count - 1 do
-      begin
-        Item := Catalog.ItemAt(I);
-        ExePath := ExePathFor(DemoRoot, Item.LocalExe);
-        ExeOk := (ExePath <> '') and FileExists(ExePath);
-        ImgOk := (AssetPathFor(CatalogFile, Item.ImagePath) <> '') and
-          FileExists(AssetPathFor(CatalogFile, Item.ImagePath));
-        if ExeOk then
-          Inc(ReadyCount);
-        if ImgOk then
-          Inc(ImageCount);
-        if Item.RequiresLocalService then
-          Inc(ServiceCount);
-        ItemObj := TJSONObject.Create;
-        ItemObj.Add('id', StrToU8(Item.Id));
-        ItemObj.Add('product', StrToU8(Item.Product));
-        ItemObj.Add('domain', StrToU8(Item.Domain));
-        ItemObj.Add('exe_exists', ExeOk);
-        ItemObj.Add('image_exists', ImgOk);
-        ItemObj.Add('requires_local_service', Item.RequiresLocalService);
-        ItemObj.Add('ready', ExeOk and ImgOk);
-        Items.Add(ItemObj);
+      CuratedCount := 0;
+      Curated := Store.Search('', 'demo', '', 1000, I);
+      try
+        for I := 0 to Curated.Count - 1 do
+        begin
+          It := TSearchItem(Curated[I]);
+          if (It.Featured > 0) and (Trim(It.Image) <> '') then
+          begin
+            Inc(CuratedCount);
+            ImgPath := AssetPathFor(EnsureDatabase(GOptions), It.Image);
+            if (ImgPath <> '') and FileExists(ImgPath) then
+              Inc(ImageCount);
+          end;
+        end;
+      finally
+        while Curated.Count > 0 do
+        begin
+          TObject(Curated[0]).Free;
+          Curated.Delete(0);
+        end;
+        Curated.Free;
       end;
-      Ok := (Catalog.Count > 0) and (ReadyCount = Catalog.Count) and (ImageCount = Catalog.Count);
+      Ok := (C.Repos > 0) and (C.Demos > 0) and (C.Models > 0) and (C.Knowledge > 0) and
+        (CuratedCount > 0) and (ImageCount >= 6);
       Obj.Add('ok', Ok);
       Obj.Add('command', 'check');
-      Obj.Add('catalog_version', StrToU8(Catalog.Version));
-      Obj.Add('demo_root_configured', Trim(DemoRoot) <> '');
-      Obj.Add('count', Catalog.Count);
-      Obj.Add('ready_count', ReadyCount);
-      Obj.Add('image_count', ImageCount);
-      Obj.Add('requires_local_service_count', ServiceCount);
-      Obj.Add('items', Items);
+      Obj.Add('version', StrToU8(ZSTUDIO_VERSION));
+      Obj.Add('schema_version', StrToU8(Store.GetMeta('schema_version')));
+      Obj.Add('seed_updated_at', StrToU8(Store.GetMeta('updated_at')));
+      Obj.Add('repo_count', C.Repos);
+      Obj.Add('demo_count', C.Demos);
+      Obj.Add('model_count', C.Models);
+      Obj.Add('knowledge_count', C.Knowledge);
+      Obj.Add('curated_demo_count', CuratedCount);
+      Obj.Add('curated_image_count', ImageCount);
+      DemoObj := TJSONObject.Create;
+      DemoObj.Add('demo_root_configured', Trim(Paths.DemoRoot) <> '');
+      DemoObj.Add('install_root_configured', Trim(Paths.InstallRoot) <> '');
+      DemoObj.Add('models_root_configured', Trim(Paths.ModelsRoot) <> '');
+      DemoObj.Add('pmmake_found', (Paths.PmmakeExe <> '') and FileExists(Paths.PmmakeExe));
+      DemoObj.Add('modelscope_found', (Paths.ModelscopeExe <> '') and FileExists(Paths.ModelscopeExe));
+      Obj.Add('environment', DemoObj);
       EmitJson(Obj, GOptions.OutFile);
+      if Ok then
+        Result := 0
+      else
+        Result := 1;
     finally
       Obj.Free;
     end;
-    if Ok then
-      Result := 0
-    else
-      Result := 1;
   finally
-    Catalog.Free;
+    Store.Free;
   end;
 end;
 
-function RunList: Integer;
+function RunQuery(const Command: string): Integer;
 var
-  Catalog: TZStudioCatalog;
-  CatalogFile, DemoRoot, ExePath: string;
-  Obj, ItemObj: TJSONObject;
-  Items: TJSONArray;
-  I: Integer;
-  Item: TZStudioItem;
-  ExeOk, ImgOk: Boolean;
+  Store: TZStudioStore;
+  Items: TList;
+  Obj: TJSONObject;
+  Arr: TJSONArray;
+  I, Total, Limit: Integer;
 begin
-  Catalog := TZStudioCatalog.Create;
+  Result := 1;
+  if not OpenStore(Store, Command) then
+    Exit;
   try
-    CatalogFile := FindCatalogFile(GOptions.CatalogOverride);
+    Limit := GOptions.Limit;
+    if Limit <= 0 then
+      Limit := 50;
+    Items := Store.Search(GOptions.Query, GOptions.Kind, GOptions.Category, Limit, Total);
     try
-      Catalog.LoadFromFile(CatalogFile);
-    except
-      on E: Exception do
-      begin
-        EmitError('list', 'catalog_load_failed', E.Message, GOptions.OutFile);
-        Exit(1);
+      Obj := TJSONObject.Create;
+      try
+        Arr := TJSONArray.Create;
+        for I := 0 to Items.Count - 1 do
+          AddItemJson(Arr, TSearchItem(Items[I]));
+        Obj.Add('ok', True);
+        Obj.Add('command', StrToU8(Command));
+        Obj.Add('query', StrToU8(GOptions.Query));
+        Obj.Add('kind', StrToU8(LowerCase(GOptions.Kind)));
+        Obj.Add('category', StrToU8(GOptions.Category));
+        Obj.Add('total', Total);
+        Obj.Add('returned', Items.Count);
+        Obj.Add('items', Arr);
+        EmitJson(Obj, GOptions.OutFile);
+      finally
+        Obj.Free;
       end;
-    end;
-    DemoRoot := ResolveDemoRoot(GOptions.DemoRootOverride);
-    Obj := TJSONObject.Create;
-    try
-      Items := TJSONArray.Create;
-      for I := 0 to Catalog.Count - 1 do
-      begin
-        Item := Catalog.ItemAt(I);
-        ExePath := ExePathFor(DemoRoot, Item.LocalExe);
-        ExeOk := (ExePath <> '') and FileExists(ExePath);
-        ImgOk := (AssetPathFor(CatalogFile, Item.ImagePath) <> '') and
-          FileExists(AssetPathFor(CatalogFile, Item.ImagePath));
-        ItemObj := TJSONObject.Create;
-        ItemObj.Add('id', StrToU8(Item.Id));
-        ItemObj.Add('title', StrToU8(Item.Title));
-        ItemObj.Add('product', StrToU8(Item.Product));
-        ItemObj.Add('domain', StrToU8(Item.Domain));
-        ItemObj.Add('domain_name', StrToU8(Item.DomainName));
-        ItemObj.Add('status', StrToU8(Item.Status));
-        ItemObj.Add('requires_local_service', Item.RequiresLocalService);
-        ItemObj.Add('repo', StrToU8(Item.Repo));
-        ItemObj.Add('exe_exists', ExeOk);
-        ItemObj.Add('image_exists', ImgOk);
-        Items.Add(ItemObj);
-      end;
-      Obj.Add('ok', True);
-      Obj.Add('command', 'list');
-      Obj.Add('count', Catalog.Count);
-      Obj.Add('items', Items);
-      EmitJson(Obj, GOptions.OutFile);
+      Result := 0;
     finally
-      Obj.Free;
+      while Items.Count > 0 do
+      begin
+        TObject(Items[0]).Free;
+        Items.Delete(0);
+      end;
+      Items.Free;
     end;
-    Result := 0;
   finally
-    Catalog.Free;
+    Store.Free;
   end;
 end;
 
 function RunLaunch: Integer;
 var
-  Catalog: TZStudioCatalog;
-  CatalogFile, DemoRoot, ExePath, ErrMsg: string;
-  Idx, PID: Integer;
-  Item: TZStudioItem;
-  Obj: TJSONObject;
+  Store: TZStudioStore;
+  Paths: TZStudioPaths;
+  It: TSearchItem;
+  ExePath, ErrMsg, DbFile: string;
+  PID: Integer;
   Ok: Boolean;
+  Obj: TJSONObject;
 begin
-  Catalog := TZStudioCatalog.Create;
+  Result := 1;
+  if not OpenStore(Store, 'launch') then
+    Exit;
   try
-    CatalogFile := FindCatalogFile(GOptions.CatalogOverride);
+    It := Store.GetItem('demo', GOptions.Target);
+    if It = nil then
+    begin
+      EmitError('launch', 'unknown_demo', 'demo not found in database: ' + GOptions.Target, GOptions.OutFile);
+      Exit(2);
+    end;
     try
-      Catalog.LoadFromFile(CatalogFile);
-    except
-      on E: Exception do
+      Paths := ResolvePaths(GOptions);
+      ExePath := ResolveDemoExe(It.ExeRel, It.ExeName, It.RepoId, Paths);
+      if ExePath = '' then
       begin
-        EmitError('launch', 'catalog_load_failed', E.Message, GOptions.OutFile);
-        Exit(1);
+        EmitError('launch', 'demo_not_local',
+          'demo executable not found locally; configure --demo-root or run --run-repo ' + It.RepoId,
+          GOptions.OutFile);
+        Exit(3);
       end;
+      Ok := LaunchDetached(ExePath, ExtractFileDir(ExePath), PID, ErrMsg);
+      DbFile := EnsureDatabase(GOptions);
+      Obj := TJSONObject.Create;
+      try
+        Obj.Add('ok', Ok);
+        Obj.Add('command', 'launch');
+        Obj.Add('demo_id', StrToU8(It.Id));
+        Obj.Add('repo_id', StrToU8(It.RepoId));
+        Obj.Add('exe_path', StrToU8(ExePath));
+        Obj.Add('requires_local_service', It.RequiresLocalService);
+        if Ok then
+        begin
+          Obj.Add('pid', PID);
+          Store.SetLocalState('demo', It.Id, 'launched', ExePath, 'PID ' + IntToStr(PID));
+        end
+        else
+        begin
+          Obj.Add('error', 'launch_failed');
+          Obj.Add('message', StrToU8(ErrMsg));
+        end;
+        EmitJson(Obj, GOptions.OutFile);
+      finally
+        Obj.Free;
+      end;
+      if Ok then
+        Result := 0
+      else
+        Result := 1;
+    finally
+      It.Free;
     end;
-    Idx := Catalog.FindByKey(GOptions.LaunchKey);
-    if Idx < 0 then
+  finally
+    Store.Free;
+  end;
+end;
+
+function RunRepo(const Command: string; LaunchDemo: Boolean): Integer;
+var
+  Store: TZStudioStore;
+  Paths: TZStudioPaths;
+  Repo, Demo: TSearchItem;
+  LogFile, RepoPath, Log, BuildLog, DemoId, RepoId: string;
+  Ok, BuildOk, LaunchOk, HasPrimary: Boolean;
+  Outcome: TJobOutcome;
+  Obj: TJSONObject;
+begin
+  Result := 1;
+  if not OpenStore(Store, Command) then
+    Exit;
+  try
+    Repo := Store.GetItem('repo', GOptions.Target);
+    if Repo = nil then
     begin
-      EmitError('launch', 'unknown_demo_key', 'unknown key: ' + GOptions.LaunchKey, GOptions.OutFile);
+      EmitError(Command, 'unknown_repo', 'repo not found in database: ' + GOptions.Target, GOptions.OutFile);
       Exit(2);
     end;
-    Item := Catalog.ItemAt(Idx);
-    DemoRoot := ResolveDemoRoot(GOptions.DemoRootOverride);
-    ExePath := ExePathFor(DemoRoot, Item.LocalExe);
-    if (ExePath = '') or (not FileExists(ExePath)) then
-    begin
-      EmitError('launch', 'exe_missing', 'demo executable not found for key: ' + Item.Id, GOptions.OutFile);
-      Exit(2);
+    try
+      Paths := ResolvePaths(GOptions);
+      RepoId := Repo.Id;
+      LogFile := NewLogFile(Command, RepoId);
+      AppendLog(LogFile, '=== Z-Studio ' + Command + ' ' + RepoId + ' ===');
+      Ok := EnsureRepoDownloaded(RepoId, Repo.Url, Repo.GiteeUrl, Paths,
+        GOptions.Force, LogFile, RepoPath, Log);
+      Obj := TJSONObject.Create;
+      try
+        Obj.Add('ok', Ok);
+        Obj.Add('command', StrToU8(Command));
+        Obj.Add('repo_id', StrToU8(RepoId));
+        Obj.Add('repo_path', StrToU8(RepoPath));
+        Obj.Add('log_file', StrToU8(LogFile));
+        Obj.Add('log_tail', StrToU8(Copy(LastNonEmptyLine(Log), 1, 600)));
+        if Ok then
+        begin
+          Store.SetLocalState('repo', RepoId, 'installed', RepoPath, Command);
+          HasPrimary := False;
+          if LaunchDemo then
+          begin
+            DemoId := Repo.PrimaryDemoId;
+            Obj.Add('primary_demo_id', StrToU8(DemoId));
+            Demo := nil;
+            if DemoId <> '' then
+              Demo := Store.GetItem('demo', DemoId);
+            if Demo <> nil then
+            begin
+              HasPrimary := True;
+              try
+                LaunchOk := EnsureDemoAndLaunch(Demo.Id, Demo.RepoId, Demo.Url, Demo.GiteeUrl,
+                  Demo.ExeRel, Demo.ExeName, Paths, GOptions.AllowBuild, LogFile, Outcome);
+                Obj.Add('launch_success', LaunchOk);
+                Obj.Add('launch_message', StrToU8(Outcome.Message));
+                Obj.Add('launch_path', StrToU8(Outcome.Path));
+                if Outcome.Success then
+                  Store.SetLocalState('demo', Demo.Id, 'launched', Outcome.Path, Outcome.Message);
+                if not LaunchOk then
+                begin
+                  Obj.Add('ok', False);
+                  Ok := False;
+                end;
+              finally
+                Demo.Free;
+              end;
+            end
+            else
+            begin
+              Obj.Add('launch_success', False);
+              Obj.Add('launch_message', StrToU8('仓库未登记代表 Demo，改为仅下载并构建'));
+            end;
+          end;
+          if ((not LaunchDemo) or (not HasPrimary)) and GOptions.AllowBuild and
+            FileExists(IncludeTrailingPathDelimiter(RepoPath) + 'pmmake.pms') then
+          begin
+            BuildOk := BuildRepo(RepoPath, Paths, LogFile, BuildLog);
+            Obj.Add('build_success', BuildOk);
+            Obj.Add('build_tail', StrToU8(LogTail(Trim(BuildLog), 500)));
+            if not BuildOk then
+            begin
+              Obj.Add('ok', False);
+              Ok := False;
+            end;
+          end;
+        end
+        else
+        begin
+          Obj.Add('error', 'repo_download_failed');
+          Obj.Add('message', StrToU8(LogTail(Log, 600)));
+        end;
+        EmitJson(Obj, GOptions.OutFile);
+      finally
+        Obj.Free;
+      end;
+      if Ok then
+        Result := 0
+      else
+        Result := 1;
+    finally
+      Repo.Free;
     end;
-    Ok := LaunchProcess(ExePath, PID, ErrMsg);
+  finally
+    Store.Free;
+  end;
+end;
+
+function RunDownloadModel: Integer;
+var
+  Store: TZStudioStore;
+  Paths: TZStudioPaths;
+  LogFile, ModelPath, Log: string;
+  Ok: Boolean;
+  Obj: TJSONObject;
+begin
+  Result := 1;
+  if not OpenStore(Store, 'download-model') then
+    Exit;
+  try
+    Paths := ResolvePaths(GOptions);
+    LogFile := NewLogFile('download-model', GOptions.Target);
+    AppendLog(LogFile, '=== Z-Studio download-model ' + GOptions.Target + ' ===');
+    Ok := DownloadModel(GOptions.Target, GOptions.IncludePattern, Paths, LogFile, ModelPath, Log);
     Obj := TJSONObject.Create;
     try
       Obj.Add('ok', Ok);
-      Obj.Add('command', 'launch');
-      Obj.Add('key', StrToU8(Item.Id));
-      Obj.Add('product', StrToU8(Item.Product));
-      Obj.Add('requires_local_service', Item.RequiresLocalService);
+      Obj.Add('command', 'download-model');
+      Obj.Add('model_id', StrToU8(GOptions.Target));
+      Obj.Add('model_path', StrToU8(ModelPath));
+      Obj.Add('include_pattern', StrToU8(GOptions.IncludePattern));
+      Obj.Add('log_file', StrToU8(LogFile));
+      Obj.Add('log_tail', StrToU8(Copy(LastNonEmptyLine(Log), 1, 600)));
       if Ok then
-        Obj.Add('pid', PID)
+        Store.SetLocalState('model', GOptions.Target, 'downloaded', ModelPath, 'modelscope cli')
       else
-      begin
-        Obj.Add('error', 'launch_failed');
-        Obj.Add('message', StrToU8(ErrMsg));
-      end;
+        Obj.Add('error', 'model_download_failed');
       EmitJson(Obj, GOptions.OutFile);
     finally
       Obj.Free;
@@ -385,64 +745,125 @@ begin
     else
       Result := 1;
   finally
-    Catalog.Free;
+    Store.Free;
   end;
 end;
 
-function ValidateBeforeSmoke: Boolean;
+function RunImportKb: Integer;
 var
-  Catalog: TZStudioCatalog;
-  CatalogFile: string;
+  Store: TZStudioStore;
+  Paths: TZStudioPaths;
+  Dir, Err: string;
+  Imported, Skipped: Integer;
+  Ok: Boolean;
+  Obj: TJSONObject;
 begin
-  Result := False;
-  CatalogFile := FindCatalogFile(GOptions.CatalogOverride);
-  Catalog := TZStudioCatalog.Create;
+  Result := 1;
+  if not OpenStore(Store, 'import-kb') then
+    Exit;
   try
+    Paths := ResolvePaths(GOptions);
+    Dir := Trim(GOptions.Target);
+    if Dir = '' then
+      Dir := Paths.KnowledgeRoot;
+    Ok := False;
+    if Dir = '' then
+      Err := 'no knowledge directory configured; pass --import-kb=<dir> or configure it in settings'
+    else
+      Ok := Store.ImportKnowledgeDir(Dir, Imported, Skipped, Err);
+    Obj := TJSONObject.Create;
     try
-      Catalog.LoadFromFile(CatalogFile);
-    except
-      on E: Exception do
-      begin
-        EmitError('smoke', 'catalog_load_failed', E.Message, GOptions.OutFile);
-        Exit(False);
-      end;
+      Obj.Add('ok', Ok);
+      Obj.Add('command', 'import-kb');
+      Obj.Add('dir', StrToU8(Dir));
+      Obj.Add('imported', Imported);
+      Obj.Add('skipped', Skipped);
+      Obj.Add('knowledge_count', Store.CountByKind('knowledge'));
+      if not Ok then
+        Obj.Add('message', StrToU8(Err));
+      EmitJson(Obj, GOptions.OutFile);
+    finally
+      Obj.Free;
     end;
-    if Catalog.Count <= 0 then
-    begin
-      EmitError('smoke', 'catalog_empty', 'catalog has no items', GOptions.OutFile);
-      Exit(False);
-    end;
-    Result := True;
+    if Ok then
+      Result := 0
+    else
+      Result := 1;
   finally
-    Catalog.Free;
+    Store.Free;
   end;
 end;
 
 var
-  ParseResult: Integer;
+  ParseOk: Boolean;
+  ExitCode: Integer;
 begin
-  ParseResult := ParseCommandLine;
-  if ParseResult <> 0 then
-    Halt(ParseResult);
-
-  if GOptions.Check then
-    Halt(RunCheck);
-  if GOptions.ListMode then
-    Halt(RunList);
-  if GOptions.Launch then
-    Halt(RunLaunch);
-  if GOptions.Smoke then
+  ParseOk := ParseCommandLine;
+  if not ParseOk then
   begin
-    if not ValidateBeforeSmoke then
-      Halt(1);
+    if ParseErrorText <> '' then
+    begin
+      { GUI 子系统下不可靠地写控制台；错误通过退出码反馈。 }
+      Halt(2);
+    end;
+    Halt(0);
+  end;
+
+  case GOptions.Mode of
+    zmCheck:
+      begin
+        ExitCode := RunCheck;
+        Halt(ExitCode);
+      end;
+    zmList:
+      begin
+        GOptions.Query := '';
+        ExitCode := RunQuery('list');
+        Halt(ExitCode);
+      end;
+    zmSearch:
+      begin
+        ExitCode := RunQuery('search');
+        Halt(ExitCode);
+      end;
+    zmLaunch:
+      begin
+        ExitCode := RunLaunch;
+        Halt(ExitCode);
+      end;
+    zmDownloadRepo:
+      begin
+        ExitCode := RunRepo('download-repo', False);
+        Halt(ExitCode);
+      end;
+    zmRunRepo:
+      begin
+        ExitCode := RunRepo('run-repo', True);
+        Halt(ExitCode);
+      end;
+    zmDownloadModel:
+      begin
+        ExitCode := RunDownloadModel;
+        Halt(ExitCode);
+      end;
+    zmImportKb:
+      begin
+        ExitCode := RunImportKb;
+        Halt(ExitCode);
+      end;
   end;
 
   RequireDerivedFormResource := True;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio';
+  Application.Title := 'Z-Studio 2.0';
   Application.CreateForm(TZStudioMainForm, frmMain);
   Application.Run;
-  if GOptions.Smoke and frmMain.SmokeFinished then
-    Halt(frmMain.SmokeExitCode);
+  if GOptions.Mode = zmSmoke then
+  begin
+    if frmMain.SmokeFinished then
+      Halt(frmMain.SmokeExitCode)
+    else
+      Halt(1);
+  end;
 end.

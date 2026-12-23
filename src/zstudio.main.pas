@@ -5,147 +5,127 @@ unit ZStudio.Main;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, ExtCtrls, StdCtrls, Dialogs, Windows,
-  fpjson, ZStudio.Catalog, ZStudio.Config, ZStudio.Util, ZStudio.Detail, ZStudio.Settings;
+  Classes, SysUtils, Forms, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls,
+  Dialogs, Clipbrd, Windows, fpjson,
+  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Settings;
 
 type
   TZStudioMainForm = class(TForm)
     pnlHeader: TPanel;
     lblBrand: TLabel;
     lblTagline: TLabel;
-    lblScope: TLabel;
+    lblStats: TLabel;
+    lblHeaderNote: TLabel;
+    pnlSearch: TPanel;
     lblSearch: TLabel;
     edtSearch: TEdit;
-    lblCategory: TLabel;
-    btnAll: TButton;
-    btnCatTts: TButton;
-    btnCatAsr: TButton;
-    btnCatCaption: TButton;
-    btnCatChart: TButton;
-    btnCatVision: TButton;
-    btnCatMedia: TButton;
-    lblQuick: TLabel;
-    btnQuickChart: TButton;
-    btnQuickTts: TButton;
-    btnQuickCaption: TButton;
-    lblQuickHint: TLabel;
-    lblEmpty: TLabel;
-    scrCards: TScrollBox;
-    pnlCard1: TPanel;
-    imgCard1: TImage;
-    lblShot1: TLabel;
-    lblTitle1: TLabel;
-    lblMeta1: TLabel;
-    lblPurpose1: TLabel;
-    lblClick1: TLabel;
-    btnLaunch1: TButton;
-    btnDetail1: TButton;
-    btnRepo1: TButton;
-    pnlCard2: TPanel;
-    imgCard2: TImage;
-    lblShot2: TLabel;
-    lblTitle2: TLabel;
-    lblMeta2: TLabel;
-    lblPurpose2: TLabel;
-    lblClick2: TLabel;
-    btnLaunch2: TButton;
-    btnDetail2: TButton;
-    btnRepo2: TButton;
-    pnlCard3: TPanel;
-    imgCard3: TImage;
-    lblShot3: TLabel;
-    lblTitle3: TLabel;
-    lblMeta3: TLabel;
-    lblPurpose3: TLabel;
-    lblClick3: TLabel;
-    btnLaunch3: TButton;
-    btnDetail3: TButton;
-    btnRepo3: TButton;
-    pnlCard4: TPanel;
-    imgCard4: TImage;
-    lblShot4: TLabel;
-    lblTitle4: TLabel;
-    lblMeta4: TLabel;
-    lblPurpose4: TLabel;
-    lblClick4: TLabel;
-    btnLaunch4: TButton;
-    btnDetail4: TButton;
-    btnRepo4: TButton;
-    pnlCard5: TPanel;
-    imgCard5: TImage;
-    lblShot5: TLabel;
-    lblTitle5: TLabel;
-    lblMeta5: TLabel;
-    lblPurpose5: TLabel;
-    lblClick5: TLabel;
-    btnLaunch5: TButton;
-    btnDetail5: TButton;
-    btnRepo5: TButton;
-    pnlCard6: TPanel;
-    imgCard6: TImage;
-    lblShot6: TLabel;
-    lblTitle6: TLabel;
-    lblMeta6: TLabel;
-    lblPurpose6: TLabel;
-    lblClick6: TLabel;
-    btnLaunch6: TButton;
-    btnDetail6: TButton;
-    btnRepo6: TButton;
-    tmrAuto: TTimer;
+    cbKind: TComboBox;
+    cbCategory: TComboBox;
+    btnSearch: TButton;
+    btnReset: TButton;
+    btnSettings: TButton;
     pnlStatus: TPanel;
     lblStatus: TLabel;
-    btnRoot: TButton;
-    btnCheck: TButton;
+    lblHint: TLabel;
+    pnlBody: TPanel;
+    pnlList: TPanel;
+    lblListCaption: TLabel;
+    lvResults: TListView;
+    pnlDetail: TPanel;
+    pnlDetailHead: TPanel;
+    lblDetailKind: TLabel;
+    imgPreview: TImage;
+    lblDetailTitle: TLabel;
+    lblDetailSubtitle: TLabel;
+    pnlActions: TPanel;
+    btnPrimary: TButton;
+    btnSecondary: TButton;
+    btnOpenFolder: TButton;
+    btnOpenUrl: TButton;
+    lblActivity: TLabel;
+    memoDetail: TMemo;
+    tmrPoll: TTimer;
+    tmrAuto: TTimer;
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure edtSearchChange(Sender: TObject);
-    procedure btnCategoryClick(Sender: TObject);
-    procedure btnQuickClick(Sender: TObject);
-    procedure btnCardLaunchClick(Sender: TObject);
-    procedure btnCardDetailClick(Sender: TObject);
-    procedure btnCardRepoClick(Sender: TObject);
-    procedure btnRootClick(Sender: TObject);
-    procedure btnCheckClick(Sender: TObject);
+    procedure cbKindChange(Sender: TObject);
+    procedure cbCategoryChange(Sender: TObject);
+    procedure btnSearchClick(Sender: TObject);
+    procedure btnResetClick(Sender: TObject);
+    procedure btnSettingsClick(Sender: TObject);
+    procedure lvResultsSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
+    procedure btnPrimaryClick(Sender: TObject);
+    procedure btnSecondaryClick(Sender: TObject);
+    procedure btnOpenFolderClick(Sender: TObject);
+    procedure btnOpenUrlClick(Sender: TObject);
+    procedure tmrPollTimer(Sender: TObject);
     procedure tmrAutoTimer(Sender: TObject);
   private
-    FCatalog: TZStudioCatalog;
-    FCatalogFile: string;
-    FDemoRoot: string;
-    FActiveTag: Integer;
-    FActiveCategory: string;
-    FLoaded: Boolean;
-    FReadyCount: Integer;
-    FVisibleCount: Integer;
-    FExeExists: array[0..5] of Boolean;
-    FImageExists: array[0..5] of Boolean;
-    FSmokeStarted: Boolean;
-    FSmokeStep: Integer;
-    FSmokeShotDir: string;
-    FSmokeOutFile: string;
-    FSmokeDetail: TZStudioDetailForm;
-    FSmokeErrors: TStringList;
-    FDefaultVisibleCount: Integer;
-    FSearchVisibleCount: Integer;
-    FAfterClearVisibleCount: Integer;
+    FStore: TZStudioStore;
+    FDbFile: string;
+    FPaths: TZStudioPaths;
+    FResults: TList;
+    FSelected: TSearchItem;
+    FTotal: Integer;
+    FLoading: Boolean;
+    FBusy: Boolean;
+    FWorker: TZStudioWorker;
+    FWorkerJobId: Int64;
+    FWorkerLogFile: string;
+    FWorkerJobKind: string;
+    FWorkerEntityId: string;
+    FWorkerRelatedRepo: string;
+    FSelExePath: string;
+    FSelRepoPath: string;
+    FSelModelPath: string;
+    // Smoke automation state.
+    FSmokeMode: Boolean;
     FSmokeFinished: Boolean;
     FSmokeExitCode: Integer;
-    FCategoryVisibleCount: Integer;
-    procedure LoadCatalogAndSettings;
-    procedure BindCardsToData;
-    procedure RefreshReadiness;
-    procedure ApplyFilter;
-    procedure UpdateCategoryButtons;
-    procedure UpdateStatusText;
-    procedure OpenDetailByIndex(Index: Integer);
-    procedure OpenDetailByKey(const Key: string);
-    procedure LaunchItemByIndex(Index: Integer);
-    procedure OpenRepoByIndex(Index: Integer);
+    FSmokeShotDir: string;
+    FSmokeOutFile: string;
+    FSmokeStep: Integer;
+    FSmokeInTick: Boolean;
+    FSmokeErrors: TStringList;
+    FSmokeRepos: Integer;
+    FSmokeDemos: Integer;
+    FSmokeModels: Integer;
+    FSmokeKnowledge: Integer;
+    FSmokeDefaultVisible: Integer;
+    FSmokeSearchTotal: Integer;
+    FSmokeSearchVisible: Integer;
+    FSmokeDetailOpened: Boolean;
+    FSmokeModelOpened: Boolean;
+    FSmokeKnowledgeOpened: Boolean;
+    procedure RebuildCategories(const Kind: string);
+    procedure RefreshStats;
+    procedure ApplySearch;
+    procedure ShowEmptyDetail;
+    procedure ShowSelected;
+    procedure UpdateDetail;
+    procedure UpdateButtons;
+    function BuildDetailText(Item: TSearchItem): string;
+    function KindCode(const Kind: string): string;
+    function CurrentCategory: string;
+    function LocalHintFor(Item: TSearchItem): string;
+    function RepoPathFor(const RepoId: string): string;
+    function ModelPathFor(const ModelId: string): string;
+    procedure LaunchOrQueueDemo(Item: TSearchItem);
+    procedure StartRepoWorker(const RepoId, RepoUrl, GiteeUrl: string; Force: Boolean);
+    procedure StartModelWorker(const ModelId, IncludePattern: string);
+    procedure StartWorker(Worker: TZStudioWorker; const JobKind, EntityId, RelatedRepo: string);
+    procedure WorkerFinished;
+    procedure SetActivity(const Msg: string);
+    procedure CopyText(const BodyText, Confirm: string);
+    procedure SelectByKindId(const Kind, Id: string; out Found: Boolean);
     function CaptureWindowToFile(AHandle: HWND; const FileName: string): Boolean;
+    procedure StartSmoke;
     procedure WriteSmokeResult;
+    procedure SettleUI;
   public
-    procedure StartSmoke(const AShotDir, AOutFile: string);
     property SmokeFinished: Boolean read FSmokeFinished;
     property SmokeExitCode: Integer read FSmokeExitCode;
   end;
@@ -157,428 +137,1026 @@ implementation
 
 {$R *.lfm}
 
-const
-  COLOR_WARNING = 7194367;
-  COLOR_ACCENT_GREEN = 10540886;
-  COLOR_ACCENT_BLUE = 16757855;
-  COLOR_SECONDARY = 13876137;
-
-procedure TZStudioMainForm.FormCreate(Sender: TObject);
+function KindLabel(const Kind: string): string;
 begin
-  FCatalog := TZStudioCatalog.Create;
-  FSmokeErrors := TStringList.Create;
-  FSmokeDetail := nil;
-  FSmokeStarted := False;
-  FSmokeStep := 0;
-  FActiveTag := 0;
-  FActiveCategory := '';
-  FLoaded := False;
-  LoadCatalogAndSettings;
+  if Kind = 'demo' then
+    Result := '演示'
+  else if Kind = 'repo' then
+    Result := '仓库'
+  else if Kind = 'model' then
+    Result := '模型'
+  else if Kind = 'knowledge' then
+    Result := '知识'
+  else
+    Result := Kind;
 end;
 
-procedure TZStudioMainForm.FormDestroy(Sender: TObject);
+function ReadTailFile(const FileName: string; MaxBytes: Integer): string;
+var
+  FS: TFileStream;
+  N, StartPos: Int64;
 begin
-  if FSmokeDetail <> nil then
-    FSmokeDetail.Hide;
-  FCatalog.Free;
-  FSmokeErrors.Free;
+  Result := '';
+  if (Trim(FileName) = '') or (not FileExists(FileName)) then
+    Exit;
+  try
+    FS := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+    try
+      N := FS.Size;
+      if N <= 0 then
+        Exit;
+      StartPos := N - MaxBytes;
+      if StartPos < 0 then
+        StartPos := 0;
+      FS.Seek(StartPos, soBeginning);
+      SetLength(Result, N - StartPos);
+      FS.ReadBuffer(Result[1], Length(Result));
+    finally
+      FS.Free;
+    end;
+  except
+    Result := '';
+  end;
+end;
+
+function LastNonEmptyLine(const Value: string): string;
+var
+  Lines: TStringList;
+  I: Integer;
+  L: string;
+begin
+  Result := '';
+  Lines := TStringList.Create;
+  try
+    Lines.Text := Value;
+    for I := Lines.Count - 1 downto 0 do
+    begin
+      L := Trim(Lines[I]);
+      if L <> '' then
+      begin
+        if Length(L) > 120 then
+          L := Copy(L, 1, 120) + '...';
+        Exit(L);
+      end;
+    end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+procedure TZStudioMainForm.FormCreate(Sender: TObject);
+var
+  Imported, Skipped: Integer;
+  Err: string;
+begin
+  FLoading := True;
+  FSmokeMode := GOptions.Mode = zmSmoke;
+  FSmokeErrors := TStringList.Create;
+  FSmokeStep := 0;
+  FSmokeFinished := False;
+  FSmokeExitCode := 0;
+  FStore := nil;
+  FResults := nil;
+  FSelected := nil;
+  FWorker := nil;
+  FBusy := False;
+  try
+    FDbFile := EnsureDatabase(GOptions);
+    FStore := TZStudioStore.Create(FDbFile);
+    FPaths := ResolvePaths(GOptions);
+    if Trim(FPaths.KnowledgeRoot) <> '' then
+      FStore.ImportKnowledgeDir(FPaths.KnowledgeRoot, Imported, Skipped, Err);
+    cbKind.Items.Clear;
+    cbKind.Items.Add('全部类型');
+    cbKind.Items.Add('演示 Demo');
+    cbKind.Items.Add('开源仓库');
+    cbKind.Items.Add('ModelScope 模型');
+    cbKind.Items.Add('知识');
+    cbKind.ItemIndex := 0;
+    cbCategory.Items.Clear;
+    cbCategory.Items.Add('全部分类');
+    cbCategory.ItemIndex := 0;
+    RebuildCategories('');
+    RefreshStats;
+    FLoading := False;
+    ApplySearch;
+  except
+    on E: Exception do
+    begin
+      FLoading := False;
+      lblStatus.Caption := '数据库初始化失败：' + E.Message;
+      lblActivity.Caption := E.Message;
+      if FSmokeMode then
+        FSmokeErrors.Add('init: ' + E.Message)
+      else
+        MessageDlg('Z-Studio 数据库初始化失败：' + LineEnding + E.Message, mtError, [mbOK], 0);
+    end;
+  end;
 end;
 
 procedure TZStudioMainForm.FormShow(Sender: TObject);
 begin
-  if GOptions.Smoke and (not FSmokeStarted) then
+  if (FResults <> nil) and (FResults.Count > 0) and (lvResults.Items.Count > 0) then
   begin
-    FSmokeStarted := True;
-    StartSmoke(GOptions.ShotDir, GOptions.OutFile);
+    lvResults.ItemIndex := 0;
+    lvResults.Selected := lvResults.Items[0];
+    ShowSelected;
   end;
+  if FSmokeMode then
+    StartSmoke;
+end;
+
+procedure TZStudioMainForm.FormDestroy(Sender: TObject);
+begin
+  tmrPoll.Enabled := False;
+  tmrAuto.Enabled := False;
+  if FWorker <> nil then
+  begin
+    if not FWorker.Done then
+      FWorker.Terminate;
+    FWorker.WaitFor;
+    FreeAndNil(FWorker);
+  end;
+  FreeAndNil(FSelected);
+  if FResults <> nil then
+  begin
+    while FResults.Count > 0 do
+    begin
+      TObject(FResults[0]).Free;
+      FResults.Delete(0);
+    end;
+    FreeAndNil(FResults);
+  end;
+  FStore.Free;
+  FSmokeErrors.Free;
 end;
 
 procedure TZStudioMainForm.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
 begin
-  if (Key = VK_ESCAPE) and (edtSearch.Text <> '') then
+  if Key = VK_RETURN then
   begin
-    edtSearch.Text := '';
-    Key := 0;
-  end;
-end;
-
-procedure TZStudioMainForm.LoadCatalogAndSettings;
-begin
-  try
-    FCatalogFile := FindCatalogFile(GOptions.CatalogOverride);
-    FCatalog.Free;
-    FCatalog := TZStudioCatalog.Create;
-    FCatalog.LoadFromFile(FCatalogFile);
-    FDemoRoot := ResolveDemoRoot(GOptions.DemoRootOverride);
-    FLoaded := True;
-    BindCardsToData;
-    RefreshReadiness;
-    UpdateCategoryButtons;
-    ApplyFilter;
-  except
-    on E: Exception do
+    if (ActiveControl = edtSearch) or (ActiveControl = lvResults) then
     begin
-      FLoaded := False;
-      lblStatus.Caption := '目录加载失败：' + E.Message;
-      scrCards.Visible := False;
-      lblEmpty.Visible := True;
-      lblEmpty.Caption := '目录加载失败：' + E.Message;
-      MessageDlg('Z-Studio 无法加载目录：' + E.Message, mtError, [mbOK], 0);
+      if FSelected <> nil then
+        btnPrimaryClick(nil);
+      Key := 0;
     end;
   end;
 end;
 
-procedure TZStudioMainForm.BindCardsToData;
-var
-  Panels: array[0..5] of TPanel;
-  Images: array[0..5] of TImage;
-  Shots: array[0..5] of TLabel;
-  Titles: array[0..5] of TLabel;
-  Purposes: array[0..5] of TLabel;
-  Clicks: array[0..5] of TLabel;
-  BLaunch: array[0..5] of TButton;
-  BDetail: array[0..5] of TButton;
-  BRepo: array[0..5] of TButton;
-  I: Integer;
-  Item: TZStudioItem;
-  ImagePath: string;
+function TZStudioMainForm.KindCode(const Kind: string): string;
 begin
-  Panels[0] := pnlCard1; Panels[1] := pnlCard2; Panels[2] := pnlCard3;
-  Panels[3] := pnlCard4; Panels[4] := pnlCard5; Panels[5] := pnlCard6;
-  Images[0] := imgCard1; Images[1] := imgCard2; Images[2] := imgCard3;
-  Images[3] := imgCard4; Images[4] := imgCard5; Images[5] := imgCard6;
-  Shots[0] := lblShot1; Shots[1] := lblShot2; Shots[2] := lblShot3;
-  Shots[3] := lblShot4; Shots[4] := lblShot5; Shots[5] := lblShot6;
-  Titles[0] := lblTitle1; Titles[1] := lblTitle2; Titles[2] := lblTitle3;
-  Titles[3] := lblTitle4; Titles[4] := lblTitle5; Titles[5] := lblTitle6;
-  Purposes[0] := lblPurpose1; Purposes[1] := lblPurpose2; Purposes[2] := lblPurpose3;
-  Purposes[3] := lblPurpose4; Purposes[4] := lblPurpose5; Purposes[5] := lblPurpose6;
-  Clicks[0] := lblClick1; Clicks[1] := lblClick2; Clicks[2] := lblClick3;
-  Clicks[3] := lblClick4; Clicks[4] := lblClick5; Clicks[5] := lblClick6;
-  BLaunch[0] := btnLaunch1; BLaunch[1] := btnLaunch2; BLaunch[2] := btnLaunch3;
-  BLaunch[3] := btnLaunch4; BLaunch[4] := btnLaunch5; BLaunch[5] := btnLaunch6;
-  BDetail[0] := btnDetail1; BDetail[1] := btnDetail2; BDetail[2] := btnDetail3;
-  BDetail[3] := btnDetail4; BDetail[4] := btnDetail5; BDetail[5] := btnDetail6;
-  BRepo[0] := btnRepo1; BRepo[1] := btnRepo2; BRepo[2] := btnRepo3;
-  BRepo[3] := btnRepo4; BRepo[4] := btnRepo5; BRepo[5] := btnRepo6;
+  Result := LowerCase(Trim(Kind));
+end;
 
-  for I := 0 to 5 do
+procedure TZStudioMainForm.RebuildCategories(const Kind: string);
+var
+  Cats: TStringList;
+  PrevLoading: Boolean;
+begin
+  if FStore = nil then
+    Exit;
+  PrevLoading := FLoading;
+  FLoading := True;
+  try
+    Cats := FStore.GetCategories(KindCode(Kind));
+    try
+      cbCategory.Items.Clear;
+      cbCategory.Items.Add('全部分类');
+      cbCategory.Items.AddStrings(Cats);
+      cbCategory.ItemIndex := 0;
+    finally
+      Cats.Free;
+    end;
+  finally
+    FLoading := PrevLoading;
+  end;
+end;
+
+procedure TZStudioMainForm.RefreshStats;
+var
+  C: TZStudioCounts;
+begin
+  if FStore = nil then
+    Exit;
+  FStore.LoadCounts(C);
+  lblStats.Caption := Format('仓库 %d · Demo %d · 模型 %d · 知识 %d', [C.Repos, C.Demos, C.Models, C.Knowledge]);
+  FSmokeRepos := C.Repos;
+  FSmokeDemos := C.Demos;
+  FSmokeModels := C.Models;
+  FSmokeKnowledge := C.Knowledge;
+end;
+
+function TZStudioMainForm.CurrentCategory: string;
+begin
+  Result := '';
+  if (cbCategory.ItemIndex > 0) and (cbCategory.ItemIndex < cbCategory.Items.Count) then
+    Result := cbCategory.Items[cbCategory.ItemIndex];
+end;
+
+procedure TZStudioMainForm.ApplySearch;
+var
+  K, Cat: string;
+  I: Integer;
+  It: TSearchItem;
+  LI: TListItem;
+begin
+  if FLoading or (FStore = nil) then
+    Exit;
+  K := '';
+  case cbKind.ItemIndex of
+    1: K := 'demo';
+    2: K := 'repo';
+    3: K := 'model';
+    4: K := 'knowledge';
+  end;
+  Cat := CurrentCategory;
+  if FResults <> nil then
   begin
-    FImageExists[I] := False;
-    if I < FCatalog.Count then
+    while FResults.Count > 0 do
     begin
-      Item := FCatalog.ItemAt(I);
-      Panels[I].Visible := True;
-      Titles[I].Caption := Item.Title;
-      Purposes[I].Caption := '用途：' + Item.Problem;
-      Clicks[I].Caption := '点击路径：' + Item.ClickPath;
-      BLaunch[I].Tag := I;
-      BDetail[I].Tag := I;
-      BRepo[I].Tag := I;
+      TObject(FResults[0]).Free;
+      FResults.Delete(0);
+    end;
+    FResults.Free;
+    FResults := nil;
+  end;
+  try
+    FLoading := True;
+    FResults := FStore.Search(edtSearch.Text, K, Cat, 300, FTotal);
+  finally
+    FLoading := False;
+  end;
+  lvResults.Items.BeginUpdate;
+  try
+    lvResults.Items.Clear;
+    for I := 0 to FResults.Count - 1 do
+    begin
+      It := TSearchItem(FResults[I]);
+      LI := lvResults.Items.Add;
+      LI.Caption := It.Title;
+      LI.SubItems.Add(KindLabel(It.Kind));
+      LI.SubItems.Add(It.Category);
+      LI.SubItems.Add(LocalHintFor(It));
+    end;
+  finally
+    lvResults.Items.EndUpdate;
+  end;
+  lblListCaption.Caption := Format('结果 %d 条（列表显示 %d 条）', [FTotal, FResults.Count]);
+  if K = '' then
+    lblStatus.Caption := Format('数据库已连接 · %d 条匹配 · 类型：全部类型', [FTotal])
+  else
+    lblStatus.Caption := Format('数据库已连接 · %d 条匹配 · 类型：%s', [FTotal, KindLabel(K)]);
+  if FResults.Count > 0 then
+  begin
+    lvResults.ItemIndex := 0;
+    ShowSelected;
+  end
+  else
+    ShowEmptyDetail;
+end;
 
-      ImagePath := AssetPathFor(FCatalogFile, Item.ImagePath);
-      if (ImagePath <> '') and FileExists(ImagePath) then
+procedure TZStudioMainForm.ShowEmptyDetail;
+begin
+  FreeAndNil(FSelected);
+  lblDetailKind.Caption := '条目详情';
+  lblDetailTitle.Caption := '没有匹配的条目';
+  lblDetailSubtitle.Caption := '调整关键词、类型或分类后重试。';
+  memoDetail.Lines.Clear;
+  imgPreview.Visible := False;
+  lblDetailTitle.Left := 16;
+  lblDetailTitle.Width := 548;
+  lblDetailSubtitle.Left := 16;
+  lblDetailSubtitle.Width := 548;
+  btnPrimary.Enabled := False;
+  btnSecondary.Enabled := False;
+  btnOpenFolder.Enabled := False;
+  btnOpenUrl.Enabled := False;
+  lblActivity.Caption := '就绪';
+end;
+
+procedure TZStudioMainForm.lvResultsSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
+begin
+  if Selected and (not FLoading) then
+    ShowSelected;
+end;
+
+procedure TZStudioMainForm.ShowSelected;
+var
+  Base: TSearchItem;
+  Full: TSearchItem;
+begin
+  if (FStore = nil) or (FResults = nil) or (lvResults.ItemIndex < 0) or (lvResults.ItemIndex >= FResults.Count) then
+    Exit;
+  Base := TSearchItem(FResults[lvResults.ItemIndex]);
+  Full := FStore.GetItem(Base.Kind, Base.Id);
+  if Full = nil then
+    Exit;
+  FreeAndNil(FSelected);
+  FSelected := Full;
+  UpdateDetail;
+end;
+
+function TZStudioMainForm.RepoPathFor(const RepoId: string): string;
+begin
+  Result := '';
+  if (Trim(RepoId) = '') or (Trim(FPaths.InstallRoot) = '') then
+    Exit;
+  Result := IncludeTrailingPathDelimiter(ExpandFileName(FPaths.InstallRoot)) + SafeFileComponent(RepoId);
+end;
+
+function TZStudioMainForm.ModelPathFor(const ModelId: string): string;
+var
+  Slash: Integer;
+  OwnerPart, NamePart: string;
+begin
+  Result := '';
+  if (Trim(ModelId) = '') or (Trim(FPaths.ModelsRoot) = '') then
+    Exit;
+  Slash := Pos('/', ModelId);
+  if Slash > 0 then
+  begin
+    OwnerPart := Copy(ModelId, 1, Slash - 1);
+    NamePart := Copy(ModelId, Slash + 1, MaxInt);
+  end
+  else
+  begin
+    OwnerPart := ModelId;
+    NamePart := ModelId;
+  end;
+  Result := IncludeTrailingPathDelimiter(ExpandFileName(FPaths.ModelsRoot)) +
+    SafeFileComponent(OwnerPart) + PathDelim + SafeFileComponent(NamePart);
+end;
+
+function TZStudioMainForm.LocalHintFor(Item: TSearchItem): string;
+begin
+  Result := '';
+  if Item.Kind = 'demo' then
+  begin
+    if Trim(Item.LocalStatus) <> '' then
+      Result := Item.LocalStatus
+    else if Trim(FPaths.DemoRoot) <> '' then
+      Result := '本机 Demo'
+    else
+      Result := '可下载';
+  end
+  else if Item.Kind = 'repo' then
+  begin
+    if DirectoryExists(RepoPathFor(Item.Id)) then
+      Result := '已下载'
+    else if Trim(Item.LocalStatus) <> '' then
+      Result := Item.LocalStatus
+    else
+      Result := '未下载';
+  end
+  else if Item.Kind = 'model' then
+  begin
+    if DirectoryExists(ModelPathFor(Item.Id)) then
+      Result := '已下载'
+    else if Trim(Item.LocalStatus) <> '' then
+      Result := Item.LocalStatus
+    else
+      Result := '未下载';
+  end
+  else if Item.Kind = 'knowledge' then
+  begin
+    if Item.Category = '本地知识' then
+      Result := '本地知识'
+    else
+      Result := '可查询';
+  end;
+end;
+
+function TZStudioMainForm.BuildDetailText(Item: TSearchItem): string;
+var
+  L: TStringList;
+  Slash: Integer;
+  OwnerPart, NamePart: string;
+begin
+  L := TStringList.Create;
+  try
+    if Item.Kind = 'demo' then
+    begin
+      L.Add('简介：' + Item.Summary);
+      L.Add('');
+      L.Add('面向问题：' + Item.Problem);
+      L.Add('适用场景：' + Item.Scenarios);
+      L.Add('输入输出：' + Item.InputOutput);
+      L.Add('依赖：' + Item.Dependencies);
+      if Item.RequiresLocalService then
+        L.Add('本地服务：需要先启动项目自带的服务进程')
+      else
+        L.Add('本地服务：不需要额外本地服务');
+      L.Add('所属仓库：' + Item.RepoId + '（' + Item.Url + '）');
+      L.Add('可执行文件：' + Item.ExeRel);
+      L.Add('启动路径：' + Item.ClickPath);
+      L.Add('构建提示：' + Item.BuildHint);
+      L.Add('登记状态：' + Item.Status);
+      if FSelExePath <> '' then
+        L.Add('本机可执行文件：已在本机 Demo 根找到（' + ExtractFileName(FSelExePath) + '）')
+      else
+        L.Add('本机可执行文件：未找到，一键运行会尝试下载仓库并定位或构建。');
+    end
+    else if Item.Kind = 'repo' then
+    begin
+      L.Add('简介：' + Item.Summary);
+      L.Add('');
+      L.Add(Format('分类：%s；语言：%s；许可：%s', [Item.Category, Item.Language, Item.License]));
+      if Item.HasCode then
+        L.Add(Format('代码规模：约 %d 行代码，%d 个代码文件', [Item.CodeLines, Item.DownloadCount]))
+      else
+        L.Add('代码规模：空项目 / 占位仓库');
+      if Item.SizeMb > 0 then
+        L.Add(Format('仓库体积：约 %.1f MB', [Item.SizeMb]));
+      L.Add('GitHub：' + Item.Url);
+      L.Add('Gitee：' + Item.GiteeUrl);
+      L.Add(Format('已登记 Demo：%d 个；关联 ModelScope 模型：%d 个', [Item.RepoCount, Item.ModelCount]));
+      if Item.PrimaryDemoId <> '' then
+        L.Add('代表 Demo：' + Item.PrimaryDemoId + '（点“运行代表 Demo”即可启动）');
+      L.Add('构建提示：' + Item.BuildHint);
+      if DirectoryExists(FSelRepoPath) then
+        L.Add('本机仓库目录：已下载（' + Item.Id + '）')
+      else
+        L.Add('本机仓库目录：未下载');
+      if Item.Archived then
+        L.Add('仓库状态：已归档只读');
+    end
+    else if Item.Kind = 'model' then
+    begin
+      L.Add('简介：' + Item.Summary);
+      L.Add('');
+      L.Add('ModelScope 仓库：' + Item.Id);
+      L.Add(Format('任务方向：%s；可见性：%s；许可：%s', [Item.Task, Item.Visibility, Item.License]));
+      if Item.ProjectId <> '' then
+        L.Add('关联开源项目：' + Item.ProjectId)
+      else
+        L.Add('关联开源项目：未指定（通用模型仓）');
+      L.Add(Format('下载量：%d；点赞：%d', [Item.Downloads, Item.Likes]));
+      L.Add('页面：' + Item.Url);
+      Slash := Pos('/', Item.Id);
+      if Slash > 0 then
       begin
-        try
-          Images[I].Picture.LoadFromFile(ImagePath);
-          FImageExists[I] := True;
-        except
-          Images[I].Picture.Clear;
-          FImageExists[I] := False;
-        end;
+        OwnerPart := Copy(Item.Id, 1, Slash - 1);
+        NamePart := Copy(Item.Id, Slash + 1, MaxInt);
       end
       else
-        Images[I].Picture.Clear;
-
-      if FImageExists[I] then
       begin
-        Shots[I].Caption := '真实运行截图（非概念图）';
-        Shots[I].Font.Color := COLOR_SECONDARY;
-      end
-      else
-      begin
-        Shots[I].Caption := '截图文件缺失';
-        Shots[I].Font.Color := COLOR_WARNING;
+        OwnerPart := Item.Id;
+        NamePart := Item.Id;
       end;
+      L.Add('下载命令：modelscope download --model ' + Item.Id + ' --local-dir <模型目录>' + PathDelim + Item.Id);
+      L.Add('本机模型目录：<模型目录>' + PathDelim + Item.Id);
+      if Item.Visibility <> 'public' then
+        L.Add('提示：私有仓需要先在本机登录 ModelScope 并具备访问权限。');
+    end
+    else if Item.Kind = 'knowledge' then
+    begin
+      L.Add('分类：' + Item.Category + '；来源：' + Item.Source);
+      L.Add('');
+      L.Add(Item.Body);
+      L.Add('');
+      L.Add('以上内容来自 Z-Studio 公开知识种子或本机导入的 Markdown 目录。');
     end
     else
-      Panels[I].Visible := False;
+      L.Add(Item.Summary);
+    Result := L.Text;
+  finally
+    L.Free;
   end;
 end;
 
-procedure TZStudioMainForm.RefreshReadiness;
+procedure TZStudioMainForm.UpdateDetail;
 var
-  Metas: array[0..5] of TLabel;
-  I: Integer;
-  Item: TZStudioItem;
-  ExePath, Suffix: string;
+  ImgPath, TmpTitle: string;
+  Slash, LblH, TW, LineCount, I, CutPos: Integer;
 begin
-  Metas[0] := lblMeta1; Metas[1] := lblMeta2; Metas[2] := lblMeta3;
-  Metas[3] := lblMeta4; Metas[4] := lblMeta5; Metas[5] := lblMeta6;
-  FReadyCount := 0;
-  for I := 0 to 5 do
-  begin
-    FExeExists[I] := False;
-    if (not FLoaded) or (I >= FCatalog.Count) then
-      Continue;
-    Item := FCatalog.ItemAt(I);
-    ExePath := ExePathFor(FDemoRoot, Item.LocalExe);
-    FExeExists[I] := (ExePath <> '') and FileExists(ExePath);
-    if FExeExists[I] then
-      Inc(FReadyCount);
-
-    if not FExeExists[I] then
-      Suffix := '本机未就绪'
-    else if Item.RequiresLocalService then
-      Suffix := '需要本地服务'
-    else
-      Suffix := '可直接启动';
-
-    Metas[I].Caption := Item.Product + ' · ' + Item.Status + ' · ' + Suffix;
-    if (not FExeExists[I]) or Item.RequiresLocalService then
-      Metas[I].Font.Color := COLOR_WARNING
-    else
-      Metas[I].Font.Color := COLOR_ACCENT_BLUE;
-  end;
-end;
-
-procedure TZStudioMainForm.UpdateStatusText;
-var
-  Shown, Total: Integer;
-begin
-  if (not FLoaded) or (FCatalog = nil) then
+  if FSelected = nil then
     Exit;
-  Total := FCatalog.Count;
-  Shown := FVisibleCount;
-  if Trim(FDemoRoot) = '' then
-    lblStatus.Caption := Format('本机就绪 %d/%d · 当前显示 %d/%d · 尚未设置 Demo 目录，点右侧 [设置 Demo 目录]',
-      [FReadyCount, Total, Shown, Total])
-  else
-    lblStatus.Caption := Format('本机就绪 %d/%d · 当前显示 %d/%d · 入口范围：GitHub · TTS/ASR/Caption 需本地服务',
-      [FReadyCount, Total, Shown, Total]);
-end;
-
-procedure TZStudioMainForm.ApplyFilter;
-var
-  Panels: array[0..5] of TPanel;
-  I, Count: Integer;
-  Item: TZStudioItem;
-  Query: string;
-  MatchCat, MatchQuery, ShowCard: Boolean;
-begin
-  Panels[0] := pnlCard1; Panels[1] := pnlCard2; Panels[2] := pnlCard3;
-  Panels[3] := pnlCard4; Panels[4] := pnlCard5; Panels[5] := pnlCard6;
-  if not FLoaded then
-    Exit;
-  Query := LowerCase(Trim(edtSearch.Text));
-  Count := 0;
-  for I := 0 to 5 do
+  FSelExePath := '';
+  FSelRepoPath := RepoPathFor(FSelected.RepoId);
+  FSelModelPath := ModelPathFor(FSelected.Id);
+  if FSelected.Kind = 'demo' then
   begin
-    ShowCard := False;
-    if I < FCatalog.Count then
+    FSelExePath := ResolveDemoExe(FSelected.ExeRel, FSelected.ExeName, FSelected.RepoId, FPaths);
+    lblDetailKind.Caption := '演示 Demo · ' + FSelected.Category + ' · ' + FSelected.RepoId;
+    lblDetailTitle.Caption := FSelected.Title;
+    lblDetailSubtitle.Caption := FSelected.RepoId + ' · ' + FSelected.ExeName;
+  end
+  else if FSelected.Kind = 'repo' then
+  begin
+    lblDetailKind.Caption := '开源仓库 · ' + FSelected.Category + ' · ' + FSelected.Language;
+    lblDetailTitle.Caption := FSelected.Title;
+    lblDetailSubtitle.Caption := FSelected.Subtitle;
+  end
+  else if FSelected.Kind = 'model' then
+  begin
+    lblDetailKind.Caption := 'ModelScope 模型 · ' + FSelected.Task + ' · ' + FSelected.Visibility;
+    Slash := Pos('/', FSelected.Id);
+    if Slash > 0 then
+      TmpTitle := Copy(FSelected.Id, Slash + 1, MaxInt)
+    else
+      TmpTitle := FSelected.Id;
+    if Length(TmpTitle) > 22 then
     begin
-      Item := FCatalog.ItemAt(I);
-      MatchCat := (FActiveCategory = '') or (Item.Domain = FActiveCategory);
-      MatchQuery := (Query = '') or (Pos(Query, Item.SearchBlob) > 0);
-      ShowCard := MatchCat and MatchQuery;
+      CutPos := 22;
+      while (CutPos > 2) and (TmpTitle[CutPos] <> '-') do
+        Dec(CutPos);
+      if CutPos <= 2 then
+        CutPos := 22;
+      TmpTitle := Copy(TmpTitle, 1, CutPos) + #13#10 + Copy(TmpTitle, CutPos + 1, MaxInt);
     end;
-    Panels[I].Visible := ShowCard;
-    if ShowCard then
-      Inc(Count);
-  end;
-  FVisibleCount := Count;
-  lblEmpty.Visible := Count = 0;
-  if Count = 0 then
-    lblEmpty.Caption := '没有匹配的入口。换个关键词，或点“全部”查看 ' + IntToStr(FCatalog.Count) + ' 个真实 Demo。'
+    lblDetailTitle.Caption := TmpTitle;
+    lblDetailSubtitle.Caption := FSelected.Id + ' · ' + FSelected.Subtitle;
+  end
   else
-    lblEmpty.Caption := '';
-  scrCards.Visible := Count > 0;
-  UpdateStatusText;
+  begin
+    lblDetailKind.Caption := '知识 · ' + FSelected.Category;
+    lblDetailTitle.Caption := FSelected.Title;
+    lblDetailSubtitle.Caption := FSelected.Summary;
+  end;
+  ImgPath := '';
+  if Trim(FSelected.Image) <> '' then
+    ImgPath := AssetPathFor(FDbFile, FSelected.Image);
+  if (ImgPath <> '') and FileExists(ImgPath) then
+  begin
+    try
+      imgPreview.Picture.LoadFromFile(ImgPath);
+      imgPreview.Visible := True;
+      lblDetailTitle.Left := 248;
+      lblDetailTitle.Width := 316;
+      lblDetailSubtitle.Left := 248;
+      lblDetailSubtitle.Width := 316;
+    except
+      imgPreview.Visible := False;
+    end;
+  end
+  else
+  begin
+    imgPreview.Visible := False;
+    lblDetailTitle.Left := 16;
+    lblDetailTitle.Width := 548;
+    lblDetailSubtitle.Left := 16;
+    lblDetailSubtitle.Width := 548;
+  end;
+  LblH := lblDetailTitle.Canvas.TextHeight('中');
+  if Pos(#10, lblDetailTitle.Caption) > 0 then
+  begin
+    LineCount := 1;
+    for I := 1 to Length(lblDetailTitle.Caption) do
+      if lblDetailTitle.Caption[I] = #10 then
+        Inc(LineCount);
+  end
+  else
+  begin
+    TW := lblDetailTitle.Canvas.TextWidth(lblDetailTitle.Caption);
+    if lblDetailTitle.Width <= 0 then
+      LineCount := 2
+    else
+      LineCount := (TW + lblDetailTitle.Width - 1) div lblDetailTitle.Width;
+  end;
+  if LineCount < 1 then
+    LineCount := 1;
+  if LineCount > 4 then
+    LineCount := 4;
+  lblDetailTitle.Height := LineCount * (LblH + 4) + 4;
+  lblDetailSubtitle.Top := lblDetailTitle.Top + lblDetailTitle.Height + 6;
+  if lblDetailSubtitle.Top > 150 then
+    lblDetailSubtitle.Top := 150;
+  lblDetailSubtitle.Height := 196 - lblDetailSubtitle.Top;
+  memoDetail.Lines.Text := BuildDetailText(FSelected);
+  memoDetail.SelStart := 0;
+  memoDetail.SelLength := 0;
+  UpdateButtons;
+  if FSelected.Kind = 'demo' then
+  begin
+    if FSelExePath <> '' then
+      lblActivity.Caption := '本机已就绪：' + FSelected.ExeRel
+    else
+      lblActivity.Caption := '本机未找到可执行文件；点“一键运行”将下载仓库并尝试定位或构建。';
+  end
+  else if FSelected.Kind = 'repo' then
+  begin
+    if DirectoryExists(FSelRepoPath) then
+      lblActivity.Caption := '本机仓库已下载：' + FSelected.Id
+    else
+      lblActivity.Caption := '点“一键下载仓库”拉取到本机安装目录。';
+  end
+  else if FSelected.Kind = 'model' then
+    lblActivity.Caption := '目标目录：<模型目录>' + PathDelim + FSelected.Id
+  else
+    lblActivity.Caption := '按 Enter 或“复制正文”可带走当前知识。';
 end;
 
-procedure TZStudioMainForm.UpdateCategoryButtons;
+procedure TZStudioMainForm.UpdateButtons;
 var
-  Buttons: array[0..6] of TButton;
-  I: Integer;
+  Installed: Boolean;
 begin
-  Buttons[0] := btnAll; Buttons[1] := btnCatTts; Buttons[2] := btnCatAsr;
-  Buttons[3] := btnCatCaption; Buttons[4] := btnCatChart; Buttons[5] := btnCatVision;
-  Buttons[6] := btnCatMedia;
-  for I := 0 to 6 do
+  if FSelected = nil then
   begin
-    if Buttons[I].Tag = FActiveTag then
-      Buttons[I].Font.Style := [fsBold]
-    else
-      Buttons[I].Font.Style := [];
+    btnPrimary.Enabled := False;
+    btnSecondary.Enabled := False;
+    btnOpenFolder.Enabled := False;
+    btnOpenUrl.Enabled := False;
+    Exit;
   end;
+  btnPrimary.Enabled := not FBusy;
+  btnSecondary.Enabled := not FBusy;
+  btnOpenUrl.Enabled := not FBusy;
+  btnOpenFolder.Enabled := False;
+  if FSelected.Kind = 'demo' then
+  begin
+    btnPrimary.Caption := '一键运行';
+    btnSecondary.Caption := '仅下载仓库';
+    btnSecondary.Enabled := (not FBusy) and (Trim(FSelected.RepoId) <> '');
+    btnOpenUrl.Caption := '打开仓库';
+    btnOpenUrl.Enabled := (not FBusy) and (Trim(FSelected.Url) <> '');
+    if FSelExePath <> '' then
+      btnOpenFolder.Enabled := not FBusy
+    else
+      btnOpenFolder.Enabled := (not FBusy) and DirectoryExists(FSelRepoPath);
+  end
+  else if FSelected.Kind = 'repo' then
+  begin
+    Installed := DirectoryExists(FSelRepoPath);
+    if Installed then
+      btnPrimary.Caption := '更新仓库'
+    else
+      btnPrimary.Caption := '一键下载仓库';
+    btnSecondary.Caption := '运行代表 Demo';
+    btnSecondary.Enabled := (not FBusy) and (Trim(FSelected.PrimaryDemoId) <> '');
+    btnOpenUrl.Caption := '打开仓库';
+    btnOpenUrl.Enabled := (not FBusy) and (Trim(FSelected.Url) <> '');
+    btnOpenFolder.Enabled := (not FBusy) and Installed;
+  end
+  else if FSelected.Kind = 'model' then
+  begin
+    btnPrimary.Caption := '一键下载模型';
+    btnSecondary.Caption := '复制命令';
+    btnOpenUrl.Caption := '打开模型页';
+    btnOpenUrl.Enabled := (not FBusy) and (Trim(FSelected.Url) <> '');
+    btnOpenFolder.Enabled := (not FBusy) and DirectoryExists(FSelModelPath);
+  end
+  else if FSelected.Kind = 'knowledge' then
+  begin
+    btnPrimary.Caption := '复制正文';
+    btnSecondary.Caption := '打开来源';
+    btnSecondary.Enabled := (not FBusy) and (Copy(Trim(FSelected.Url), 1, 4) = 'http');
+    btnOpenUrl.Caption := '打开来源';
+    btnOpenUrl.Enabled := (not FBusy) and (Copy(Trim(FSelected.Url), 1, 4) = 'http');
+    btnOpenFolder.Enabled := False;
+  end;
+end;
+
+procedure TZStudioMainForm.SetActivity(const Msg: string);
+begin
+  lblActivity.Caption := Msg;
+  lblStatus.Caption := Msg;
+end;
+
+procedure TZStudioMainForm.CopyText(const BodyText, Confirm: string);
+begin
+  try
+    Clipboard.AsText := BodyText;
+    SetActivity(Confirm);
+  except
+    on E: Exception do
+      SetActivity('复制失败：' + E.Message);
+  end;
+end;
+
+procedure TZStudioMainForm.StartWorker(Worker: TZStudioWorker; const JobKind, EntityId, RelatedRepo: string);
+begin
+  if FBusy or (Worker = nil) then
+    Exit;
+  FWorker := Worker;
+  FWorkerLogFile := Worker.LogFile;
+  FWorkerJobKind := JobKind;
+  FWorkerEntityId := EntityId;
+  FWorkerRelatedRepo := RelatedRepo;
+  try
+    FWorkerJobId := FStore.AddJob(JobKind, EntityId);
+  except
+    FWorkerJobId := 0;
+  end;
+  FBusy := True;
+  tmrPoll.Enabled := True;
+  UpdateButtons;
+  btnPrimary.Enabled := False;
+  btnSecondary.Enabled := False;
+  btnOpenFolder.Enabled := False;
+  btnOpenUrl.Enabled := False;
+  SetActivity('后台任务进行中：' + EntityId + '（可继续浏览或搜索）');
+  FWorker.Start;
+end;
+
+procedure TZStudioMainForm.StartRepoWorker(const RepoId, RepoUrl, GiteeUrl: string; Force: Boolean);
+begin
+  if FBusy then
+    Exit;
+  StartWorker(TZStudioWorker.CreateRepo(RepoId, RepoUrl, GiteeUrl, FPaths, Force),
+    'repo-download', RepoId, RepoId);
+end;
+
+procedure TZStudioMainForm.StartModelWorker(const ModelId, IncludePattern: string);
+begin
+  if FBusy then
+    Exit;
+  StartWorker(TZStudioWorker.CreateModel(ModelId, IncludePattern, FPaths),
+    'model-download', ModelId, '');
+end;
+
+procedure TZStudioMainForm.LaunchOrQueueDemo(Item: TSearchItem);
+var
+  ExePath, ErrMsg: string;
+  PID: Integer;
+begin
+  if (Item = nil) or FBusy then
+    Exit;
+  ExePath := ResolveDemoExe(Item.ExeRel, Item.ExeName, Item.RepoId, FPaths);
+  if ExePath <> '' then
+  begin
+    if LaunchDetached(ExePath, ExtractFileDir(ExePath), PID, ErrMsg) then
+    begin
+      try
+        FStore.SetLocalState('demo', Item.Id, 'launched', ExePath, 'PID ' + IntToStr(PID));
+      except
+      end;
+      SetActivity('已启动 ' + ExtractFileName(ExePath) + '（PID ' + IntToStr(PID) + '）');
+    end
+    else
+      SetActivity('启动失败：' + ErrMsg);
+    if FSelected <> nil then
+      UpdateButtons;
+    Exit;
+  end;
+  StartWorker(TZStudioWorker.CreateDemo(Item.Id, Item.RepoId, Item.Url, Item.GiteeUrl,
+    Item.ExeRel, Item.ExeName, FPaths, True), 'demo-run', Item.Id, Item.RepoId);
+end;
+
+procedure TZStudioMainForm.btnPrimaryClick(Sender: TObject);
+var
+  D: TSearchItem;
+begin
+  if (FSelected = nil) or FBusy then
+    Exit;
+  if FSelected.Kind = 'demo' then
+    LaunchOrQueueDemo(FSelected)
+  else if FSelected.Kind = 'repo' then
+    StartRepoWorker(FSelected.Id, FSelected.Url, FSelected.GiteeUrl, DirectoryExists(FSelRepoPath))
+  else if FSelected.Kind = 'model' then
+    StartModelWorker(FSelected.Id, GOptions.IncludePattern)
+  else if FSelected.Kind = 'knowledge' then
+    CopyText(FSelected.Body, '已复制知识正文到剪贴板');
+end;
+
+procedure TZStudioMainForm.btnSecondaryClick(Sender: TObject);
+var
+  D: TSearchItem;
+  Cmd: string;
+begin
+  if (FSelected = nil) or FBusy then
+    Exit;
+  if FSelected.Kind = 'demo' then
+  begin
+    if Trim(FSelected.RepoId) <> '' then
+      StartRepoWorker(FSelected.RepoId, FSelected.Url, FSelected.GiteeUrl, False);
+  end
+  else if FSelected.Kind = 'repo' then
+  begin
+    if Trim(FSelected.PrimaryDemoId) <> '' then
+    begin
+      D := FStore.GetItem('demo', FSelected.PrimaryDemoId);
+      try
+        if D <> nil then
+          LaunchOrQueueDemo(D)
+        else
+          SetActivity('代表 Demo 未在数据库中找到：' + FSelected.PrimaryDemoId);
+      finally
+        D.Free;
+      end;
+    end;
+  end
+  else if FSelected.Kind = 'model' then
+  begin
+    Cmd := 'modelscope download --model ' + FSelected.Id + ' --local-dir ' + FSelModelPath;
+    CopyText(Cmd, '已复制下载命令到剪贴板');
+  end
+  else if FSelected.Kind = 'knowledge' then
+  begin
+    if Copy(Trim(FSelected.Url), 1, 4) = 'http' then
+      OpenExternalUrl(FSelected.Url);
+  end;
+end;
+
+procedure TZStudioMainForm.btnOpenFolderClick(Sender: TObject);
+var
+  Dir: string;
+begin
+  if FSelected = nil then
+    Exit;
+  Dir := '';
+  if FSelected.Kind = 'demo' then
+  begin
+    if FSelExePath <> '' then
+      Dir := ExtractFileDir(FSelExePath)
+    else if DirectoryExists(FSelRepoPath) then
+      Dir := FSelRepoPath;
+  end
+  else if FSelected.Kind = 'repo' then
+    Dir := FSelRepoPath
+  else if FSelected.Kind = 'model' then
+    Dir := FSelModelPath;
+  if (Dir <> '') and DirectoryExists(Dir) then
+    OpenFolder(Dir)
+  else
+    SetActivity('目录尚不存在：' + Dir);
+end;
+
+procedure TZStudioMainForm.btnOpenUrlClick(Sender: TObject);
+begin
+  if (FSelected = nil) or (Trim(FSelected.Url) = '') then
+    Exit;
+  if not OpenExternalUrl(FSelected.Url) then
+    SetActivity('无法打开链接：' + FSelected.Url);
 end;
 
 procedure TZStudioMainForm.edtSearchChange(Sender: TObject);
 begin
-  ApplyFilter;
+  if not FLoading then
+    ApplySearch;
 end;
 
-procedure TZStudioMainForm.btnCategoryClick(Sender: TObject);
-begin
-  FActiveTag := TComponent(Sender).Tag;
-  case FActiveTag of
-    1: FActiveCategory := 'tts';
-    2: FActiveCategory := 'asr';
-    3: FActiveCategory := 'caption';
-    4: FActiveCategory := 'chart';
-    5: FActiveCategory := 'vision';
-    6: FActiveCategory := 'media';
-  else
-    FActiveCategory := '';
-  end;
-  UpdateCategoryButtons;
-  ApplyFilter;
-end;
-
-procedure TZStudioMainForm.btnQuickClick(Sender: TObject);
-begin
-  case TComponent(Sender).Tag of
-    0: OpenDetailByKey('chart-overview');
-    1: OpenDetailByKey('tts-studio');
-    2: OpenDetailByKey('caption-studio');
-  end;
-end;
-
-procedure TZStudioMainForm.btnCardLaunchClick(Sender: TObject);
-begin
-  LaunchItemByIndex(TComponent(Sender).Tag);
-end;
-
-procedure TZStudioMainForm.btnCardDetailClick(Sender: TObject);
-begin
-  OpenDetailByIndex(TComponent(Sender).Tag);
-end;
-
-procedure TZStudioMainForm.btnCardRepoClick(Sender: TObject);
-begin
-  OpenRepoByIndex(TComponent(Sender).Tag);
-end;
-
-procedure TZStudioMainForm.OpenDetailByKey(const Key: string);
-begin
-  if not FLoaded then
-    Exit;
-  OpenDetailByIndex(FCatalog.FindByKey(Key));
-end;
-
-procedure TZStudioMainForm.OpenDetailByIndex(Index: Integer);
+procedure TZStudioMainForm.cbKindChange(Sender: TObject);
 var
-  Item: TZStudioItem;
-  Dlg: TZStudioDetailForm;
+  K: string;
 begin
-  if (not FLoaded) or (Index < 0) or (Index >= FCatalog.Count) then
+  if FLoading then
     Exit;
-  Item := FCatalog.ItemAt(Index);
-  Dlg := TZStudioDetailForm.Create(nil);
+  K := '';
+  case cbKind.ItemIndex of
+    1: K := 'demo';
+    2: K := 'repo';
+    3: K := 'model';
+    4: K := 'knowledge';
+  end;
+  RebuildCategories(K);
+  ApplySearch;
+end;
+
+procedure TZStudioMainForm.cbCategoryChange(Sender: TObject);
+begin
+  if not FLoading then
+    ApplySearch;
+end;
+
+procedure TZStudioMainForm.btnSearchClick(Sender: TObject);
+begin
+  ApplySearch;
+end;
+
+procedure TZStudioMainForm.btnResetClick(Sender: TObject);
+begin
+  FLoading := True;
   try
-    Dlg.BindItem(
-      Item,
-      AssetPathFor(FCatalogFile, Item.ImagePath),
-      ExePathFor(FDemoRoot, Item.LocalExe),
-      FDemoRoot,
-      FExeExists[Index]
-    );
-    Dlg.ShowModal;
+    edtSearch.Text := '';
+    cbKind.ItemIndex := 0;
+    cbCategory.Items.Clear;
+    cbCategory.Items.Add('全部分类');
+    cbCategory.ItemIndex := 0;
+  finally
+    FLoading := False;
+  end;
+  RebuildCategories('');
+  ApplySearch;
+end;
+
+procedure TZStudioMainForm.btnSettingsClick(Sender: TObject);
+var
+  Dlg: TZStudioSettingsForm;
+  NewPaths: TZStudioPaths;
+  Imported, Skipped: Integer;
+  Err: string;
+begin
+  Dlg := TZStudioSettingsForm.Create(Self);
+  try
+    Dlg.SetPaths(FPaths);
+    if Dlg.ShowModal <> mrOk then
+      Exit;
+    NewPaths := Dlg.GetPaths;
+    FPaths := NewPaths;
+    SaveSettings(FPaths);
+    if Trim(FPaths.KnowledgeRoot) <> '' then
+      if FStore.ImportKnowledgeDir(FPaths.KnowledgeRoot, Imported, Skipped, Err) then
+        SetActivity(Format('已导入本机知识 %d 篇（跳过 %d）', [Imported, Skipped]));
+    RefreshStats;
+    ApplySearch;
   finally
     Dlg.Free;
   end;
 end;
 
-procedure TZStudioMainForm.LaunchItemByIndex(Index: Integer);
+procedure TZStudioMainForm.tmrPollTimer(Sender: TObject);
 var
-  Item: TZStudioItem;
-  ExePath, ErrMsg: string;
-  PID: Integer;
+  Tail, Last: string;
 begin
-  if (not FLoaded) or (Index < 0) or (Index >= FCatalog.Count) then
-    Exit;
-  Item := FCatalog.ItemAt(Index);
-  ExePath := ExePathFor(FDemoRoot, Item.LocalExe);
-  if (ExePath = '') or (not FileExists(ExePath)) then
+  if FWorker = nil then
   begin
-    MessageDlg(
-      '“' + Item.Product + '”在本机尚未就绪。'#13#10 +
-      '请点击右下角 [设置 Demo 目录]，选择包含 6 个 Demo 的本机根目录。',
-      mtInformation, [mbOK], 0);
+    tmrPoll.Enabled := False;
     Exit;
   end;
-  if Item.RequiresLocalService then
+  Tail := ReadTailFile(FWorkerLogFile, 2048);
+  Last := LastNonEmptyLine(Tail);
+  if Last <> '' then
+    lblActivity.Caption := '任务日志：' + Last;
+  if FWorker.Done then
+    WorkerFinished;
+end;
+
+procedure TZStudioMainForm.WorkerFinished;
+var
+  Outcome: TJobOutcome;
+  StatusText: string;
+  KeepKind, KeepId: string;
+  Found: Boolean;
+begin
+  if FWorker = nil then
+    Exit;
+  FWorker.WaitFor;
+  Outcome := FWorker.Outcome;
+  FreeAndNil(FWorker);
+  tmrPoll.Enabled := False;
+  FBusy := False;
+  if Outcome.Success then
+    StatusText := 'success'
+  else
+    StatusText := 'failed';
+  if FWorkerJobId > 0 then
   begin
-    if MessageDlg(
-      '“' + Item.Product + '”需要先启动对应的本地服务。'#13#10 +
-      'Z-Studio 只负责唤起 Demo，不会自动拉起模型服务。仍然打开吗？',
-      mtConfirmation, [mbYes, mbNo], 0) <> mrYes then
+    try
+      FStore.FinishJob(FWorkerJobId, StatusText, Outcome.Message, Outcome.Log);
+    except
+    end;
+  end;
+  if Outcome.Success then
+  begin
+    try
+      if FWorkerJobKind = 'repo-download' then
+        FStore.SetLocalState('repo', FWorkerEntityId, 'installed', Outcome.Path, Outcome.Message)
+      else if FWorkerJobKind = 'model-download' then
+        FStore.SetLocalState('model', FWorkerEntityId, 'downloaded', Outcome.Path, Outcome.Message)
+      else if FWorkerJobKind = 'demo-run' then
+      begin
+        FStore.SetLocalState('demo', FWorkerEntityId, 'launched', Outcome.Path, Outcome.Message);
+        if Trim(FWorkerRelatedRepo) <> '' then
+          FStore.SetLocalState('repo', FWorkerRelatedRepo, 'installed',
+            RepoPathFor(FWorkerRelatedRepo), '由 Demo 运行任务准备');
+      end;
+    except
+    end;
+    SetActivity(Outcome.Message);
+  end
+  else
+  begin
+    if Trim(FWorkerLogFile) <> '' then
+      SetActivity(Outcome.Message + ' · 日志：' + FWorkerLogFile)
+    else
+      SetActivity(Outcome.Message);
+  end;
+  KeepKind := '';
+  KeepId := '';
+  if FSelected <> nil then
+  begin
+    KeepKind := FSelected.Kind;
+    KeepId := FSelected.Id;
+  end;
+  ApplySearch;
+  if (KeepKind <> '') and (KeepId <> '') then
+  begin
+    SelectByKindId(KeepKind, KeepId, Found);
+    if Found then
+      ShowSelected;
+  end;
+end;
+
+procedure TZStudioMainForm.SelectByKindId(const Kind, Id: string; out Found: Boolean);
+var
+  I: Integer;
+  It: TSearchItem;
+begin
+  Found := False;
+  if FResults = nil then
+    Exit;
+  for I := 0 to FResults.Count - 1 do
+  begin
+    It := TSearchItem(FResults[I]);
+    if SameText(It.Kind, Kind) and (It.Id = Id) then
     begin
-      lblStatus.Caption := '已取消启动：请先启动本地服务，再点击 [启动 Demo]。';
+      lvResults.ItemIndex := I;
+      lvResults.Selected := lvResults.Items[I];
+      Found := True;
       Exit;
     end;
   end;
-  if LaunchProcess(ExePath, PID, ErrMsg) then
-    lblStatus.Caption := '已启动：' + Item.Product + '（PID ' + IntToStr(PID) + '）'
-  else
-  begin
-    lblStatus.Caption := '启动失败：' + ErrMsg;
-    MessageDlg('启动失败：' + ErrMsg, mtError, [mbOK], 0);
-  end;
-end;
-
-procedure TZStudioMainForm.OpenRepoByIndex(Index: Integer);
-var
-  Item: TZStudioItem;
-begin
-  if (not FLoaded) or (Index < 0) or (Index >= FCatalog.Count) then
-    Exit;
-  Item := FCatalog.ItemAt(Index);
-  if OpenExternalUrl(Item.Repo) then
-    lblStatus.Caption := '已请求打开系统浏览器：' + Item.Repo
-  else
-    MessageDlg('无法打开系统浏览器，请手动访问：' + Item.Repo, mtError, [mbOK], 0);
-end;
-
-procedure TZStudioMainForm.btnRootClick(Sender: TObject);
-var
-  Dlg: TZStudioSettingsForm;
-  NewRoot: string;
-begin
-  Dlg := TZStudioSettingsForm.Create(nil);
-  try
-    Dlg.BindRoot(FDemoRoot);
-    if Dlg.ShowModal = mrOk then
-    begin
-      NewRoot := Dlg.SelectedRoot;
-      if not SaveSettingsDemoRoot(NewRoot) then
-      begin
-        MessageDlg('无法保存设置，请检查当前用户配置目录是否可写。', mtError, [mbOK], 0);
-        Exit;
-      end;
-      FDemoRoot := ResolveDemoRoot('');
-      RefreshReadiness;
-      ApplyFilter;
-      if Trim(FDemoRoot) = '' then
-        lblStatus.Caption := '已清空 Demo 目录设置。点击 [设置 Demo 目录] 重新选择。'
-      else
-        lblStatus.Caption := Format('已保存 Demo 目录设置，本机就绪 %d/%d。', [FReadyCount, FCatalog.Count]);
-    end;
-  finally
-    Dlg.Free;
-  end;
-end;
-
-procedure TZStudioMainForm.btnCheckClick(Sender: TObject);
-begin
-  if not FLoaded then
-    Exit;
-  RefreshReadiness;
-  ApplyFilter;
-  MessageDlg(
-    Format('本机就绪 %d/%d。'#13#10 +
-      'TTS / ASR / Caption 需要先启动对应本地服务；Z-Studio 不自动拉起服务。', [FReadyCount, FCatalog.Count]),
-    mtInformation, [mbOK], 0);
 end;
 
 function TZStudioMainForm.CaptureWindowToFile(AHandle: HWND; const FileName: string): Boolean;
@@ -588,13 +1166,17 @@ var
   W, H: Integer;
   Bmp: Graphics.TBitmap;
   Png: TPortableNetworkGraphic;
-  Jpg: TJpegImage;
   DC: HDC;
-  Ext: string;
 begin
   Result := False;
   if AHandle = 0 then
     Exit;
+  { 冒烟截图时把窗口临时置顶并激活，避免其他窗口遮挡客户区。 }
+  Windows.SetWindowPos(AHandle, HWND_TOPMOST, 0, 0, 0, 0,
+    SWP_NOMOVE or SWP_NOSIZE or SWP_SHOWWINDOW);
+  Windows.SetForegroundWindow(AHandle);
+  Sleep(120);
+  Application.ProcessMessages;
   if not Windows.GetClientRect(AHandle, R) then
     Exit;
   W := R.Right - R.Left;
@@ -611,224 +1193,224 @@ begin
     Bmp.SetSize(W, H);
     Bmp.Canvas.Brush.Color := clBlack;
     Bmp.Canvas.FillRect(0, 0, W, H);
-    { LCL 窗口下 PrintWindow 会返回全黑，改为桌面 DC 直接抓客户区，避免桌面上其他窗口边缘入镜。 }
+    { LCL 窗口下 PrintWindow 返回全黑，改为桌面 DC 直接抓客户区。 }
     DC := GetDC(0);
     try
       BitBlt(Bmp.Canvas.Handle, 0, 0, W, H, DC, P.X, P.Y, SRCCOPY);
     finally
       ReleaseDC(0, DC);
     end;
-    Ext := LowerCase(ExtractFileExt(FileName));
-    if Ext = '.jpg' then
-    begin
-      Jpg := TJpegImage.Create;
-      try
-        Jpg.Assign(Bmp);
-        Jpg.CompressionQuality := 85;
-        Jpg.SaveToFile(FileName);
-      finally
-        Jpg.Free;
-      end;
-    end
-    else
-    begin
-      Png := TPortableNetworkGraphic.Create;
-      try
-        Png.Assign(Bmp);
-        Png.SaveToFile(FileName);
-      finally
-        Png.Free;
-      end;
+    Png := TPortableNetworkGraphic.Create;
+    try
+      Png.Assign(Bmp);
+      Png.SaveToFile(FileName);
+    finally
+      Png.Free;
     end;
     Result := FileExists(FileName);
   except
     Result := False;
   end;
   Bmp.Free;
+  Windows.SetWindowPos(AHandle, HWND_NOTOPMOST, 0, 0, 0, 0,
+    SWP_NOMOVE or SWP_NOSIZE or SWP_SHOWWINDOW);
 end;
 
-procedure TZStudioMainForm.StartSmoke(const AShotDir, AOutFile: string);
+procedure TZStudioMainForm.StartSmoke;
 begin
-  FSmokeShotDir := AShotDir;
-  FSmokeOutFile := AOutFile;
+  FSmokeShotDir := GOptions.ShotDir;
+  FSmokeOutFile := GOptions.OutFile;
   if FSmokeShotDir <> '' then
     ForceDirectories(FSmokeShotDir);
   FSmokeStep := 0;
-  FDefaultVisibleCount := -1;
-  FSearchVisibleCount := -1;
-  FAfterClearVisibleCount := -1;
-  FCategoryVisibleCount := -1;
-  tmrAuto.Interval := 700;
+  tmrAuto.Interval := 750;
   tmrAuto.Enabled := True;
+end;
+
+procedure TZStudioMainForm.SettleUI;
+begin
+  lvResults.Repaint;
+  memoDetail.Repaint;
+  lblDetailTitle.Repaint;
+  lblDetailSubtitle.Repaint;
+  lblActivity.Repaint;
+  lblStats.Repaint;
+  lblListCaption.Repaint;
+  lblStatus.Repaint;
+  Self.Repaint;
+  Update;
+  Application.ProcessMessages;
+  Sleep(180);
+  Application.ProcessMessages;
+  Update;
+end;
+
+procedure TZStudioMainForm.tmrAutoTimer(Sender: TObject);
+var
+  Found: Boolean;
+  ShotDir: string;
+begin
+  if FSmokeInTick then
+    Exit;
+  FSmokeInTick := True;
+  try
+  ShotDir := IncludeTrailingPathDelimiter(FSmokeShotDir);
+  if FSmokeStep = 0 then
+  begin
+    FSmokeDefaultVisible := FResults.Count;
+    if FResults.Count <= 0 then
+      FSmokeErrors.Add('default list is empty');
+    SettleUI;
+    if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_main.png') then
+      FSmokeErrors.Add('main screenshot failed');
+    FSmokeStep := 1;
+  end
+  else if FSmokeStep = 1 then
+  begin
+    FLoading := True;
+    try
+      cbKind.ItemIndex := 1;
+      RebuildCategories('demo');
+      edtSearch.Text := '语音';
+    finally
+      FLoading := False;
+    end;
+    ApplySearch;
+    FSmokeSearchTotal := FTotal;
+    FSmokeSearchVisible := FResults.Count;
+    if FTotal <= 0 then
+      FSmokeErrors.Add('voice search returned zero');
+    SettleUI;
+    if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_filtered.png') then
+      FSmokeErrors.Add('filtered screenshot failed');
+    FSmokeStep := 2;
+  end
+  else if FSmokeStep = 2 then
+  begin
+    FLoading := True;
+    try
+      edtSearch.Text := '';
+      cbKind.ItemIndex := 0;
+      RebuildCategories('');
+    finally
+      FLoading := False;
+    end;
+    ApplySearch;
+    SelectByKindId('demo', 'chart-overview', Found);
+    if not Found then
+      SelectByKindId('demo', 'tts-studio', Found);
+    if Found then
+    begin
+      ShowSelected;
+      FSmokeDetailOpened := (FSelected <> nil) and (FSelected.Kind = 'demo') and (memoDetail.Lines.Count > 0);
+    end
+    else
+      FSmokeErrors.Add('curated demo not found in default list');
+    SettleUI;
+    if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_detail.png') then
+      FSmokeErrors.Add('detail screenshot failed');
+    FSmokeStep := 3;
+  end
+  else if FSmokeStep = 3 then
+  begin
+    FLoading := True;
+    try
+      edtSearch.Text := '';
+      cbKind.ItemIndex := 3;
+      RebuildCategories('model');
+    finally
+      FLoading := False;
+    end;
+    ApplySearch;
+    if FResults.Count > 0 then
+      lvResults.ItemIndex := 0;
+    ShowSelected;
+    FSmokeModelOpened := (FSelected <> nil) and (FSelected.Kind = 'model') and (memoDetail.Lines.Count > 0);
+    if not FSmokeModelOpened then
+      FSmokeErrors.Add('model detail not opened');
+    SettleUI;
+    if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_models.png') then
+      FSmokeErrors.Add('models screenshot failed');
+    FSmokeStep := 4;
+  end
+  else if FSmokeStep = 4 then
+  begin
+    FLoading := True;
+    try
+      edtSearch.Text := '';
+      cbKind.ItemIndex := 4;
+      RebuildCategories('knowledge');
+    finally
+      FLoading := False;
+    end;
+    ApplySearch;
+    FSmokeKnowledgeOpened := False;
+    SelectByKindId('knowledge', 'database-runtime', Found);
+    if not Found then
+      Found := False;
+    if Found then
+    begin
+      ShowSelected;
+      FSmokeKnowledgeOpened := (FSelected <> nil) and (FSelected.Kind = 'knowledge') and (Length(FSelected.Body) > 50);
+    end
+    else if FResults.Count > 0 then
+    begin
+      lvResults.ItemIndex := 0;
+      ShowSelected;
+      FSmokeKnowledgeOpened := (FSelected <> nil) and (FSelected.Kind = 'knowledge') and (Length(FSelected.Body) > 50);
+    end;
+    if not FSmokeKnowledgeOpened then
+      FSmokeErrors.Add('knowledge detail not opened');
+    SettleUI;
+    if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_knowledge.png') then
+      FSmokeErrors.Add('knowledge screenshot failed');
+    FSmokeStep := 5;
+  end
+  else if FSmokeStep = 5 then
+  begin
+    tmrAuto.Enabled := False;
+    WriteSmokeResult;
+    Application.Terminate;
+  end;
+  finally
+    FSmokeInTick := False;
+  end;
 end;
 
 procedure TZStudioMainForm.WriteSmokeResult;
 var
   Obj: TJSONObject;
-  Arr: TJSONArray;
-  Ok: Boolean;
-  OutPath, JsonText: string;
+  ErrArr: TJSONArray;
   I: Integer;
 begin
-  Ok := FSmokeErrors.Count = 0;
   Obj := TJSONObject.Create;
   try
-    Obj.Add('ok', Ok);
+    Obj.Add('ok', FSmokeErrors.Count = 0);
     Obj.Add('command', 'smoke');
-    if FLoaded and (FCatalog <> nil) then
-      Obj.Add('count', FCatalog.Count)
-    else
-      Obj.Add('count', 0);
-    Obj.Add('ready_count', FReadyCount);
-    Obj.Add('visible_default', FDefaultVisibleCount);
-    Obj.Add('visible_search_voice', FSearchVisibleCount);
-    Obj.Add('visible_after_clear', FAfterClearVisibleCount);
-    Obj.Add('visible_category_chart', FCategoryVisibleCount);
-    Obj.Add('detail_opened', FSmokeStep >= 3);
-
-    Arr := TJSONArray.Create;
-    if FSmokeShotDir <> '' then
-    begin
-      Arr.Add('zstudio_main.jpg');
-      Arr.Add('zstudio_filtered.jpg');
-      Arr.Add('zstudio_detail.jpg');
-    end;
-    Obj.Add('screenshots', Arr);
-
-    Arr := TJSONArray.Create;
+    Obj.Add('repo_count', FSmokeRepos);
+    Obj.Add('demo_count', FSmokeDemos);
+    Obj.Add('model_count', FSmokeModels);
+    Obj.Add('knowledge_count', FSmokeKnowledge);
+    Obj.Add('default_visible', FSmokeDefaultVisible);
+    Obj.Add('search_voice_total', FSmokeSearchTotal);
+    Obj.Add('search_voice_visible', FSmokeSearchVisible);
+    Obj.Add('detail_opened', FSmokeDetailOpened);
+    Obj.Add('model_opened', FSmokeModelOpened);
+    Obj.Add('knowledge_opened', FSmokeKnowledgeOpened);
+    ErrArr := TJSONArray.Create;
     for I := 0 to FSmokeErrors.Count - 1 do
-      Arr.Add(StrToU8(FSmokeErrors[I]));
-    Obj.Add('errors', Arr);
-
-    JsonText := U8ToStr(Obj.AsJSON);
+      ErrArr.Add(StrToU8(FSmokeErrors[I]));
+    Obj.Add('errors', ErrArr);
+    if Trim(FSmokeOutFile) <> '' then
+      WriteRawTextFile(FSmokeOutFile, U8ToStr(Obj.AsJSON));
   finally
     Obj.Free;
   end;
-
-  OutPath := FSmokeOutFile;
-  if Trim(OutPath) = '' then
-    OutPath := IncludeTrailingPathDelimiter(ExtractFileDir(ParamStr(0))) + 'zstudio_smoke.json';
-  try
-    WriteRawTextFile(OutPath, JsonText);
-  except
-    // Result file failure is reported by the absence of the output file.
-  end;
-end;
-
-procedure TZStudioMainForm.tmrAutoTimer(Sender: TObject);
-var
-  ShotPath: string;
-  ChartIndex: Integer;
-  Item: TZStudioItem;
-begin
-  case FSmokeStep of
-    0:
-      begin
-        Application.ProcessMessages;
-        BringToFront;
-        Application.ProcessMessages;
-        FDefaultVisibleCount := FVisibleCount;
-        if (FDefaultVisibleCount <> FCatalog.Count) and FLoaded then
-          FSmokeErrors.Add('default visible count mismatch');
-        if FSmokeShotDir <> '' then
-        begin
-          ShotPath := IncludeTrailingPathDelimiter(FSmokeShotDir) + 'zstudio_main.jpg';
-          if not CaptureWindowToFile(Handle, ShotPath) then
-            FSmokeErrors.Add('main screenshot failed');
-        end;
-        edtSearch.Text := '语音';
-        Application.ProcessMessages;
-        FSearchVisibleCount := FVisibleCount;
-        FSmokeStep := 1;
-        tmrAuto.Interval := 600;
-      end;
-    1:
-      begin
-        if FSmokeShotDir <> '' then
-        begin
-          ShotPath := IncludeTrailingPathDelimiter(FSmokeShotDir) + 'zstudio_filtered.jpg';
-          if not CaptureWindowToFile(Handle, ShotPath) then
-            FSmokeErrors.Add('filtered screenshot failed');
-        end;
-        if FSearchVisibleCount <> 2 then
-          FSmokeErrors.Add('search visible count mismatch');
-        edtSearch.Text := '';
-        Application.ProcessMessages;
-        FAfterClearVisibleCount := FVisibleCount;
-        FActiveTag := 4;
-        FActiveCategory := 'chart';
-        UpdateCategoryButtons;
-        ApplyFilter;
-        Application.ProcessMessages;
-        FCategoryVisibleCount := FVisibleCount;
-        FActiveTag := 0;
-        FActiveCategory := '';
-        UpdateCategoryButtons;
-        ApplyFilter;
-        Application.ProcessMessages;
-        if FLoaded then
-        begin
-          ChartIndex := FCatalog.FindByKey('chart-overview');
-          if ChartIndex >= 0 then
-          begin
-            Item := FCatalog.ItemAt(ChartIndex);
-            FSmokeDetail := TZStudioDetailForm.Create(nil);
-            FSmokeDetail.BindItem(
-              Item,
-              AssetPathFor(FCatalogFile, Item.ImagePath),
-              ExePathFor(FDemoRoot, Item.LocalExe),
-              FDemoRoot,
-              FExeExists[ChartIndex]
-            );
-            FSmokeDetail.Show;
-            FSmokeDetail.BringToFront;
-            Application.ProcessMessages;
-          end
-          else
-            FSmokeErrors.Add('chart-overview item missing');
-        end;
-        FSmokeStep := 2;
-        tmrAuto.Interval := 600;
-      end;
-    2:
-      begin
-        Application.ProcessMessages;
-        if FSmokeDetail <> nil then
-        begin
-          FSmokeDetail.BringToFront;
-          Application.ProcessMessages;
-          if FSmokeShotDir <> '' then
-          begin
-            ShotPath := IncludeTrailingPathDelimiter(FSmokeShotDir) + 'zstudio_detail.jpg';
-            if not CaptureWindowToFile(FSmokeDetail.Handle, ShotPath) then
-              FSmokeErrors.Add('detail screenshot failed');
-          end;
-          FSmokeDetail.Hide;
-          Application.ProcessMessages;
-        end
-        else
-          FSmokeErrors.Add('detail form missing');
-        FSmokeStep := 3;
-        tmrAuto.Interval := 300;
-      end;
-    3:
-      begin
-        tmrAuto.Enabled := False;
-        if FAfterClearVisibleCount <> FCatalog.Count then
-          FSmokeErrors.Add('clear search visible count mismatch');
-        if FCategoryVisibleCount <> 1 then
-          FSmokeErrors.Add('category chart visible count mismatch');
-        WriteSmokeResult;
-        Hide;
-        Application.ProcessMessages;
-        FSmokeFinished := True;
-        if FSmokeErrors.Count = 0 then
-          FSmokeExitCode := 0
-        else
-          FSmokeExitCode := 1;
-        Application.Terminate;
-      end;
-  end;
+  FSmokeFinished := True;
+  if FSmokeErrors.Count = 0 then
+    FSmokeExitCode := 0
+  else
+    FSmokeExitCode := 1;
 end;
 
 end.
