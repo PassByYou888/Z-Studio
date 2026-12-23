@@ -1,0 +1,131 @@
+object frmSettings: TZStudioSettingsForm
+  Left = 140
+  Top = 100
+  Caption = 'Z-Studio · 本机 Demo 目录'
+  ClientHeight = 360
+  ClientWidth = 720
+  Color = 1970184
+  BorderStyle = bsDialog
+  Font.Height = -16
+  Font.Name = 'Microsoft YaHei UI'
+  Position = poMainFormCenter
+  object lblSettingsTitle: TLabel
+    Left = 20
+    Top = 18
+    Width = 680
+    Height = 30
+    AutoSize = False
+    Caption = '设置本机 Demo 根目录'
+    Font.Color = 16775154
+    Font.Height = -22
+    Font.Name = 'Microsoft YaHei UI'
+    Font.Style = [fsBold]
+    ParentFont = False
+    Transparent = True
+  end
+  object lblSettingsHelp: TLabel
+    Left = 20
+    Top = 56
+    Width = 680
+    Height = 58
+    AutoSize = False
+    Caption = '公开目录不写本机路径。请选择本机 Demo 根目录，6 个 Demo 会按各自的相对路径解析；TTS / ASR / Caption 仍需先启动对应本地服务。'
+    Font.Color = 13876137
+    Font.Height = -16
+    Font.Name = 'Microsoft YaHei UI'
+    ParentFont = False
+    Transparent = True
+    WordWrap = True
+  end
+  object lblRootCap: TLabel
+    Left = 20
+    Top = 130
+    Width = 160
+    Height = 24
+    AutoSize = False
+    Caption = 'Demo 根目录'
+    Font.Color = 16775154
+    Font.Height = -16
+    Font.Name = 'Microsoft YaHei UI'
+    Font.Style = [fsBold]
+    ParentFont = False
+    Transparent = True
+  end
+  object edtRoot: TEdit
+    Left = 20
+    Top = 158
+    Width = 560
+    Height = 32
+    Color = 16249581
+    ParentColor = False
+    TabOrder = 0
+  end
+  object btnBrowse: TButton
+    Left = 590
+    Top = 158
+    Width = 110
+    Height = 32
+    Caption = '浏览...'
+    Font.Height = -16
+    Font.Name = 'Microsoft YaHei UI'
+    ParentFont = False
+    TabOrder = 1
+    OnClick = btnBrowseClick
+  end
+  object lblSettingsHint: TLabel
+    Left = 20
+    Top = 204
+    Width = 680
+    Height = 52
+    AutoSize = False
+    Caption = '留空表示暂不配置。也可用环境变量 ZSTUDIO_DEMO_ROOT，或命令行 --demo-root=<目录> 临时覆盖。'
+    Font.Color = 11442055
+    Font.Height = -16
+    Font.Name = 'Microsoft YaHei UI'
+    ParentFont = False
+    Transparent = True
+    WordWrap = True
+  end
+  object lblSettingsFoot: TLabel
+    Left = 20
+    Top = 266
+    Width = 430
+    Height = 24
+    AutoSize = False
+    Caption = 'Z-Studio 只负责统一入口与唤起，不自动拉起模型服务。'
+    Font.Color = 13876137
+    Font.Height = -16
+    Font.Name = 'Microsoft YaHei UI'
+    ParentFont = False
+    Transparent = True
+  end
+  object btnSave: TButton
+    Left = 470
+    Top = 300
+    Width = 110
+    Height = 36
+    Caption = '保存'
+    Font.Height = -16
+    Font.Name = 'Microsoft YaHei UI'
+    Font.Style = [fsBold]
+    ParentFont = False
+    TabOrder = 2
+    OnClick = btnSaveClick
+  end
+  object btnCancel: TButton
+    Left = 590
+    Top = 300
+    Width = 110
+    Height = 36
+    Caption = '取消'
+    Font.Height = -16
+    Font.Name = 'Microsoft YaHei UI'
+    ParentFont = False
+    TabOrder = 3
+    OnClick = btnCancelClick
+  end
+  object dlgSelectDir: TSelectDirectoryDialog
+    Left = 32
+    Top = 300
+  end
+end
