@@ -1,36 +1,47 @@
-# Z-Studio
+# Z-Studio 2.0
 
 > English version: [README_en.md](README_en.md) | 中文版：[README.md](README.md)
 
-**A Windows desktop shell written in Lazarus + FPC (LCL) that turns real Z-series demos into a searchable, filterable, launchable main entry; v1 ships 6 real demos and GitHub repository links only, under the MIT license.**
+**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, and knowledge entries behind search, one-click repository download, one-click model download, demo launch, knowledge lookup, and local Markdown import. MIT license.**
 
 ## What this tool solves
 
-- Z-series projects, demos, and solutions are scattered; memorizing every repository and launch path is expensive. Z-Studio puts the entry points behind one catalog.
-- Every card states its purpose, real screenshot, click path, local status, and dependencies before offering Launch Demo, View Details, and Repository actions.
-- v1 focuses on locally verifiable real demos. It does not pass concept art, unrun projects, or automatic model downloads off as finished capabilities.
+- Z-series repositories, demos, models, and knowledge entries are numerous and scattered. Z-Studio puts them behind one searchable, filterable, executable local entry backed by its own SQLite database.
+- Entries are no longer hard-coded in the UI: the seed database `data/zstudio.db` and seed JSON files under `data/seed/` are the data source, and the application is database-driven. Future expansion mainly maintains the data system.
+- Every entry has a clear next action: a demo can run with one click (if its executable is missing locally, Z-Studio downloads the repo and locates or builds it), a repository can be downloaded or built, a model can be downloaded through the ModelScope CLI, and knowledge can be read and copied.
+- The public seed database stores only public-safe content and relative paths. Local paths, job logs, and imported knowledge live under `%LOCALAPPDATA%\ZStudio\`.
 
-## What v1 does
+## What version 2.0 covers
 
-- Unified catalog: reads `data/catalog.json` and shows 6 real demos across text-to-speech, speech-to-text, image captioning, charts, machine vision, and media streaming.
-- Main window: search box, 7 category buttons (All plus 6 domains), 3 quick-start entries, a 2 × 3 grid of demo cards, and a bottom local-readiness status bar.
-- Search and filters: case-insensitive matching over title, product, purpose, scenarios, and keywords; category and search filters combine; clearing the search or pressing Esc restores all cards.
-- Detail window: real screenshot, problem, typical scenarios, input/output, runtime dependencies and boundaries, click path, local status, GitHub repository, plus Launch Demo, Open GitHub Repository, Copy Repository Link, and Back.
-- Local status and settings: checks 6 demo executables and 6 real screenshots; lets the user choose a local demo root in the UI or override it with `--demo-root`.
-- CLI: `--check`, `--list`, `--launch <key>`, and `--smoke`, producing machine-readable JSON; `--smoke` verifies search, category filtering, and details, and captures real UI screenshots.
-- Current repository entry scope: GitHub links only, opened in the system default browser.
+- Database: SQLite schema 2, copied from the seed database to `%LOCALAPPDATA%\ZStudio\zstudio.db` on first run. On Windows it loads the system `winsqlite3.dll` and falls back to `sqlite3.dll` when missing.
+- Public data volume: 81 repositories, 935 demos, 77 ModelScope models, and 95 public knowledge entries. Six featured demos include real screenshots captured from their running interfaces.
+- Tables: `repos`, `demos`, `models`, `knowledge`, `search_index`, `local_state`, `jobs`, and `meta`. Search uses a unified search index with multi-term AND substring matching that is stable for Chinese text.
+- Main window: dark header with counts, search box, kind filter (All / Demos / Repos / Models / Knowledge), dynamic category filter, result list, right-side detail panel with action buttons, activity line, and status bar.
+- Demo launch: launches a local executable immediately when present; otherwise a background job downloads the repository, locates the executable in the local demo root or downloaded repo, and calls `pmmake` to build when needed.
+- Repository download: one-click download or update, preferring `git clone --depth 1` and falling back to GitHub / Gitee ZIP download and extraction. Repos with `pmmake.pms` can run a Release build; repos with a primary demo can launch it.
+- ModelScope models: one-click download by `owner/name` into the local model directory, with optional `--include` filtering. Private repos require a local ModelScope login.
+- Knowledge: 12 built-in guides, one summary page per code repository, and task-based model lists. Users can import their own Markdown directory into the local database copy without touching the public seed.
+- Settings: configure the demo root, repository directory, model directory, local knowledge directory, `pmmake`, and `modelscope` paths in the UI; saved to `%LOCALAPPDATA%\ZStudio\settings.ini`.
+- CLI: `--check`, `--list`, `--search`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--import-kb`, and `--smoke`, all emitting machine-readable JSON (prefer `--out=<file>`).
 
-## Repository layout and usage
+## Repository layout
 
-- `src/` — Lazarus/FPC sources, 3 `.lfm` form design files, generated `.lpi` project file, and `.lpr` entry point.
-- `data/` — `catalog.json` with the 6 demo entries, screenshots, dependencies, click paths, and relative executable paths.
-- `assets/` — 6 screenshots captured from real running demo interfaces, not concept art.
-- `docs/` — usage notes, acceptance record, and screenshots of Z-Studio itself.
+- `src/` — Lazarus/FPC sources and two `.lfm` form files; `zstudio.lpi` is generated by `pmmake.pms`.
+- `src/zstudio.db.pas` — dynamic SQLite loading and query wrapper.
+- `src/zstudio.store.pas` — database search, detail lookup, local state, job records, and knowledge import.
+- `src/zstudio.engine.pas` — repository download, model download, build, demo resolution/launch, and background worker thread.
+- `src/zstudio.main.lfm`, `src/zstudio.main.pas` — database-driven main window.
+- `src/zstudio.settings.lfm`, `src/zstudio.settings.pas` — six-path settings window.
+- `data/zstudio.db` — distributable SQLite v2 public seed database.
+- `data/seed/` — `repos.json`, `demos.json`, `models.json`, and `knowledge.json`.
+- `tools/collect_assets.py` — maintenance script that collects sanitized seed JSON from the knowledge base, local repositories, demo directories, and ModelScope CLI.
+- `tools/build_db.py` — compiles seed JSON into `data/zstudio.db`.
+- `assets/` — six real screenshots from running demos.
+- `docs/` — usage guide, acceptance record, and Z-Studio UI screenshots.
 - `pmmake.pms` — PascalMake project definition used to generate/correct the Lazarus project and run a real build.
-- `LICENSE` — MIT license.
-- `.gitignore` — excludes build outputs, temporary units, logs, and local configuration.
+- `LICENSE` — MIT license. `.gitignore` excludes build outputs, temporary units, logs, and local configuration.
 
-### Build
+## Build
 
 PascalMake, Lazarus, and FPC are required. The project file is generated from `pmmake.pms`; no absolute paths are maintained by hand.
 
@@ -42,17 +53,37 @@ pmmake pmmake.pms --build --mode=Release
 
 The output is `bin/ZStudio.exe`. After changing any `.lfm` form design, remove `src/Temp` or run a clean rebuild so form resources are embedded again.
 
-### Run
+Rebuild the database (when maintaining the data system):
+
+```powershell
+python tools/collect_assets.py
+python tools/build_db.py
+```
+
+- The collector reads the local Z-series knowledge base, repository directory, demo root, and ModelScope account; the public seed includes only public fields and relative paths.
+- If the full source assets are not present locally, use the committed `data/zstudio.db` and `data/seed/*.json` directly; no recollection is required.
+
+## Run
 
 ```powershell
 bin/ZStudio.exe
 ```
 
-On first launch, click “设置 Demo 目录” at the bottom right of the main window and choose the local root directory that contains the 6 demos. The setting is saved to `%LOCALAPPDATA%\ZStudio\settings.ini` for the current user. Resolution order: `--demo-root` on the command line, then `ZSTUDIO_DEMO_ROOT`, then the settings file.
+On first launch, `data/zstudio.db` is copied to `%LOCALAPPDATA%\ZStudio\zstudio.db`. Local state, imported knowledge, and job logs are then written under the user directory. Remove that file or pass `--reset-db` to reinitialize from the seed database.
 
-### Local demo root
+Main window behavior:
 
-The catalog stores relative paths; the root directory is chosen by the user:
+- The search box filters in real time with multi-term AND matching; kind and category filters stack.
+- Selecting a result shows details and a kind-specific primary action: “一键运行” for demos, “一键下载仓库 / 更新仓库” for repositories, “一键下载模型” for models, and “复制正文” for knowledge.
+- Secondary actions provide “仅下载仓库 / 运行代表 Demo / 复制命令 / 打开来源”. “打开目录” opens an existing local demo, repository, or model folder.
+- Jobs run on a background thread; the activity line polls the latest log line, and results are written to `local_state` and `jobs`.
+- “设置” edits local paths. Priority: command-line option, then environment variable, then settings file, then default directory.
+- Defaults: repositories under `%LOCALAPPDATA%\ZStudio\repos`, models under `%LOCALAPPDATA%\ZStudio\models`, logs under `%LOCALAPPDATA%\ZStudio\logs`.
+- Environment variables: `ZSTUDIO_DEMO_ROOT`, `ZSTUDIO_INSTALL_ROOT`, `ZSTUDIO_MODELS_ROOT`, `ZSTUDIO_KNOWLEDGE_ROOT`, `ZSTUDIO_PMMAKE`, `ZSTUDIO_MODELSCOPE`.
+
+### Featured local demo relative paths
+
+The catalog stores relative paths; the demo root is chosen by the user:
 
 - Text-to-speech / TTS-LF: `TTSPascal_Demo/Binary/_1501_TTS_LF_Studio.exe` — requires a running local TTS service.
 - Speech-to-text / zASR-SenseVoice: `zASRPascal_Demo/Binary/_1703_ZASR_SenseVoice_LCL.exe` — requires a running local ASR service.
@@ -61,88 +92,86 @@ The catalog stores relative paths; the root directory is chosen by the user:
 - Machine vision / zAnalysis: `Industry_Demo/Binary/_298_Industry_VisionGauge.exe` — launches directly.
 - Media streaming / Z-MediaKit: `mediakit_Demo/binary/_181_MediaKit_StreamLab.exe` — launches directly.
 
-### Command line
+## Command line
 
 ```powershell
-bin/ZStudio.exe --check --demo-root="<DemoRoot>" --out=check.json
-bin/ZStudio.exe --list --demo-root="<DemoRoot>" --out=list.json
+bin/ZStudio.exe --check --out=check.json
+bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json
+bin/ZStudio.exe --search "语音" --out=search.json
 bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
+bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json
+bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json
+bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
+bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json
 bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json
 bin/ZStudio.exe --version
 ```
 
-- `--check`: verifies the catalog, 6 screenshots, and 6 relative executable paths; exits 0 with `ok=true` when everything is ready, otherwise 1.
-- `--list`: lists catalog entries with repository, local readiness, and whether a local service is required.
-- `--launch <key>`: launches the chosen demo and returns its PID; an unknown key or missing executable returns a JSON error and exit code 2.
-- `--smoke`: starts the GUI, verifies 6 default cards, 2 cards after searching “语音”, 6 cards after clearing, 1 card under the chart category, and an opened Z-Chart detail window; saves main, filtered, and detail screenshots; exits 0 when all assertions pass.
-- `--catalog=<file>` overrides the catalog JSON; `--out=<file>` writes machine-readable JSON to a file.
-- Under the Windows GUI subsystem, direct stdout capture through a pipe may be empty; scripts should use `--out=<file>`.
+- `--check`: verifies database counts, schema version, screenshot assets, and local tools; exits 0 with `ok=true`.
+- `--list`: lists database entries filtered by `--kind` and `--category`, with `--limit`.
+- `--search <query>`: unified search returning matching entries; supports `--kind` and `--category`.
+- `--launch <demo-id>`: launches an existing local demo and returns its PID; exit code 2 for an unknown demo, exit code 3 when the executable is not local.
+- `--download-repo <repo-id>`: downloads or updates a repository; `--force` forces a fresh pull.
+- `--run-repo <repo-id>`: downloads the repository; launches the primary demo when registered, otherwise downloads and builds; `--no-build` disables building.
+- `--download-model <owner/name>`: downloads a model through the ModelScope CLI; `--include=PATTERN` filters files.
+- `--import-kb`: imports a local Markdown directory into the local database; use `--import-kb=<dir>` or configure the knowledge directory in settings first.
+- `--smoke`: runs the GUI, verifies counts, demo search for “语音”, featured demo detail, model detail, and knowledge detail, and saves five real client-area screenshots; exits 0 when all checks pass.
+- Common options: `--db=<file>`, `--seed-db=<file>`, `--reset-db`, `--demo-root=<dir>`, `--install-root=<dir>`, `--models-root=<dir>`, `--knowledge-root=<dir>`, `--pmmake=<file>`, `--modelscope=<file>`, `--out=<file>`, `--shot-dir=<dir>`, `--version`, `--help`.
+- Under the Windows GUI subsystem, direct stdout capture through a pipe may be empty; scripts should always use `--out=<file>`.
 
-## Project status and boundaries
+## Verification status and boundaries
 
 - Verified environment: Windows, Lazarus 4.8, FPC 3.2.2; the PascalMake-generated `.lpi` builds in Release mode with 0 failures.
-- Verified behavior: `--check` reports 6/6 demos ready and 6/6 screenshots present with a configured local demo root; `--launch` actually started Z-Chart, zAnalysis, and Z-MediaKit and verified the processes stayed alive; `--smoke` exited 0 and captured 3 real UI screenshots.
+- Verified data: `--check` reports 81 repositories, 935 demos, 77 models, 95 knowledge entries, 6 featured demos, and 6 featured screenshots, all passing.
+- Verified UI: `--smoke` exits 0 with 300 of 1,188 entries visible by default, 11 demo entries matching “语音” under the demo filter, demo/model/knowledge details opened, and five real screenshots captured.
+- Verified execution chain: `--download-repo Z-Opus` succeeded; `--run-repo zExpression` downloaded and built 10 projects (9 lpi plus 1 dproj) successfully; `--download-model PassByYou888/tts-lf-kokoro --include README.md` succeeded; `--launch chart-overview` started and kept its process alive; `--import-kb` imported a local Markdown file and search found it.
 - Unverified platforms: macOS and Linux have not been run; Delphi compatibility has not been built; only the tested Windows LCL path is promised.
-- Not included: automatic startup of local TTS/ASR/Caption services; automatic model or dependency download; repository entries other than GitHub; share-image export; auto-update or installer.
-- Real boundaries: TTS-LF, zASR-SenseVoice, and zCaption Studio need their own local services. Z-Studio only launches the demo and warns clearly; it does not pretend to start those services.
-- This is an open-source desktop shell. It does not contain the full implementations or model weights of the 6 demos; see each demo's GitHub README and license.
+- Not included: automatic installation of git, pmmake, ModelScope CLI, or Python dependencies; automatic startup of local TTS/ASR/Caption services; auto-update or installer.
+- Real boundaries: demos that need local services are marked in details and status; Z-Studio launches and informs, but does not start those services. Model downloads depend on local `modelscope` login state and network; private model repos require access.
+- This is an open-source launcher and public data seed. It does not contain the full implementations or model weights of the repositories; see each repository's README and license.
 
 ## License
 
 MIT license; see [LICENSE](LICENSE) at the repository root. Provided “as is”, without express or implied warranties.
 
-## Project Dependencies
+## Technology and Code Statistics
 
-- Build toolchain: Lazarus (LCL), FPC, and PascalMake.
-- Runtime: Windows desktop; Z-Studio itself does not require Python, Node.js, or extra DLLs.
-- Components: standard LCL controls, `Process`, `IniFiles`, and `fpjson` from FPC; UI screenshots are captured by the app through a Windows desktop DC.
-- External demos: the 6 demos live outside this repository and are maintained in the GitHub repositories listed in `data/catalog.json`; users provide their local demo root.
-- Optional relations: Z-series repositories describe their relationship with Z-Studio in their own READMEs; Z-Studio is only an entry shell and does not modify demo code or licenses.
-
-## Token / Statistics
-
-### Technology Systems
-
-- Language and framework: Pascal (Lazarus + FPC, LCL).
-- UI layer: 3 `.lfm` form design files paired with `.pas` units; body text is at least 12pt; no bulk creation of full-page controls in `FormCreate`.
+- Languages and frameworks: Pascal (Lazarus + FPC, LCL), dynamic SQLite library, and Python 3 data collection/build scripts.
+- UI layer: two `.lfm` form design files paired with `.pas` units; body text is at least 12pt; no bulk creation of full-page controls in `FormCreate`.
 - Project layer: `pmmake.pms` generates `src/zstudio.lpi` and builds in Release mode; no hand-written absolute paths.
-- Data layer: 1 JSON catalog (6 demos, 6 domains) and 6 real screenshot assets.
-- Test layer: `--check`, `--list`, `--launch`, `--smoke`, and automated UI screenshot assertions.
+- Data layer: SQLite schema 2 seed database of 3,399,680 bytes plus four public seed JSON files and six real demo screenshots.
+- Test layer: `--check`, `--list`, `--search`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--import-kb`, `--smoke`, and automated UI screenshot assertions.
+- Code size: 7 Pascal units totaling about 3,956 lines, main entry `zstudio.lpr` about 869 lines, 2 form design files about 690 lines, and 2 Python maintenance scripts about 1,117 lines.
+- These counts reflect the current repository text and will grow as the data system and execution engine expand.
 
-### Code Statistics
+## Screenshots
 
-- Pascal units (`.pas`): 6 files, 1,666 lines.
-- Main program entry (`.lpr`): 1 file, 448 lines.
-- Form design files (`.lfm`): 3 files, 1,578 lines.
-- Catalog data (`data/catalog.json`): 1 file, 218 lines.
-- Total: 3,692 lines of Pascal source and form design plus 218 lines of catalog JSON; 6 real demo screenshot assets and 3 acceptance screenshots of Z-Studio itself.
+Main window: database counts, search and filter bar, unified result list, demo detail, and action area.
 
-### Hypothetical AI Regeneration Cost Estimate
+![Z-Studio main window](docs/screenshots/zstudio_main.png)
 
-- Scope note: this is a hypothetical estimate, not a statement of actual incurred cost, and the code was not necessarily generated entirely by AI.
-- Assuming regeneration of the current 3,692 lines of Pascal source/form design and 218 lines of JSON plus 3 compile/smoke/screenshot iterations, the input and generation volume is roughly 150k–300k tokens.
-- At an assumed blended price of USD 3 per million tokens, that is about USD 0.45–0.90. Actual cost depends on the model, context length, retry count, and reuse of the existing toolchain; this project makes no cost guarantee.
+Searching “语音” with the demo filter: 11 demo entries matched, with real screenshot and detail on the right.
 
-## Demo Screenshots
+![Z-Studio filtered search](docs/screenshots/zstudio_filtered.png)
 
-Main window: all 6 real demo cards visible, with search, category filters, quick-start entries, and bottom local status.
+Demo detail: real Z-Chart Overview screenshot, problem, scenarios, input/output, dependencies, repository path, and launch actions.
 
-![Z-Studio main window](docs/screenshots/zstudio_main.jpg)
+![Z-Studio demo detail](docs/screenshots/zstudio_detail.png)
 
-Filtered result after searching “语音”: only TTS-LF and zASR-SenseVoice remain, and the status bar shows 2/6 visible.
+Model detail: 77 ModelScope models searchable with task, visibility, license, downloads, and download command.
 
-![Z-Studio filtered search](docs/screenshots/zstudio_filtered.jpg)
+![Z-Studio model detail](docs/screenshots/zstudio_models.png)
 
-Detail window: Z-Chart real screenshot, problem, scenarios, input/output, dependencies, click path, GitHub repository, and action buttons.
+Knowledge detail: 95 public knowledge entries readable and searchable, with copy and local Markdown import support.
 
-![Z-Studio detail window](docs/screenshots/zstudio_detail.jpg)
+![Z-Studio knowledge detail](docs/screenshots/zstudio_knowledge.png)
 
-All 3 screenshots were captured from real running windows by the `--smoke` flow, not from mockups. The 6 thumbnails inside the demo cards come from real demo screenshots.
+All five screenshots were captured from real running windows by the `--smoke` flow, not from mockups. Public screenshots contain no local drive paths.
 
 ## About the Author
 
 Lao Zhang (QQ: 600585)
 
 - GitHub profile: [https://github.com/PassByYou888](https://github.com/PassByYou888)
-- Goal: bring scattered, real technical capabilities into one searchable, verifiable, extensible entry point. Issues and pull requests are welcome.
+- Goal: bring scattered, real technical capabilities into one database-driven, searchable, executable, extensible entry point. Issues and pull requests are welcome.
 - Please compile and verify demo behavior locally before adoption. The project has been maintained since 2026.
