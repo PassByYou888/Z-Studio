@@ -1,0 +1,43 @@
+{
+  "base_url": "https://zpascal.net",
+  "synced_at": "2026-12-23T19:17:52+08:00",
+  "projects_generated_at": "2026-12-23T18:52:02+08:00",
+  "updates_generated_at": "2026-12-23T18:52:02+08:00",
+  "projects_count": 21,
+  "updates_count": 43,
+  "project_counts": {
+    "total": 21,
+    "githubOk": 19,
+    "githubStars": 182,
+    "githubForks": 81,
+    "openIssues": 1,
+    "active30d": 20,
+    "withRelease": 13,
+    "errors": 1,
+    "cachedFallback": 1
+  },
+  "update_counts": {
+    "site": 10,
+    "auto": 33,
+    "merged": 43
+  },
+  "site_meta": {
+    "generatedAt": "2026-12-23T18:52:02+08:00",
+    "counts": {
+      "total": 21,
+      "githubOk": 19,
+      "githubStars": 182,
+      "githubForks": 81,
+      "openIssues": 1,
+      "active30d": 20,
+      "withRelease": 13,
+      "errors": 1,
+      "cachedFallback": 1
+    },
+    "updatesCounts": {
+      "site": 10,
+      "auto": 33,
+      "merged": 43
+    }
+  }
+}

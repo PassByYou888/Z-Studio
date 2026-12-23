@@ -15,8 +15,8 @@ import json
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = "2"
-APP_VERSION = "2.0.0"
+SCHEMA_VERSION = "3"
+APP_VERSION = "2.1.0"
 
 DDL = """
 PRAGMA foreign_keys = ON;
@@ -137,7 +137,51 @@ CREATE TABLE search_index (
   image TEXT DEFAULT '',
   featured INTEGER DEFAULT 0,
   search_text TEXT DEFAULT '',
+  url TEXT DEFAULT '',
   PRIMARY KEY (kind, entity_id)
+);
+
+CREATE TABLE site_projects (
+  id TEXT PRIMARY KEY,
+  slug TEXT DEFAULT '',
+  product TEXT DEFAULT '',
+  title TEXT NOT NULL,
+  category TEXT DEFAULT '',
+  summary TEXT DEFAULT '',
+  repo_url TEXT DEFAULT '',
+  repo_label TEXT DEFAULT '',
+  page_url TEXT DEFAULT '',
+  status TEXT DEFAULT '',
+  archived INTEGER DEFAULT 0,
+  github_source TEXT DEFAULT '',
+  stars INTEGER DEFAULT 0,
+  forks INTEGER DEFAULT 0,
+  open_issues INTEGER DEFAULT 0,
+  pushed_at TEXT DEFAULT '',
+  pushed_days_ago INTEGER DEFAULT -1,
+  updated_at TEXT DEFAULT '',
+  created_at TEXT DEFAULT '',
+  language TEXT DEFAULT '',
+  license TEXT DEFAULT '',
+  topics TEXT DEFAULT '',
+  latest_release TEXT DEFAULT '',
+  latest_release_name TEXT DEFAULT '',
+  latest_release_at TEXT DEFAULT '',
+  latest_release_url TEXT DEFAULT '',
+  repo_id TEXT DEFAULT '',
+  keywords TEXT DEFAULT '',
+  search_text TEXT DEFAULT ''
+);
+
+CREATE TABLE site_updates (
+  id TEXT PRIMARY KEY,
+  date TEXT DEFAULT '',
+  tag TEXT DEFAULT '',
+  title TEXT NOT NULL,
+  summary TEXT DEFAULT '',
+  link TEXT DEFAULT '',
+  source TEXT DEFAULT '',
+  search_text TEXT DEFAULT ''
 );
 
 CREATE INDEX idx_repos_category ON repos(category);
@@ -150,6 +194,8 @@ CREATE INDEX idx_search_kind ON search_index(kind);
 CREATE INDEX idx_search_category ON search_index(category);
 CREATE INDEX idx_search_featured ON search_index(featured DESC);
 CREATE INDEX idx_jobs_created ON jobs(created_at DESC);
+CREATE INDEX idx_site_projects_category ON site_projects(category);
+CREATE INDEX idx_site_updates_date ON site_updates(date DESC);
 """
 
 
@@ -157,6 +203,13 @@ def load(seed_dir: Path, name: str) -> list:
     p = seed_dir / name
     if not p.exists():
         raise SystemExit(f"missing seed file: {p}")
+    return json.loads(p.read_text(encoding="utf-8"))
+
+
+def load_optional(seed_dir: Path, name: str, default):
+    p = seed_dir / name
+    if not p.exists():
+        return default
     return json.loads(p.read_text(encoding="utf-8"))
 
 
@@ -182,6 +235,9 @@ def main() -> int:
     demos = load(seed_dir, "demos.json")
     models = load(seed_dir, "models.json")
     knowledge = load(seed_dir, "knowledge.json")
+    site_projects = load_optional(seed_dir, "site_projects.json", [])
+    site_updates = load_optional(seed_dir, "site_updates.json", [])
+    site_meta = load_optional(seed_dir, "site_meta.json", {})
 
     conn = sqlite3.connect(out)
     try:
@@ -211,45 +267,75 @@ def main() -> int:
             "keywords", "featured", "updated_at", "search_text",
         ]
         insert_dict(conn, "knowledge", knowledge, knowledge_cols)
+        site_project_cols = [
+            "id", "slug", "product", "title", "category", "summary", "repo_url",
+            "repo_label", "page_url", "status", "archived", "github_source", "stars",
+            "forks", "open_issues", "pushed_at", "pushed_days_ago", "updated_at",
+            "created_at", "language", "license", "topics", "latest_release",
+            "latest_release_name", "latest_release_at", "latest_release_url",
+            "repo_id", "keywords", "search_text",
+        ]
+        insert_dict(conn, "site_projects", site_projects, site_project_cols)
+        site_update_cols = ["id", "date", "tag", "title", "summary", "link", "source", "search_text"]
+        insert_dict(conn, "site_updates", site_updates, site_update_cols)
 
         # Unified search index. For knowledge, entity_id is the slug.
+        repo_url_by_id = {r["id"]: r.get("url", "") for r in repos}
         for r in repos:
             subtitle = r.get("summary", "")
             conn.execute(
-                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text) VALUES(?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 ("repo", r["id"], r["name"], subtitle, r.get("category", ""), r["id"], "",
-                 int(r.get("featured", 0)), r.get("search_text", "")),
+                 int(r.get("featured", 0)), r.get("search_text", ""), r.get("url", "")),
             )
         for d in demos:
             repo_name = d.get("repo_id", "")
             conn.execute(
-                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text) VALUES(?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 ("demo", d["id"], d["name"], f"{repo_name} · {d.get('exe_name','')}", d.get("category", ""),
-                 repo_name, d.get("image", ""), int(d.get("featured", 0)), d.get("search_text", "")),
+                 repo_name, d.get("image", ""), int(d.get("featured", 0)), d.get("search_text", ""),
+                 repo_url_by_id.get(repo_name, "")),
             )
         for m in models:
             conn.execute(
-                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text) VALUES(?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 ("model", m["id"], m["id"], f"{m.get('task','')} · {m.get('visibility','')} · {m.get('license','')}",
-                 m.get("task", ""), m.get("project_id", ""), "", 0, m.get("search_text", "")),
+                 m.get("task", ""), m.get("project_id", ""), "", 0, m.get("search_text", ""), m.get("url", "")),
             )
         for k in knowledge:
             conn.execute(
-                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text) VALUES(?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) VALUES(?,?,?,?,?,?,?,?,?,?)",
                 ("knowledge", k["slug"], k["title"], k.get("summary", ""), k.get("category", ""),
-                 "", "", int(k.get("featured", 0)), k.get("search_text", "")),
+                 "", "", int(k.get("featured", 0)), k.get("search_text", ""), k.get("source", "")),
+            )
+        for p in site_projects:
+            subtitle = f"{p.get('product','')} · {p.get('title','')}"
+            conn.execute(
+                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                ("project", p["id"], p.get("product", "") or p.get("title", ""), subtitle,
+                 p.get("category", ""), p.get("repo_id", ""), "", 0, p.get("search_text", ""),
+                 p.get("page_url", "") or p.get("repo_url", "")),
+            )
+        for u in site_updates:
+            conn.execute(
+                "INSERT INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                ("update", u["id"], u.get("title", ""), f"{u.get('date','')} · {u.get('tag','')}",
+                 u.get("tag", ""), "", "", 0, u.get("search_text", ""), u.get("link", "")),
             )
 
         meta = {
             "schema_version": SCHEMA_VERSION,
             "app_version": APP_VERSION,
             "title": "Z-Studio",
-            "site_url": "https://zpascal.net",
+            "site_url": site_meta.get("base_url", "https://zpascal.net") if isinstance(site_meta, dict) else "https://zpascal.net",
             "updated_at": "2026-12-23",
+            "site_synced_at": str(site_meta.get("synced_at", "")) if isinstance(site_meta, dict) else "",
             "repo_count": str(len(repos)),
             "demo_count": str(len(demos)),
             "model_count": str(len(models)),
             "knowledge_count": str(len(knowledge)),
+            "project_count": str(len(site_projects)),
+            "update_count": str(len(site_updates)),
         }
         conn.executemany("INSERT INTO meta(key,value) VALUES(?,?)", list(meta.items()))
         conn.commit()
@@ -259,7 +345,8 @@ def main() -> int:
 
     size = out.stat().st_size
     print(f"built {out} ({size:,} bytes)")
-    print(f"repos={len(repos)} demos={len(demos)} models={len(models)} knowledge={len(knowledge)}")
+    print(f"repos={len(repos)} demos={len(demos)} models={len(models)} knowledge={len(knowledge)} "
+          f"projects={len(site_projects)} updates={len(site_updates)}")
     return 0
 
 
