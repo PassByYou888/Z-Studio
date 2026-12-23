@@ -7,7 +7,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, Graphics, ExtCtrls, StdCtrls, ComCtrls,
   Dialogs, Clipbrd, Windows, fpjson,
-  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Settings;
+  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Settings, ZStudio.Online;
 
 type
   TZStudioMainForm = class(TForm)
@@ -23,6 +23,7 @@ type
     cbCategory: TComboBox;
     btnSearch: TButton;
     btnReset: TButton;
+    btnSync: TButton;
     btnSettings: TButton;
     pnlStatus: TPanel;
     lblStatus: TLabel;
@@ -55,6 +56,7 @@ type
     procedure cbCategoryChange(Sender: TObject);
     procedure btnSearchClick(Sender: TObject);
     procedure btnResetClick(Sender: TObject);
+    procedure btnSyncClick(Sender: TObject);
     procedure btnSettingsClick(Sender: TObject);
     procedure lvResultsSelectItem(Sender: TObject; Item: TListItem; Selected: Boolean);
     procedure btnPrimaryClick(Sender: TObject);
@@ -94,12 +96,16 @@ type
     FSmokeDemos: Integer;
     FSmokeModels: Integer;
     FSmokeKnowledge: Integer;
+    FSmokeProjects: Integer;
+    FSmokeUpdates: Integer;
     FSmokeDefaultVisible: Integer;
     FSmokeSearchTotal: Integer;
     FSmokeSearchVisible: Integer;
     FSmokeDetailOpened: Boolean;
     FSmokeModelOpened: Boolean;
     FSmokeKnowledgeOpened: Boolean;
+    FSmokeProjectOpened: Boolean;
+    FSmokeUpdateOpened: Boolean;
     procedure RebuildCategories(const Kind: string);
     procedure RefreshStats;
     procedure ApplySearch;
@@ -147,6 +153,10 @@ begin
     Result := '模型'
   else if Kind = 'knowledge' then
     Result := '知识'
+  else if Kind = 'project' then
+    Result := '项目'
+  else if Kind = 'update' then
+    Result := '动态'
   else
     Result := Kind;
 end;
@@ -215,6 +225,8 @@ begin
   FSmokeStep := 0;
   FSmokeFinished := False;
   FSmokeExitCode := 0;
+  FSmokeProjectOpened := False;
+  FSmokeUpdateOpened := False;
   FStore := nil;
   FResults := nil;
   FSelected := nil;
@@ -232,6 +244,8 @@ begin
     cbKind.Items.Add('开源仓库');
     cbKind.Items.Add('ModelScope 模型');
     cbKind.Items.Add('知识');
+    cbKind.Items.Add('站点项目');
+    cbKind.Items.Add('更新动态');
     cbKind.ItemIndex := 0;
     cbCategory.Items.Clear;
     cbCategory.Items.Add('全部分类');
@@ -340,11 +354,14 @@ begin
   if FStore = nil then
     Exit;
   FStore.LoadCounts(C);
-  lblStats.Caption := Format('仓库 %d · Demo %d · 模型 %d · 知识 %d', [C.Repos, C.Demos, C.Models, C.Knowledge]);
+  lblStats.Caption := Format('仓库 %d · Demo %d · 模型 %d · 知识 %d · 项目 %d · 动态 %d',
+    [C.Repos, C.Demos, C.Models, C.Knowledge, C.Projects, C.Updates]);
   FSmokeRepos := C.Repos;
   FSmokeDemos := C.Demos;
   FSmokeModels := C.Models;
   FSmokeKnowledge := C.Knowledge;
+  FSmokeProjects := C.Projects;
+  FSmokeUpdates := C.Updates;
 end;
 
 function TZStudioMainForm.CurrentCategory: string;
@@ -369,6 +386,8 @@ begin
     2: K := 'repo';
     3: K := 'model';
     4: K := 'knowledge';
+    5: K := 'project';
+    6: K := 'update';
   end;
   Cat := CurrentCategory;
   if FResults <> nil then
@@ -524,6 +543,20 @@ begin
       Result := '本地知识'
     else
       Result := '可查询';
+  end
+  else if Item.Kind = 'project' then
+  begin
+    if Trim(Item.LocalStatus) <> '' then
+      Result := '★ ' + Item.LocalStatus
+    else
+      Result := '站点项目';
+  end
+  else if Item.Kind = 'update' then
+  begin
+    if Trim(Item.LocalStatus) <> '' then
+      Result := Item.LocalStatus
+    else
+      Result := '站点动态';
   end;
 end;
 
@@ -617,6 +650,57 @@ begin
       L.Add('');
       L.Add('以上内容来自 Z-Studio 公开知识种子或本机导入的 Markdown 目录。');
     end
+    else if Item.Kind = 'project' then
+    begin
+      L.Add('简介：' + Item.Summary);
+      L.Add('');
+      L.Add('分类：' + Item.Category + '；状态：' + Item.Status);
+      if Item.Archived then
+        L.Add('项目状态：已归档');
+      if (Item.Language <> '') or (Item.License <> '') then
+        L.Add(Format('语言：%s；许可：%s', [Item.Language, Item.License]));
+      L.Add(Format('GitHub 统计：Stars %d；Forks %d；Open Issues %d',
+        [Item.Stars, Item.Forks, Item.OpenIssues]));
+      if Item.PushedDaysAgo >= 0 then
+        L.Add(Format('最近推送：%s（%d 天前）', [Item.PushedAt, Item.PushedDaysAgo]))
+      else if Item.PushedAt <> '' then
+        L.Add('最近推送：' + Item.PushedAt);
+      if Trim(Item.LatestRelease) <> '' then
+      begin
+        if Trim(Item.LatestReleaseAt) <> '' then
+          L.Add('最新 Release：' + Item.LatestRelease + '（' + Item.LatestReleaseAt + '）')
+        else
+          L.Add('最新 Release：' + Item.LatestRelease);
+        if Trim(Item.LatestReleaseUrl) <> '' then
+          L.Add('Release 链接：' + Item.LatestReleaseUrl);
+      end
+      else
+        L.Add('最新 Release：暂无');
+      if Trim(Item.Topics) <> '' then
+        L.Add('Topics：' + Item.Topics);
+      L.Add('站点项目页：' + Item.Url);
+      if Trim(Item.RepoUrl) <> '' then
+        L.Add('GitHub 仓库：' + Item.RepoUrl);
+      if Trim(Item.RepoLabel) <> '' then
+        L.Add('相关链接：' + Item.RepoLabel);
+      if Trim(Item.SiteUpdatedAt) <> '' then
+        L.Add('数据来源：zpascal.net 站点数据同步（' + Item.SiteUpdatedAt + '）')
+      else
+        L.Add('数据来源：zpascal.net 站点数据同步');
+      L.Add('');
+      L.Add('本机体验：点击“打开项目页”查看能力详情与演示说明；点击“打开仓库”查看源码。');
+    end
+    else if Item.Kind = 'update' then
+    begin
+      L.Add('日期：' + Item.EventDate + '；标签：' + Item.EventTag);
+      L.Add('来源：' + Item.Source);
+      L.Add('');
+      L.Add(Item.Summary);
+      L.Add('');
+      L.Add('链接：' + Item.Url);
+      L.Add('');
+      L.Add('这是来自 zpascal.net 站点的最新更新动态；点击“打开原文”在浏览器查看。');
+    end
     else
       L.Add(Item.Summary);
     Result := L.Text;
@@ -667,6 +751,21 @@ begin
     end;
     lblDetailTitle.Caption := TmpTitle;
     lblDetailSubtitle.Caption := FSelected.Id + ' · ' + FSelected.Subtitle;
+  end
+  else if FSelected.Kind = 'project' then
+  begin
+    lblDetailKind.Caption := '站点项目 · ' + FSelected.Category + ' · ' + FSelected.Status;
+    lblDetailTitle.Caption := FSelected.Title;
+    if FSelected.Stars > 0 then
+      lblDetailSubtitle.Caption := FSelected.Subtitle + ' · ★ ' + IntToStr(FSelected.Stars)
+    else
+      lblDetailSubtitle.Caption := FSelected.Subtitle;
+  end
+  else if FSelected.Kind = 'update' then
+  begin
+    lblDetailKind.Caption := '更新动态 · ' + FSelected.EventTag;
+    lblDetailTitle.Caption := FSelected.Title;
+    lblDetailSubtitle.Caption := FSelected.EventDate + ' · ' + FSelected.Source;
   end
   else
   begin
@@ -743,6 +842,10 @@ begin
   end
   else if FSelected.Kind = 'model' then
     lblActivity.Caption := '目标目录：<模型目录>' + PathDelim + FSelected.Id
+  else if FSelected.Kind = 'project' then
+    lblActivity.Caption := '点“打开项目页”查看能力详情；点“打开仓库”打开源码。'
+  else if FSelected.Kind = 'update' then
+    lblActivity.Caption := '点“打开原文”在浏览器查看这条更新。'
   else
     lblActivity.Caption := '按 Enter 或“复制正文”可带走当前知识。';
 end;
@@ -802,6 +905,26 @@ begin
     btnSecondary.Caption := '打开来源';
     btnSecondary.Enabled := (not FBusy) and (Copy(Trim(FSelected.Url), 1, 4) = 'http');
     btnOpenUrl.Caption := '打开来源';
+    btnOpenUrl.Enabled := (not FBusy) and (Copy(Trim(FSelected.Url), 1, 4) = 'http');
+    btnOpenFolder.Enabled := False;
+  end
+  else if FSelected.Kind = 'project' then
+  begin
+    btnPrimary.Caption := '打开项目页';
+    btnPrimary.Enabled := (not FBusy) and (Copy(Trim(FSelected.Url), 1, 4) = 'http');
+    btnSecondary.Caption := '打开仓库';
+    btnSecondary.Enabled := (not FBusy) and (Copy(Trim(FSelected.RepoUrl), 1, 4) = 'http');
+    btnOpenUrl.Caption := '打开项目页';
+    btnOpenUrl.Enabled := (not FBusy) and (Copy(Trim(FSelected.Url), 1, 4) = 'http');
+    btnOpenFolder.Enabled := False;
+  end
+  else if FSelected.Kind = 'update' then
+  begin
+    btnPrimary.Caption := '打开原文';
+    btnPrimary.Enabled := (not FBusy) and (Copy(Trim(FSelected.Url), 1, 4) = 'http');
+    btnSecondary.Caption := '复制摘要';
+    btnSecondary.Enabled := (not FBusy) and (Trim(FSelected.Summary) <> '');
+    btnOpenUrl.Caption := '打开原文';
     btnOpenUrl.Enabled := (not FBusy) and (Copy(Trim(FSelected.Url), 1, 4) = 'http');
     btnOpenFolder.Enabled := False;
   end;
@@ -906,7 +1029,17 @@ begin
   else if FSelected.Kind = 'model' then
     StartModelWorker(FSelected.Id, GOptions.IncludePattern)
   else if FSelected.Kind = 'knowledge' then
-    CopyText(FSelected.Body, '已复制知识正文到剪贴板');
+    CopyText(FSelected.Body, '已复制知识正文到剪贴板')
+  else if FSelected.Kind = 'project' then
+  begin
+    if not OpenExternalUrl(FSelected.Url) then
+      SetActivity('无法打开项目页：' + FSelected.Url);
+  end
+  else if FSelected.Kind = 'update' then
+  begin
+    if not OpenExternalUrl(FSelected.Url) then
+      SetActivity('无法打开更新链接：' + FSelected.Url);
+  end;
 end;
 
 procedure TZStudioMainForm.btnSecondaryClick(Sender: TObject);
@@ -945,7 +1078,19 @@ begin
   begin
     if Copy(Trim(FSelected.Url), 1, 4) = 'http' then
       OpenExternalUrl(FSelected.Url);
-  end;
+  end
+  else if FSelected.Kind = 'project' then
+  begin
+    if Trim(FSelected.RepoUrl) <> '' then
+    begin
+      if not OpenExternalUrl(FSelected.RepoUrl) then
+        SetActivity('无法打开仓库：' + FSelected.RepoUrl);
+    end
+    else
+      SetActivity('该项目没有登记 GitHub 仓库链接');
+  end
+  else if FSelected.Kind = 'update' then
+    CopyText(FSelected.Summary, '已复制更新摘要到剪贴板');
 end;
 
 procedure TZStudioMainForm.btnOpenFolderClick(Sender: TObject);
@@ -998,6 +1143,8 @@ begin
     2: K := 'repo';
     3: K := 'model';
     4: K := 'knowledge';
+    5: K := 'project';
+    6: K := 'update';
   end;
   RebuildCategories(K);
   ApplySearch;
@@ -1028,6 +1175,54 @@ begin
   end;
   RebuildCategories('');
   ApplySearch;
+end;
+
+procedure TZStudioMainForm.btnSyncClick(Sender: TObject);
+var
+  ProjectsJson, UpdatesJson, Err, Base: string;
+  PC, UC: Integer;
+  Ok: Boolean;
+  KeepKind, KeepId: string;
+  Found: Boolean;
+begin
+  if FBusy then
+    Exit;
+  Base := Trim(GOptions.SiteBase);
+  if Base = '' then
+    Base := DefaultSiteBase;
+  btnSync.Enabled := False;
+  Screen.Cursor := crHourGlass;
+  try
+    SetActivity('正在从 ' + Base + ' 同步站点项目与更新动态...');
+    Application.ProcessMessages;
+    Ok := FetchSitePayloads(Base, 12000, ProjectsJson, UpdatesJson, Err);
+    if Ok then
+      Ok := FStore.ReplaceSiteContent(Base, ProjectsJson, UpdatesJson, PC, UC, Err);
+    if Ok then
+    begin
+      KeepKind := '';
+      KeepId := '';
+      if FSelected <> nil then
+      begin
+        KeepKind := FSelected.Kind;
+        KeepId := FSelected.Id;
+      end;
+      RefreshStats;
+      ApplySearch;
+      if (KeepKind <> '') and (KeepId <> '') then
+      begin
+        SelectByKindId(KeepKind, KeepId, Found);
+        if Found then
+          ShowSelected;
+      end;
+      SetActivity(Format('站点数据同步完成：项目 %d 条，动态 %d 条（来源 %s）', [PC, UC, Base]));
+    end
+    else
+      SetActivity('站点同步失败：' + Err);
+  finally
+    Screen.Cursor := crDefault;
+    btnSync.Enabled := True;
+  end;
 end;
 
 procedure TZStudioMainForm.btnSettingsClick(Sender: TObject);
@@ -1368,6 +1563,63 @@ begin
   end
   else if FSmokeStep = 5 then
   begin
+    FLoading := True;
+    try
+      edtSearch.Text := '';
+      cbKind.ItemIndex := 5;
+      RebuildCategories('project');
+    finally
+      FLoading := False;
+    end;
+    ApplySearch;
+    FSmokeProjectOpened := False;
+    SelectByKindId('project', 'zstudio-desktop', Found);
+    if not Found then
+    begin
+      Found := FResults.Count > 0;
+      if Found then
+        lvResults.ItemIndex := 0;
+    end;
+    if Found then
+    begin
+      ShowSelected;
+      FSmokeProjectOpened := (FSelected <> nil) and (FSelected.Kind = 'project') and
+        (memoDetail.Lines.Count > 0) and (Pos('Stars', memoDetail.Text) > 0) and
+        (Pos('站点项目页', memoDetail.Text) > 0);
+    end;
+    if not FSmokeProjectOpened then
+      FSmokeErrors.Add('site project detail not opened');
+    SettleUI;
+    if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_site.png') then
+      FSmokeErrors.Add('site screenshot failed');
+    FSmokeStep := 6;
+  end
+  else if FSmokeStep = 6 then
+  begin
+    FLoading := True;
+    try
+      edtSearch.Text := '';
+      cbKind.ItemIndex := 6;
+      RebuildCategories('update');
+    finally
+      FLoading := False;
+    end;
+    ApplySearch;
+    FSmokeUpdateOpened := False;
+    if FResults.Count > 0 then
+    begin
+      lvResults.ItemIndex := 0;
+      ShowSelected;
+      FSmokeUpdateOpened := (FSelected <> nil) and (FSelected.Kind = 'update') and
+        (memoDetail.Lines.Count > 0) and (Pos('日期：', memoDetail.Text) > 0) and
+        (Pos('链接：', memoDetail.Text) > 0);
+    end;
+    if not FSmokeUpdateOpened then
+      FSmokeErrors.Add('site update detail not opened');
+    FSmokeStep := 7;
+  end
+  else if FSmokeStep = 7 then
+  begin
     tmrAuto.Enabled := False;
     WriteSmokeResult;
     Application.Terminate;
@@ -1391,12 +1643,16 @@ begin
     Obj.Add('demo_count', FSmokeDemos);
     Obj.Add('model_count', FSmokeModels);
     Obj.Add('knowledge_count', FSmokeKnowledge);
+    Obj.Add('project_count', FSmokeProjects);
+    Obj.Add('update_count', FSmokeUpdates);
     Obj.Add('default_visible', FSmokeDefaultVisible);
     Obj.Add('search_voice_total', FSmokeSearchTotal);
     Obj.Add('search_voice_visible', FSmokeSearchVisible);
     Obj.Add('detail_opened', FSmokeDetailOpened);
     Obj.Add('model_opened', FSmokeModelOpened);
     Obj.Add('knowledge_opened', FSmokeKnowledgeOpened);
+    Obj.Add('site_project_opened', FSmokeProjectOpened);
+    Obj.Add('site_update_opened', FSmokeUpdateOpened);
     ErrArr := TJSONArray.Create;
     for I := 0 to FSmokeErrors.Count - 1 do
       ErrArr.Add(StrToU8(FSmokeErrors[I]));

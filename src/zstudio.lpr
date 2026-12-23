@@ -6,10 +6,10 @@ uses
   Interfaces, Forms,
   SysUtils, Classes,
   fpjson,
-  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Main;
+  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Main, ZStudio.Online;
 
 const
-  ZSTUDIO_VERSION = '2.0.0';
+  ZSTUDIO_VERSION = '2.1.0';
   ZSTUDIO_BUILD = '2026-12-23';
 
 var
@@ -36,6 +36,8 @@ begin
   WriteLn('                                           从 ModelScope 下载模型');
   WriteLn('  ZStudio.exe --import-kb[=<dir>] [--out=FILE]');
   WriteLn('                                           把本机 Markdown 知识目录导入本机数据库');
+  WriteLn('  ZStudio.exe --sync-site [--site-base=URL] [--out=FILE]');
+  WriteLn('                                           从 zpascal.net 同步站点项目与更新动态');
   WriteLn('  ZStudio.exe --smoke [--shot-dir=DIR] [--out=FILE]');
   WriteLn('                                           自动冒烟：统计、搜索、详情、模型、知识、截图');
   WriteLn('');
@@ -49,6 +51,7 @@ begin
   WriteLn('  --knowledge-root=<dir> 本地知识 Markdown 目录');
   WriteLn('  --pmmake=<file>       pmmake 可执行文件');
   WriteLn('  --modelscope=<file>   modelscope 可执行文件');
+  WriteLn('  --site-base=<url>     站点数据源地址（默认 https://zpascal.net）');
   WriteLn('  --out=<file>          把 JSON 结果写入文件');
   WriteLn('  --version             显示版本');
 end;
@@ -198,6 +201,10 @@ begin
       SetMode(zmList)
     else if Arg = '--smoke' then
       SetMode(zmSmoke)
+    else if Arg = '--sync-site' then
+      SetMode(zmSyncSite)
+    else if Arg = '--site-base' then
+      GOptions.SiteBase := NextValue
     else if Arg = '--import-kb' then
     begin
       SetMode(zmImportKb);
@@ -323,6 +330,8 @@ begin
           GOptions.ModelscopeOverride := Value
         else if Key = '--out' then
           GOptions.OutFile := Value
+        else if Key = '--site-base' then
+          GOptions.SiteBase := Value
         else if Key = '--shot-dir' then
           GOptions.ShotDir := Value
         else if Key = '--query' then
@@ -455,6 +464,7 @@ begin
         Curated.Free;
       end;
       Ok := (C.Repos > 0) and (C.Demos > 0) and (C.Models > 0) and (C.Knowledge > 0) and
+        (C.Projects > 0) and (C.Updates > 0) and
         (CuratedCount > 0) and (ImageCount >= 6);
       Obj.Add('ok', Ok);
       Obj.Add('command', 'check');
@@ -465,6 +475,8 @@ begin
       Obj.Add('demo_count', C.Demos);
       Obj.Add('model_count', C.Models);
       Obj.Add('knowledge_count', C.Knowledge);
+      Obj.Add('project_count', C.Projects);
+      Obj.Add('update_count', C.Updates);
       Obj.Add('curated_demo_count', CuratedCount);
       Obj.Add('curated_image_count', ImageCount);
       DemoObj := TJSONObject.Create;
@@ -794,6 +806,49 @@ begin
   end;
 end;
 
+function RunSyncSite: Integer;
+var
+  Store: TZStudioStore;
+  ProjectsJson, UpdatesJson, Err, Base: string;
+  ProjectCount, UpdateCount: Integer;
+  Ok: Boolean;
+  Obj: TJSONObject;
+begin
+  Result := 1;
+  if not OpenStore(Store, 'sync-site') then
+    Exit;
+  try
+    Base := Trim(GOptions.SiteBase);
+    if Base = '' then
+      Base := DefaultSiteBase;
+    Ok := FetchSitePayloads(Base, 12000, ProjectsJson, UpdatesJson, Err);
+    if Ok then
+      Ok := Store.ReplaceSiteContent(Base, ProjectsJson, UpdatesJson, ProjectCount, UpdateCount, Err);
+    Obj := TJSONObject.Create;
+    try
+      Obj.Add('ok', Ok);
+      Obj.Add('command', 'sync-site');
+      Obj.Add('site_base', StrToU8(Base));
+      Obj.Add('project_count', ProjectCount);
+      Obj.Add('update_count', UpdateCount);
+      if Ok then
+      begin
+        Obj.Add('total_project_count', Store.CountByKind('project'));
+        Obj.Add('total_update_count', Store.CountByKind('update'));
+      end
+      else
+        Obj.Add('message', StrToU8(Err));
+      EmitJson(Obj, GOptions.OutFile);
+    finally
+      Obj.Free;
+    end;
+    if Ok then
+      Result := 0;
+  finally
+    Store.Free;
+  end;
+end;
+
 var
   ParseOk: Boolean;
   ExitCode: Integer;
@@ -851,12 +906,17 @@ begin
         ExitCode := RunImportKb;
         Halt(ExitCode);
       end;
+    zmSyncSite:
+      begin
+        ExitCode := RunSyncSite;
+        Halt(ExitCode);
+      end;
   end;
 
   RequireDerivedFormResource := True;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.0';
+  Application.Title := 'Z-Studio 2.1';
   Application.CreateForm(TZStudioMainForm, frmMain);
   Application.Run;
   if GOptions.Mode = zmSmoke then

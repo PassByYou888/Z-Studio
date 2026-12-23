@@ -1,7 +1,7 @@
 object frmMain: TZStudioMainForm
   Left = 50
   Top = 40
-  Caption = 'Z-Studio 2.0 · 数据库驱动的本地体验启动器'
+  Caption = 'Z-Studio 2.1 · 数据库驱动的本地体验启动器'
   ClientHeight = 860
   ClientWidth = 1280
   Color = 1970184
@@ -32,7 +32,7 @@ object frmMain: TZStudioMainForm
       Top = 10
       Width = 220
       Height = 38
-      Caption = 'Z-Studio 2.0'
+      Caption = 'Z-Studio 2.1'
       Font.Color = 16775154
       Font.Height = -28
       Font.Name = 'Microsoft YaHei UI'
@@ -43,9 +43,9 @@ object frmMain: TZStudioMainForm
     object lblTagline: TLabel
       Left = 240
       Top = 18
-      Width = 660
+      Width = 560
       Height = 24
-      Caption = '数据库驱动的 Z 系本地体验启动器 · 演示 / 仓库 / 模型 / 知识统一入口'
+      Caption = '数据库驱动的 Z 系本地体验启动器 · Demo / 仓库 / 模型 / 知识 / 站点项目动态'
       Font.Color = 13876137
       Font.Height = -16
       Font.Name = 'Microsoft YaHei UI'
@@ -53,15 +53,15 @@ object frmMain: TZStudioMainForm
       Transparent = True
     end
     object lblStats: TLabel
-      Left = 780
+      Left = 560
       Top = 44
-      Width = 482
+      Width = 702
       Height = 24
       Alignment = taRightJustify
       Anchors = [akTop, akRight]
       Caption = '正在读取数据库...'
       Font.Color = 16757855
-      Font.Height = -16
+      Font.Height = -15
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
       Transparent = True
@@ -148,6 +148,16 @@ object frmMain: TZStudioMainForm
       TabOrder = 4
       OnClick = btnResetClick
     end
+    object btnSync: TButton
+      Left = 984
+      Top = 12
+      Width = 120
+      Height = 34
+      Anchors = [akTop, akRight]
+      Caption = '同步站点数据'
+      TabOrder = 5
+      OnClick = btnSyncClick
+    end
     object btnSettings: TButton
       Left = 1184
       Top = 12
@@ -155,7 +165,7 @@ object frmMain: TZStudioMainForm
       Height = 34
       Anchors = [akTop, akRight]
       Caption = '设置'
-      TabOrder = 5
+      TabOrder = 6
       OnClick = btnSettingsClick
     end
   end

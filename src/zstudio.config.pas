@@ -11,7 +11,7 @@ uses
 
 type
   TZStudioMode = (zmGui, zmCheck, zmList, zmSearch, zmLaunch, zmRunRepo,
-    zmDownloadRepo, zmDownloadModel, zmImportKb, zmSmoke);
+    zmDownloadRepo, zmDownloadModel, zmImportKb, zmSmoke, zmSyncSite);
 
   TZStudioOptions = record
     Mode: TZStudioMode;
@@ -30,6 +30,7 @@ type
     Category: string;
     Target: string;
     IncludePattern: string;
+    SiteBase: string;
     Limit: Integer;
     AllowBuild: Boolean;
     Force: Boolean;
@@ -68,6 +69,7 @@ procedure ResetOptions(var Options: TZStudioOptions);
 begin
   FillChar(Options, SizeOf(Options), 0);
   Options.Mode := zmGui;
+  Options.SiteBase := 'https://zpascal.net';
   Options.Limit := 100;
   Options.AllowBuild := True;
 end;
