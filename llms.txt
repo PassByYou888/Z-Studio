@@ -1,0 +1,62 @@
+# Z-Studio
+
+> Z 系能力的本机主入口壳（第一版）：Windows 桌面、Lazarus + FPC（LCL）、6 个真实 Demo、GitHub 仓库入口、MIT 许可证。
+
+## 用途
+
+Z-Studio 用一个统一目录把 Z 系真实 Demo 聚合成可搜索、可筛选、可看详情、可启动、可跳转 GitHub 的桌面入口。第一版只展示 6 个已实跑 Demo，不把概念图或未实跑项目包装成已完成能力。
+
+## 快速事实
+
+- 语言与框架：Pascal，Lazarus + FPC，LCL 标准控件。
+- 已验证环境：Windows、Lazarus 4.8、FPC 3.2.2；Release 构建通过。
+- 统一目录：data/catalog.json，version 1.0，6 个方向各 1 个真实 Demo。
+- Demo 条目：tts-studio、asr-sensevoice、caption-studio、chart-overview、vision-gauge、mediakit-streamlab。
+- 真实截图：assets/ 下 6 张 Demo 截图；docs/screenshots/ 下 3 张 Z-Studio 冒烟截图。
+- 入口范围：GitHub 仓库链接，系统默认浏览器打开。
+- 本地服务：TTS-LF、zASR-SenseVoice、zCaption Studio 需要各自本地服务；Z-Studio 只提醒并启动 Demo，不自动拉起服务或下载模型。
+- 许可证：MIT，见 LICENSE。
+- 中文入口：README.md；英文入口：README_en.md；使用说明：docs/USAGE.md；验收记录：docs/ACCEPTANCE.md。
+
+## 构建
+
+- 工程脚本：pmmake.pms；生成 src/zstudio.lpi；不写绝对路径。
+- 命令：
+  - pmmake pmmake.pms --dry-run
+  - pmmake pmmake.pms
+  - pmmake pmmake.pms --build --mode=Release
+- 输出：bin/ZStudio.exe。
+- 修改 .lfm 后需清理 src/Temp 或干净重编译，重新嵌入窗体资源。
+
+## 命令行入口
+
+- bin/ZStudio.exe：启动图形界面。
+- bin/ZStudio.exe --check --demo-root="<DemoRoot>" --out=check.json：检查目录、6 张截图与 6 个可执行文件；全部就绪退出码 0，否则 1。
+- bin/ZStudio.exe --list --demo-root="<DemoRoot>" --out=list.json：输出目录条目 JSON。
+- bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json：启动指定 Demo 并返回 PID；未知 key 或文件缺失退出码 2。
+- bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json：GUI 冒烟，验证默认 6 张卡片、搜索“语音”2 张、清空恢复 6 张、分类“图表报表”1 张、打开详情，保存 3 张客户区截图；通过退出码 0。
+- 通用参数：--demo-root=<dir>、--catalog=<file>、--out=<file>、--shot-dir=<dir>、--version、--help。
+- Windows GUI 子系统下直接管道捕获 stdout 可能为空，自动化集成请使用 --out=<file> 写 JSON。
+
+## 统一目录与相对可执行文件路径
+
+- 文字转语音 / TTS-LF：TTSPascal_Demo/Binary/_1501_TTS_LF_Studio.exe，需要本地 TTS 服务；仓库 https://github.com/PassByYou888/TTS-LF
+- 语音转文字 / zASR-SenseVoice：zASRPascal_Demo/Binary/_1703_ZASR_SenseVoice_LCL.exe，需要本地 ASR 服务；仓库 https://github.com/PassByYou888/zASR-SenseVoice
+- 图片描述 / zCaption Studio：CaptionPascal_Demo/Binary/_1504_zCaption_Studio.exe，需要本地 Caption 服务；仓库 https://github.com/PassByYou888/zCaption-LF
+- 图表报表 / Z-Chart：Chart_Demo/binary/_280_Chart_Overview.exe，可直接启动；仓库 https://github.com/PassByYou888/Z-Chart
+- 视觉测量 / zAnalysis：Industry_Demo/Binary/_298_Industry_VisionGauge.exe，可直接启动；仓库 https://github.com/PassByYou888/zAnalysis
+- 媒体推流 / Z-MediaKit：mediakit_Demo/binary/_181_MediaKit_StreamLab.exe，可直接启动；仓库 https://github.com/PassByYou888/Z-MediaKit
+
+## 边界
+
+- 未在 macOS / Linux 实跑，未做 Delphi 兼容构建；只承诺已实测的 Windows LCL 路径。
+- 不自动启动本地模型服务，不自动下载模型或依赖。
+- 不含 6 个 Demo 的完整实现与模型权重；Demo 能力与许可证以各自 GitHub 仓库为准。
+- 当前不做 GitHub 之外的仓库入口，不导出分享图片卡，不做自动更新与安装器。
+- 代码量统计与 AI 重生成成本估算为假设性口径，不代表实际发生费用，代码不一定全部由 AI 生成。
+
+## 作者与链接
+
+- 老张（QQ: 600585）
+- GitHub：https://github.com/PassByYou888
+- 项目仓库：第一版完成后提交到 GitHub，仓库地址以实际创建结果为准。
