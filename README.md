@@ -1,8 +1,8 @@
-# Z-Studio 2.1
+# Z-Studio 2.2
 
 > 中文版：[README.md](README.md) | English version: [README_en.md](README_en.md)
 
-**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、知识查询、本机 Markdown 知识导入与站点数据在线同步。MIT 许可证。**
+**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.2 带来全自绘深色界面、后台任务进度条与可取消下载。MIT 许可证。**
 
 ## 这个工具解决什么问题
 
@@ -12,36 +12,38 @@
 - 站点最新项目与更新动态已进入同一数据库与搜索索引；桌面端可通过 WinHTTP 在线同步，也可由维护脚本抓取后重建种子库。
 - 公开种子库只保存公开安全内容与相对路径；本机路径、任务日志与导入内容写入用户目录 `%LOCALAPPDATA%\ZStudio\`。
 
-## 2.1 能力范围
+## 2.2 能力范围
 
 - 数据库：SQLite Schema 3，默认从种子库复制到 `%LOCALAPPDATA%\ZStudio\zstudio.db`；已有 Schema 2 本机库打开时原地迁移到 Schema 3，保留本机状态与导入知识；Windows 使用系统自带的 `winsqlite3.dll`，缺失时回退 `sqlite3.dll`。
 - 公开数据规模：仓库 81 个、Demo 935 个、ModelScope 模型 77 个、公开知识 95 条、站点项目 21 个、更新动态 43 条；其中 6 个精选 Demo 附带来自真实运行界面的截图。
 - 数据表：`repos`、`demos`、`models`、`knowledge`、`site_projects`、`site_updates`、`search_index`、`local_state`、`jobs`、`meta`；检索采用统一搜索索引加多词 AND 的子串匹配，对中文稳定；检索结果统一带 `url` 字段。
-- 主界面：深色 Header 统计（仓库 / Demo / 模型 / 知识 / 站点项目 / 更新动态）、搜索框、类型筛选（全部 / 演示 / 仓库 / 模型 / 知识 / 站点项目 / 更新动态）、动态分类筛选、结果列表、右侧详情区与操作按钮、活动日志与状态栏。
-- 站点同步：主界面“同步站点数据”按钮与命令行 `--sync-site` 通过 Windows 自带 `winhttp.dll` 拉取 `https://zpascal.net/api/site/projects.json` 与 `updates.json`，在一个事务内替换站点项目与更新动态并刷新搜索索引；`tools/sync_site.py` 可在维护时抓取到 `data/seed/`。
+- 主界面：深色 Aurora 自绘界面，包含品牌区、6 个 KPI 统计卡、搜索框、7 个类型筛选 chip、分类下拉、发现列表、结构化详情卡、底部状态栏、设置弹层与 Toast；不使用标准 LCL 可视控件，详见 [docs/UI_DESIGN.md](docs/UI_DESIGN.md)。
+- 后台任务与进度：下载、构建、启动均在后台线程执行，界面不卡顿；任务中心显示阶段、详情、耗时、百分比与渐变进度条，支持安全取消（模型下载保留已下载分片以便续传）。
+- 站点同步：主界面“同步站点”按钮与命令行 `--sync-site` 通过 Windows 自带 `winhttp.dll` 拉取 `https://zpascal.net/api/site/projects.json` 与 `updates.json`，在一个事务内替换站点项目与更新动态并刷新搜索索引；`tools/sync_site.py` 可在维护时抓取到 `data/seed/`。
 - 演示 Demo：一键运行本机已有可执行文件；缺失时后台任务下载仓库并在本机 Demo 根、已下载仓库目录中查找，必要时调用 `pmmake` 构建。
 - 开源仓库：一键下载或更新，优先 `git clone --depth 1`，失败时回退 GitHub / Gitee ZIP 下载与解压；有 `pmmake.pms` 时可执行 Release 构建；有代表 Demo 时可运行代表 Demo。
 - ModelScope 模型：按 `owner/name` 一键下载到本机模型目录，支持 `--include` 过滤；私有仓提示需要本机 ModelScope 登录态。
 - 知识：内置 12 篇使用指南、每个有代码仓库的摘要页与模型任务清单；支持导入用户本地 Markdown 目录到本机数据库副本，不影响公开种子库。
-- 设置：可在界面设置 Demo 根目录、仓库下载目录、模型目录、本地知识目录、`pmmake` 与 `modelscope` 路径，保存到 `%LOCALAPPDATA%\ZStudio\settings.ini`。
+- 设置：点击右上角设置按钮打开窗口内自绘设置层，可配置 Demo 根目录、仓库下载目录、模型目录、本地知识目录、`pmmake` 与 `modelscope` 路径，保存到 `%LOCALAPPDATA%\ZStudio\settings.ini`。
 - 命令行：`--check`、`--list`、`--search`、`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--import-kb`、`--sync-site`、`--smoke`，全部输出机器可读 JSON（推荐 `--out=<file>`）。
 
 ## 仓库结构
 
-- `src/` — Lazarus/FPC 源码与 2 个 `.lfm` 窗体设计文件；`zstudio.lpi` 由 `pmmake.pms` 生成。
+- `src/` — Lazarus/FPC 源码；界面全部由自绘渲染层绘制，不包含 `.lfm` 窗体设计文件；`zstudio.lpi` 由 `pmmake.pms` 生成。
 - `src/zstudio.db.pas` — SQLite 动态加载与查询封装。
 - `src/zstudio.store.pas` — 数据库检索、详情读取、站点数据替换、本机状态、任务记录与知识导入。
 - `src/zstudio.online.pas` — 基于 WinHTTP 的站点项目与更新动态抓取单元。
-- `src/zstudio.engine.pas` — 仓库下载、模型下载、构建、Demo 定位/启动与后台任务线程。
-- `src/zstudio.main.lfm`、`src/zstudio.main.pas` — 数据库驱动主界面。
-- `src/zstudio.settings.lfm`、`src/zstudio.settings.pas` — 六项本机路径与工具设置窗体。
+- `src/zstudio.engine.pas` — 仓库下载、模型下载、构建、Demo 定位/启动与后台任务线程，含进度快照与取消控制。
+- `src/zstudio.gdiplus.pas` — GDI+ 扁平 API 声明（Graphics / Brush / Pen / Path / Font / StringFormat / Image）。
+- `src/zstudio.render.pas` — `TZSurface` 双缓冲抗锯齿矢量渲染层（渐变、圆角、文本排版、图片、滚动裁剪）。
+- `src/zstudio.main.pas` — 单 `TForm` 全自绘主界面：Header、检索、列表、详情、任务中心、设置层与 Toast。
 - `data/zstudio.db` — 可直接分发的 SQLite Schema 3 公开种子数据库。
 - `data/seed/` — `repos.json`、`demos.json`、`models.json`、`knowledge.json`，以及站点同步种子 `site_projects.json`、`site_updates.json`、`site_meta.json`。
 - `tools/collect_assets.py` — 从知识库、本机仓库、Demo 目录与 ModelScope CLI 采集脱敏种子 JSON 的维护脚本。
 - `tools/sync_site.py` — 从 zpascal.net 站点 API 抓取站点项目与更新动态，写入 `data/seed/`。
 - `tools/build_db.py` — 把种子 JSON 编译为 `data/zstudio.db` 的构建脚本。
 - `assets/` — 6 张来自真实运行界面的 Demo 截图。
-- `docs/` — 使用说明、验收记录与 Z-Studio 自身 6 张界面截图。
+- `docs/` — 使用说明、验收记录、界面设计说明（自绘例外理由）与 Z-Studio 自身 6 张界面截图。
 - `pmmake.pms` — PascalMake 工程定义，用于生成与矫正 Lazarus 工程并执行真实编译。
 - `LICENSE` — MIT 许可证；`.gitignore` 排除构建输出、临时单元、日志与本地配置。
 
@@ -55,7 +57,7 @@ pmmake pmmake.pms
 pmmake pmmake.pms --build --mode=Release
 ```
 
-生成物为 `bin/ZStudio.exe`。如果修改了 `.lfm` 窗体设计，请先清理 `src/Temp` 或执行干净重编译，确保窗体资源重新嵌入。
+生成物为 `bin/ZStudio.exe`。界面全部由 `zstudio.render` 自绘，没有 `.lfm` 窗体设计文件；修改界面代码后直接重新执行 Release 构建即可。
 
 重建数据库（维护数据体系时使用）：
 
@@ -79,12 +81,12 @@ bin/ZStudio.exe
 
 主界面操作：
 
-- 搜索框实时检索，支持多个关键词 AND 匹配；类型和分类可叠加。搜索“语音”可同时命中 Demo、仓库、模型、知识、站点项目与动态。
-- 选中结果后，右侧展示详情与针对类型的主按钮：Demo 为“一键运行”，仓库为“一键下载仓库 / 更新仓库”，模型为“一键下载模型”，知识为“复制正文”，站点项目为“打开项目页”，更新动态为“打开原文”。
-- 次级按钮随类型变化：Demo 为“仅下载仓库”，仓库为“运行代表 Demo”，模型为“复制命令”，站点项目为“打开仓库”，更新动态为“复制摘要”；“打开目录”用于打开本机已存在的 Demo、仓库或模型目录。
-- 顶部“同步站点数据”按钮会通过 WinHTTP 拉取最新站点项目与更新动态，完成后刷新统计、分类与列表并尽量保留当前选中项。
-- 任务在后台线程执行，底部活动日志轮询显示最新一行日志，结果写入 `local_state` 与 `jobs`。
-- “设置”可修改本机路径；解析优先级为命令行参数高于环境变量，高于设置文件，高于默认目录。
+- 搜索框实时检索，支持多个关键词 AND 匹配；类型和分类可叠加。搜索“语音”可同时命中 Demo、仓库、模型、知识、站点项目与动态；支持 Ctrl+F 聚焦、Esc 清空、Enter 应用。
+- 选中结果后，右侧展示结构化详情与针对类型的主按钮：Demo 为“一键运行”，仓库为“一键下载仓库 / 更新仓库”，模型为“一键下载模型”，知识为“复制正文”，站点项目为“打开项目页”，更新动态为“打开原文”。
+- 次级按钮随类型变化：Demo 为“仅下载仓库”，仓库为“运行代表 Demo”，模型为“复制命令”，知识为“复制链接”，站点项目为“复制项目链接”，更新动态为“复制摘要”；“打开目录”用于打开本机已存在的 Demo、仓库或模型目录；“打开链接”按类型打开仓库、模型页、来源或原文。
+- 顶部“同步站点”按钮会通过 WinHTTP 拉取最新站点项目与更新动态，完成后刷新统计、分类与列表并尽量保留当前选中项。
+- 下载、构建、定位与启动都在后台线程执行；任务中心显示阶段、详情、耗时、百分比、进度条和取消按钮，完成后自动刷新本机状态。
+- “设置”打开窗口内自绘设置层，可修改本机路径；解析优先级为命令行参数高于环境变量，高于设置文件，高于默认目录。
 - 默认目录：仓库 `%LOCALAPPDATA%\ZStudio\repos`，模型 `%LOCALAPPDATA%\ZStudio\models`，日志 `%LOCALAPPDATA%\ZStudio\logs`。
 - 环境变量：`ZSTUDIO_DEMO_ROOT`、`ZSTUDIO_INSTALL_ROOT`、`ZSTUDIO_MODELS_ROOT`、`ZSTUDIO_KNOWLEDGE_ROOT`、`ZSTUDIO_PMMAKE`、`ZSTUDIO_MODELSCOPE`。
 
@@ -133,8 +135,8 @@ bin/ZStudio.exe --version
 - 已验证环境：Windows，Lazarus 4.8，FPC 3.2.2；`pmmake.pms` 生成 `.lpi` 后 Release 构建通过，0 失败。
 - 已验证数据：`--check` 返回仓库 81、Demo 935、模型 77、知识 95、站点项目 21、更新动态 43、精选 Demo 6、精选截图 6，全部通过。
 - 已验证在线同步：`--sync-site` 在全新临时库与 Schema 2 旧库上均同步成功，旧库原地迁移到 Schema 3 并保留本机数据；同步结果与站点公开数据一致，均为 21 个项目、43 条更新。
-- 已验证界面：`--smoke` 退出码 0，默认列表显示 300 条，演示分类搜索“语音”命中 11 条，Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情均打开，生成 6 张真实截图。
-- 已验证执行链：`--download-repo Z-Opus` 下载成功；`--run-repo zExpression` 真实下载并构建 10 个项目（9 个 lpi 加 1 个 dproj）全部成功；`--download-model PassByYou888/tts-lf-kokoro --include README.md` 下载成功；`--launch chart-overview` 启动成功且进程存活；`--import-kb` 导入本地 Markdown 后检索命中（以上执行链在 2.0 验收中实测，2.1 未改动引擎实现）。
+- 已验证界面：2.2 的 `--smoke` 退出码 0，默认列表显示 300 条，演示分类搜索“语音”命中 11 条，Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情均打开，生成 6 张 1280×860 真实自绘界面截图；`ok=true`、`errors=[]`。
+- 已验证执行链：`--download-repo Z-Opus` 下载成功；`--run-repo zExpression` 真实下载并构建 10 个项目（9 个 lpi 加 1 个 dproj）全部成功；`--download-model PassByYou888/tts-lf-kokoro --include README.md` 下载成功；`--launch chart-overview` 启动成功且进程存活；`--import-kb` 导入本地 Markdown 后检索命中（以上执行链在 2.0 验收中实测；2.1 未改动引擎实现，2.2 仅增加进度快照、进度扫描与取消控制，不改变原有命令参数与执行路径）。
 - 未验证平台：未在 macOS / Linux 实跑，未做 Delphi 兼容构建；当前只承诺已实测的 Windows LCL 路径。
 - 未包含能力：不自动安装 git、pmmake、ModelScope CLI 或 Python 依赖；不自动启动 TTS / ASR / Caption 本地模型服务；不做自动更新与安装器。
 - 真实边界：需要本地服务的 Demo 会在详情和登记状态中标记，Z-Studio 只负责唤起与提示；模型下载依赖本机 `modelscope` 登录态与网络；私有模型仓需要相应权限；站点同步依赖网络与 zpascal.net 公开 API，离线时仍可使用数据库已有内容。
@@ -146,12 +148,12 @@ MIT 许可证，详见根目录 [LICENSE](LICENSE)。按“现状”提供，无
 
 ## 技术体系与代码量
 
-- 语言与框架：Pascal（Lazarus + FPC，LCL），SQLite 动态库，WinHTTP 动态库，Python 3 数据采集与同步编译脚本。
-- 界面层：2 个 `.lfm` 窗体设计文件与对应 `.pas` 成对维护，正文不小于 12pt，不在 `FormCreate` 中批量创建整页控件。
+- 语言与框架：Pascal（Lazarus + FPC，LCL），SQLite 动态库，WinHTTP 动态库，GDI+ 自绘渲染，Python 3 数据采集与同步编译脚本。
+- 界面层：单 `TForm` 全自绘（`zstudio.gdiplus.pas` + `zstudio.render.pas`），不创建标准 LCL 可视控件，无 `.lfm` 文件；正文 16 px（约 12 pt）；按 Z 系 UI 红线以自绘例外方式实现，理由见 [docs/UI_DESIGN.md](docs/UI_DESIGN.md)。
 - 工程层：`pmmake.pms` 生成 `src/zstudio.lpi`，Release 模式真实编译；不手写绝对路径。
 - 数据层：SQLite Schema 3 种子库 3,575,808 字节，外加 7 份公开种子 JSON；6 张真实 Demo 截图资产。
 - 测试层：`--check`、`--list`、`--search`、`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--import-kb`、`--sync-site`、`--smoke` 与自动界面截图断言。
-- 代码规模：Pascal 单元 8 个合计约 5,127 行，主程序入口 `zstudio.lpr` 约 929 行，窗体设计文件 2 个合计约 700 行；Python 维护脚本 3 个合计约 1,425 行。
+- 代码规模：Pascal 单元 9 个合计约 8,522 行，主程序入口 `zstudio.lpr` 约 929 行；无 `.lfm` 窗体文件；Python 维护脚本 3 个合计约 1,432 行。
 - 以上规模为当前仓库文本统计，随数据体系与执行引擎扩展会继续增长。
 
 ## 界面截图

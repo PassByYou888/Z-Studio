@@ -1,6 +1,6 @@
-# Z-Studio 2.1
+# Z-Studio 2.2
 
-> 数据库驱动的 Z 系本地体验启动器：Windows 桌面、Lazarus + FPC（LCL）、内置 SQLite Schema 3、统一检索并执行开源仓库 / Demo / ModelScope 模型 / 知识条目 / 站点项目与更新动态；支持站点数据在线同步；MIT 许可证。
+> 数据库驱动的 Z 系本地体验启动器：Windows 桌面、Lazarus + FPC（LCL）、内置 SQLite Schema 3、全自绘深色界面、统一检索并执行开源仓库 / Demo / ModelScope 模型 / 知识条目 / 站点项目与更新动态；后台任务带进度条与取消；支持站点数据在线同步；MIT 许可证。
 
 ## 用途
 
@@ -8,8 +8,8 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 
 ## 快速事实
 
-- 语言与框架：Pascal，Lazarus + FPC，LCL 标准控件；SQLite 动态库；WinHTTP 动态库；Python 3 维护脚本。
-- 版本与 Schema：Z-Studio 2.1.0，SQLite Schema 3（已有 Schema 2 本机库打开时原地迁移，保留本机状态与导入知识）。
+- 语言与框架：Pascal，Lazarus + FPC，单 TForm 全自绘（GDI+ 双缓冲渲染层，无标准 LCL 可视控件、无 .lfm）；SQLite 动态库；WinHTTP 动态库；Python 3 维护脚本。
+- 版本与 Schema：Z-Studio 2.2.0，SQLite Schema 3（已有 Schema 2 本机库打开时原地迁移，保留本机状态与导入知识）。
 - 已验证环境：Windows、Lazarus 4.8、FPC 3.2.2；Release 构建通过。
 - 数据库：data/zstudio.db，公开种子 3,575,808 字节；种子 JSON 在 data/seed/。
 - 数据规模：仓库 81、Demo 935、模型 77、知识 95、站点项目 21、更新动态 43。
@@ -19,7 +19,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 - 站点同步：桌面端“同步站点数据”按钮与 --sync-site 通过 WinHTTP 拉取 https://zpascal.net/api/site/projects.json 与 updates.json；tools/sync_site.py 可抓取到 data/seed/。
 - 本机服务：TTS-LF、zASR-SenseVoice、zCaption Studio 需要各自本地服务；Z-Studio 只提醒并启动 Demo，不自动拉起服务。
 - 许可证：MIT，见 LICENSE。
-- 中文入口：README.md；英文入口：README_en.md；使用说明：docs/USAGE.md；验收记录：docs/ACCEPTANCE.md。
+- 中文入口：README.md；英文入口：README_en.md；使用说明：docs/USAGE.md；验收记录：docs/ACCEPTANCE.md；界面设计说明：docs/UI_DESIGN.md。
 
 ## 数据体系
 
@@ -40,7 +40,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
   - pmmake pmmake.pms
   - pmmake pmmake.pms --build --mode=Release
 - 输出：bin/ZStudio.exe。
-- 修改 .lfm 后需清理 src/Temp 或干净重编译，重新嵌入窗体资源。
+- 界面为自绘，没有 .lfm 窗体设计文件；修改界面代码后重新执行 Release 构建即可。
 - 重建数据库：
   - python tools/sync_site.py --base https://zpascal.net --out-dir data/seed
   - python tools/collect_assets.py --kb-dir "<KbDir>" --demo-root "<DemoRoot>" --out-dir data/seed
@@ -48,12 +48,12 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 
 ## 界面操作
 
-- 主界面：深色 Header 统计（仓库 / Demo / 模型 / 知识 / 站点项目 / 更新动态）、搜索框、类型筛选、动态分类筛选、统一结果列表、右侧详情与操作区、活动日志与状态栏。
-- 搜索框实时过滤，多关键词 AND；类型与分类可叠加。
-- 操作按钮随条目类型变化：Demo 为一键运行；仓库为一键下载/更新与运行代表 Demo；模型为一键下载与复制命令；知识为复制正文与打开来源；站点项目为打开项目页与打开仓库；更新动态为打开原文与复制摘要。
-- “同步站点数据”按钮在线同步站点项目与更新动态，完成后刷新统计、分类与列表并尽量保留当前选中项。
-- 后台任务线程执行下载、构建、运行准备；活动日志轮询显示最新日志，结果写入 local_state 与 jobs。
-- 设置窗口配置六项路径：Demo 根目录、仓库下载目录、模型目录、本地知识目录、pmmake、modelscope。
+- 主界面：深色 Aurora 自绘界面，包含品牌区、6 个 KPI 统计卡（仓库 / Demo / 模型 / 知识 / 站点项目 / 更新动态）、搜索框、7 个类型筛选 chip、分类下拉、发现列表、结构化详情卡、底部状态栏、任务中心、设置弹层与 Toast；无标准 LCL 可视控件，详见 docs/UI_DESIGN.md。
+- 搜索框实时过滤，多关键词 AND；类型与分类可叠加；支持 Ctrl+F 聚焦、Esc 清空、Enter 应用。
+- 操作按钮随条目类型变化：Demo 为一键运行；仓库为一键下载/更新与运行代表 Demo；模型为一键下载与复制命令；知识为复制正文与复制链接；站点项目为打开项目页与复制项目链接；更新动态为打开原文与复制摘要。
+- “同步站点”按钮在线同步站点项目与更新动态，完成后刷新统计、分类与列表并尽量保留当前选中项。
+- 下载、构建、定位与启动在后台线程执行，界面不卡顿；任务中心显示阶段、详情、耗时、百分比、渐变进度条与取消按钮；结果写入 local_state 与 jobs。
+- 设置层配置六项路径：Demo 根目录、仓库下载目录、模型目录、本地知识目录、pmmake、modelscope。
 
 ## 命令行入口
 
@@ -75,15 +75,15 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 ## 验证摘要
 
 - Release 构建：pmmake 生成 lpi 并编译成功，0 失败。
-- --check：仓库 81、Demo 935、模型 77、知识 95、站点项目 21、更新动态 43、精选 Demo 6、精选截图 6；schema_version=3、version=2.1.0；ok=true。
+- --check：仓库 81、Demo 935、模型 77、知识 95、站点项目 21、更新动态 43、精选 Demo 6、精选截图 6；schema_version=3、version=2.2.0；ok=true。
 - 在线同步：tools/sync_site.py 抓取 21 项目 / 43 更新；CLI --sync-site 在全新临时库与 Schema 2 旧库上均成功，旧库原地迁移到 Schema 3；ok=true。
-- --smoke：默认列表可见 300 条；演示分类搜索“语音”11 条；Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情均打开；6 张截图生成；ok=true。
+- --smoke：默认列表可见 300 条；演示分类搜索“语音”11 条；Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情均打开；6 张 1280×860 真实自绘截图生成；ok=true、errors=[]。
 - 仓库下载：--download-repo Z-Opus 成功。
 - 仓库构建：--run-repo zExpression 下载并构建 10 个项目（9 lpi + 1 dproj）全部成功。
 - 模型下载：--download-model PassByYou888/tts-lf-kokoro --include README.md 成功。
 - Demo 启动：--launch chart-overview 返回 PID 且进程存活。
 - 知识导入：--import-kb 导入 1 篇本地 Markdown，知识计数变为 96，检索命中 1 条。
-- 以上执行链在 2.0 验收中实测；2.1 未改动执行引擎实现，2.1 新增与修改项均已重新实测。
+- 以上执行链在 2.0 验收中实测；2.1 未改动执行引擎实现；2.2 仅增加进度快照、进度扫描与取消控制，不改变命令参数与执行路径，2.2 新增与修改项均已重新实测。
 
 ## 边界
 

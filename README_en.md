@@ -1,8 +1,8 @@
-# Z-Studio 2.1
+# Z-Studio 2.2
 
 > English version: [README_en.md](README_en.md) | 中文版：[README.md](README.md)
 
-**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository download, one-click model download, demo launch, knowledge lookup, local Markdown import, and online site-data sync. MIT license.**
+**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository download, one-click model download, demo launch, knowledge lookup, local Markdown import, and online site-data sync. Version 2.2 brings a fully self-drawn dark interface, background task progress, and cancellable downloads. MIT license.**
 
 ## What this tool solves
 
@@ -12,36 +12,38 @@
 - The latest site projects and updates live in the same database and search index. The desktop app can sync them online through WinHTTP, and maintenance scripts can fetch them and rebuild the seed database.
 - The public seed database stores only public-safe content and relative paths. Local paths, job logs, and imported knowledge live under `%LOCALAPPDATA%\ZStudio\`.
 
-## What version 2.1 covers
+## What version 2.2 covers
 
 - Database: SQLite schema 3, copied from the seed database to `%LOCALAPPDATA%\ZStudio\zstudio.db` on first run. Existing schema 2 local databases migrate in place to schema 3 on open while keeping local state and imported knowledge. On Windows it loads the system `winsqlite3.dll` and falls back to `sqlite3.dll` when missing.
 - Public data volume: 81 repositories, 935 demos, 77 ModelScope models, 95 public knowledge entries, 21 site projects, and 43 updates. Six featured demos include real screenshots captured from their running interfaces.
 - Tables: `repos`, `demos`, `models`, `knowledge`, `site_projects`, `site_updates`, `search_index`, `local_state`, `jobs`, and `meta`. Search uses a unified search index with multi-term AND substring matching that is stable for Chinese text, and every search result carries a `url` field.
-- Main window: dark header with counts (repos / demos / models / knowledge / site projects / updates), search box, kind filter (All / Demos / Repos / Models / Knowledge / Site Projects / Updates), dynamic category filter, result list, right-side detail panel with action buttons, activity line, and status bar.
-- Site sync: the “同步站点数据” button and the `--sync-site` command use the Windows built-in `winhttp.dll` to fetch `https://zpascal.net/api/site/projects.json` and `updates.json`, replace site projects and updates in one transaction, and refresh the search index. `tools/sync_site.py` fetches the same data into `data/seed/` for maintenance.
+- Main window: a dark Aurora self-drawn interface with brand header, 6 KPI cards, search box, 7 kind filter chips, category dropdown, discovery list, structured detail card, status bar, settings overlay, and toasts. It creates no standard LCL visual controls; see [docs/UI_DESIGN.md](docs/UI_DESIGN.md) for the documented custom-drawn exception.
+- Background tasks and progress: downloads, builds, and launches run on a background thread without freezing the UI. The task center shows stage, detail, elapsed time, percentage, and a gradient progress bar, and supports safe cancellation (partial model files are kept for resume).
+- Site sync: the “同步站点” button and the `--sync-site` command use the Windows built-in `winhttp.dll` to fetch `https://zpascal.net/api/site/projects.json` and `updates.json`, replace site projects and updates in one transaction, and refresh the search index. `tools/sync_site.py` fetches the same data into `data/seed/` for maintenance.
 - Demo launch: launches a local executable immediately when present; otherwise a background job downloads the repository, locates the executable in the local demo root or downloaded repo, and calls `pmmake` to build when needed.
 - Repository download: one-click download or update, preferring `git clone --depth 1` and falling back to GitHub / Gitee ZIP download and extraction. Repos with `pmmake.pms` can run a Release build; repos with a primary demo can launch it.
 - ModelScope models: one-click download by `owner/name` into the local model directory, with optional `--include` filtering. Private repos require a local ModelScope login.
 - Knowledge: 12 built-in guides, one summary page per code repository, and task-based model lists. Users can import their own Markdown directory into the local database copy without touching the public seed.
-- Settings: configure the demo root, repository directory, model directory, local knowledge directory, `pmmake`, and `modelscope` paths in the UI; saved to `%LOCALAPPDATA%\ZStudio\settings.ini`.
+- Settings: the top-right settings button opens an in-window self-drawn overlay to configure the demo root, repository directory, model directory, local knowledge directory, `pmmake`, and `modelscope` paths; saved to `%LOCALAPPDATA%\ZStudio\settings.ini`.
 - CLI: `--check`, `--list`, `--search`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--import-kb`, `--sync-site`, and `--smoke`, all emitting machine-readable JSON (prefer `--out=<file>`).
 
 ## Repository layout
 
-- `src/` — Lazarus/FPC sources and two `.lfm` form files; `zstudio.lpi` is generated by `pmmake.pms`.
+- `src/` — Lazarus/FPC sources; the entire UI is drawn by the embedded renderer and there are no `.lfm` form files; `zstudio.lpi` is generated by `pmmake.pms`.
 - `src/zstudio.db.pas` — dynamic SQLite loading and query wrapper.
 - `src/zstudio.store.pas` — database search, detail lookup, site-data replacement, local state, job records, and knowledge import.
 - `src/zstudio.online.pas` — WinHTTP fetcher for site projects and updates.
-- `src/zstudio.engine.pas` — repository download, model download, build, demo resolution/launch, and background worker thread.
-- `src/zstudio.main.lfm`, `src/zstudio.main.pas` — database-driven main window.
-- `src/zstudio.settings.lfm`, `src/zstudio.settings.pas` — six-path settings window.
+- `src/zstudio.engine.pas` — repository download, model download, build, demo resolution/launch, background worker thread, progress snapshots, and cancellation.
+- `src/zstudio.gdiplus.pas` — flat GDI+ API declarations (Graphics / Brush / Pen / Path / Font / StringFormat / Image).
+- `src/zstudio.render.pas` — `TZSurface` double-buffered anti-aliased vector renderer (gradients, rounded cards, text layout, images, scroll clipping).
+- `src/zstudio.main.pas` — single `TForm` fully self-drawn UI: header, search, list, detail, task center, settings overlay, and toasts.
 - `data/zstudio.db` — distributable SQLite schema 3 public seed database.
 - `data/seed/` — `repos.json`, `demos.json`, `models.json`, and `knowledge.json`, plus site sync seeds `site_projects.json`, `site_updates.json`, and `site_meta.json`.
 - `tools/collect_assets.py` — maintenance script that collects sanitized seed JSON from the knowledge base, local repositories, demo directories, and ModelScope CLI.
 - `tools/sync_site.py` — fetches site projects and updates from the zpascal.net site API into `data/seed/`.
 - `tools/build_db.py` — compiles seed JSON into `data/zstudio.db`.
 - `assets/` — six real screenshots from running demos.
-- `docs/` — usage guide, acceptance record, and six Z-Studio UI screenshots.
+- `docs/` — usage guide, acceptance record, UI design notes (custom-drawn exception), and six Z-Studio UI screenshots.
 - `pmmake.pms` — PascalMake project definition used to generate/correct the Lazarus project and run a real build.
 - `LICENSE` — MIT license. `.gitignore` excludes build outputs, temporary units, logs, and local configuration.
 
@@ -55,7 +57,7 @@ pmmake pmmake.pms
 pmmake pmmake.pms --build --mode=Release
 ```
 
-The output is `bin/ZStudio.exe`. After changing any `.lfm` form design, remove `src/Temp` or run a clean rebuild so form resources are embedded again.
+The output is `bin/ZStudio.exe`. The UI is fully drawn by `zstudio.render`; there are no `.lfm` form files, so after editing UI code just run another Release build.
 
 Rebuild the database (when maintaining the data system):
 
@@ -79,12 +81,12 @@ On first launch, `data/zstudio.db` is copied to `%LOCALAPPDATA%\ZStudio\zstudio.
 
 Main window behavior:
 
-- The search box filters in real time with multi-term AND matching; kind and category filters stack. Searching for “语音” can match demos, repos, models, knowledge, site projects, and updates.
-- Selecting a result shows details and a kind-specific primary action: “一键运行” for demos, “一键下载仓库 / 更新仓库” for repositories, “一键下载模型” for models, “复制正文” for knowledge, “打开项目页” for site projects, and “打开原文” for updates.
-- Secondary actions vary by kind: “仅下载仓库” for demos, “运行代表 Demo” for repositories, “复制命令” for models, “打开仓库” for site projects, and “复制摘要” for updates. “打开目录” opens an existing local demo, repository, or model folder.
-- The top “同步站点数据” button fetches the latest site projects and updates via WinHTTP, then refreshes counts, categories, and the list while keeping the current selection when possible.
-- Jobs run on a background thread; the activity line polls the latest log line, and results are written to `local_state` and `jobs`.
-- “设置” edits local paths. Priority: command-line option, then environment variable, then settings file, then default directory.
+- The search box filters in real time with multi-term AND matching; kind and category filters stack. Searching for “语音” can match demos, repos, models, knowledge, site projects, and updates. Ctrl+F focuses, Esc clears, and Enter applies.
+- Selecting a result shows structured details and a kind-specific primary action: “一键运行” for demos, “一键下载仓库 / 更新仓库” for repositories, “一键下载模型” for models, “复制正文” for knowledge, “打开项目页” for site projects, and “打开原文” for updates.
+- Secondary actions vary by kind: “仅下载仓库” for demos, “运行代表 Demo” for repositories, “复制命令” for models, “复制链接” for knowledge, “复制项目链接” for site projects, and “复制摘要” for updates. “打开目录” opens an existing local demo, repository, or model folder; “打开链接” opens the repository, model page, source, or original article according to kind.
+- The top “同步站点” button fetches the latest site projects and updates via WinHTTP, then refreshes counts, categories, and the list while keeping the current selection when possible.
+- Downloads, builds, resolution, and launches run on a background thread; the task center shows stage, detail, elapsed time, percentage, progress bar, and a cancel button, then refreshes local state when done.
+- “设置” opens an in-window self-drawn overlay for local paths. Priority: command-line option, then environment variable, then settings file, then default directory.
 - Defaults: repositories under `%LOCALAPPDATA%\ZStudio\repos`, models under `%LOCALAPPDATA%\ZStudio\models`, logs under `%LOCALAPPDATA%\ZStudio\logs`.
 - Environment variables: `ZSTUDIO_DEMO_ROOT`, `ZSTUDIO_INSTALL_ROOT`, `ZSTUDIO_MODELS_ROOT`, `ZSTUDIO_KNOWLEDGE_ROOT`, `ZSTUDIO_PMMAKE`, `ZSTUDIO_MODELSCOPE`.
 
@@ -133,8 +135,8 @@ bin/ZStudio.exe --version
 - Verified environment: Windows, Lazarus 4.8, FPC 3.2.2; the PascalMake-generated `.lpi` builds in Release mode with 0 failures.
 - Verified data: `--check` reports 81 repositories, 935 demos, 77 models, 95 knowledge entries, 21 site projects, 43 updates, 6 featured demos, and 6 featured screenshots, all passing.
 - Verified online sync: `--sync-site` succeeded on both a fresh temporary database and an existing schema 2 database; the old database migrated in place to schema 3 while keeping local data, and both sync runs matched the public site data with 21 projects and 43 updates.
-- Verified UI: `--smoke` exits 0 with 300 entries visible by default, 11 demo entries matching “语音” under the demo filter, demo/model/knowledge/site-project/update details opened, and six real screenshots captured.
-- Verified execution chain: `--download-repo Z-Opus` succeeded; `--run-repo zExpression` downloaded and built 10 projects (9 lpi plus 1 dproj) successfully; `--download-model PassByYou888/tts-lf-kokoro --include README.md` succeeded; `--launch chart-overview` started and kept its process alive; `--import-kb` imported a local Markdown file and search found it (the execution chain was verified in the 2.0 acceptance run; version 2.1 did not change the engine implementation).
+- Verified UI: the 2.2 `--smoke` run exits 0 with 300 entries visible by default, 11 demo entries matching “语音” under the demo filter, demo/model/knowledge/site-project/update details opened, and six 1280×860 real self-drawn screenshots captured; `ok=true`, `errors=[]`.
+- Verified execution chain: `--download-repo Z-Opus` succeeded; `--run-repo zExpression` downloaded and built 10 projects (9 lpi plus 1 dproj) successfully; `--download-model PassByYou888/tts-lf-kokoro --include README.md` succeeded; `--launch chart-overview` started and kept its process alive; `--import-kb` imported a local Markdown file and search found it (the execution chain was verified in the 2.0 acceptance run; version 2.1 did not change the engine implementation, and version 2.2 only adds progress snapshots, text progress scanning, and cancellation control without changing command arguments or execution paths).
 - Unverified platforms: macOS and Linux have not been run; Delphi compatibility has not been built; only the tested Windows LCL path is promised.
 - Not included: automatic installation of git, pmmake, ModelScope CLI, or Python dependencies; automatic startup of local TTS/ASR/Caption services; auto-update or installer.
 - Real boundaries: demos that need local services are marked in details and status; Z-Studio launches and informs, but does not start those services. Model downloads depend on local `modelscope` login state and network; private model repos require access. Site sync depends on network access and the public zpascal.net API; offline use still sees existing database content.
@@ -146,12 +148,12 @@ MIT license; see [LICENSE](LICENSE) at the repository root. Provided “as is”
 
 ## Technology and Code Statistics
 
-- Languages and frameworks: Pascal (Lazarus + FPC, LCL), dynamic SQLite library, WinHTTP library, and Python 3 data collection/sync/build scripts.
-- UI layer: two `.lfm` form design files paired with `.pas` units; body text is at least 12pt; no bulk creation of full-page controls in `FormCreate`.
+- Languages and frameworks: Pascal (Lazarus + FPC, LCL), dynamic SQLite library, WinHTTP library, GDI+ self-drawn renderer, and Python 3 data collection/sync/build scripts.
+- UI layer: single `TForm` fully self-drawn (`zstudio.gdiplus.pas` + `zstudio.render.pas`), creates no standard LCL visual controls and ships no `.lfm` files; body text is 16 px (about 12 pt); implemented under the documented custom-drawn exception to the Z-series UI rule, see [docs/UI_DESIGN.md](docs/UI_DESIGN.md).
 - Project layer: `pmmake.pms` generates `src/zstudio.lpi` and builds in Release mode; no hand-written absolute paths.
 - Data layer: SQLite schema 3 seed database of 3,575,808 bytes plus seven public seed JSON files and six real demo screenshots.
 - Test layer: `--check`, `--list`, `--search`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--import-kb`, `--sync-site`, `--smoke`, and automated UI screenshot assertions.
-- Code size: 8 Pascal units totaling about 5,127 lines, main entry `zstudio.lpr` about 929 lines, 2 form design files about 700 lines, and 3 Python maintenance scripts about 1,425 lines.
+- Code size: 9 Pascal units totaling about 8,522 lines, main entry `zstudio.lpr` about 929 lines, no `.lfm` form files, and 3 Python maintenance scripts about 1,432 lines.
 - These counts reflect the current repository text and will grow as the data system and execution engine expand.
 
 ## Screenshots

@@ -16,7 +16,7 @@ import sqlite3
 from pathlib import Path
 
 SCHEMA_VERSION = "3"
-APP_VERSION = "2.1.0"
+APP_VERSION = "2.2.0"
 
 DDL = """
 PRAGMA foreign_keys = ON;
