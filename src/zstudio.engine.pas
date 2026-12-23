@@ -5,7 +5,7 @@ unit ZStudio.Engine;
 interface
 
 uses
-  SysUtils, Classes, Process, FileUtil, ZStudio.Config, ZStudio.Store, ZStudio.Util;
+  SysUtils, Classes, Math, Process, SyncObjs, FileUtil, ZStudio.Config, ZStudio.Store, ZStudio.Util;
 
 type
   TJobOutcome = record
@@ -25,6 +25,14 @@ type
     FAllowBuild, FForce: Boolean;
     FOutcome: TJobOutcome;
     FDone: Boolean;
+    FLock: TCriticalSection;
+    FStageCode: Integer;
+    FPercent: Integer;
+    FStageText, FDetail: string;
+    FBytesDone, FBytesTotal: Int64;
+    FUpdatedTick, FStartTick: QWord;
+    FCancelRequested: Boolean;
+    procedure InitProgress;
     function GetDone: Boolean;
   protected
     procedure Execute; override;
@@ -33,6 +41,13 @@ type
     constructor CreateModel(const ModelId, IncludePattern: string; const Paths: TZStudioPaths);
     constructor CreateDemo(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName: string;
       const Paths: TZStudioPaths; AllowBuild: Boolean);
+    destructor Destroy; override;
+    procedure ReportProgress(StageCode, Percent: Integer; const StageText, Detail: string;
+      BytesDone, BytesTotal: Int64);
+    procedure RequestCancel;
+    function CancelRequested: Boolean;
+    procedure Snapshot(out StageCode, Percent: Integer; out StageText, Detail: string;
+      out BytesDone, BytesTotal: Int64; out UpdatedTick, StartTick: QWord; out Cancelled: Boolean);
     property Outcome: TJobOutcome read FOutcome;
     property LogFile: string read FLogFile;
     property Done: Boolean read GetDone;
@@ -173,6 +188,177 @@ begin
   Result := FindExecutableInPath(DefaultName);
 end;
 
+var
+  GActiveWorker: TZStudioWorker = nil;
+  GStageCode: Integer = 0;
+  GStageText: string = '';
+  GStageBase: Integer = 0;
+  GStageSpan: Integer = 0;
+  GRepoPercentStart: Integer = 6;
+  GRepoPercentEnd: Integer = 90;
+  GScanBuf: string = '';
+  GLastReportPercent: Integer = -1;
+  GLastReportDetail: string = '';
+  GLastReportTick: QWord = 0;
+
+function CleanProgressText(const S: string): string;
+var
+  I: Integer;
+begin
+  Result := S;
+  if Pos(#27, Result) > 0 then
+  begin
+    I := 1;
+    while I <= Length(Result) do
+    begin
+      if Result[I] = #27 then
+      begin
+        Delete(Result, I, 1);
+        while (I <= Length(Result)) and not (Result[I] in ['A'..'Z', 'a'..'z']) do
+          Delete(Result, I, 1);
+        if I <= Length(Result) then
+          Delete(Result, I, 1);
+      end
+      else
+        Inc(I);
+    end;
+  end;
+  Result := Trim(StringReplace(Result, #9, ' ', [rfReplaceAll]));
+  if Length(Result) > 118 then
+    Result := Copy(Result, 1, 115) + '...';
+end;
+
+procedure ReportCurrentProgress(Percent: Integer; const Detail: string);
+var
+  D: string;
+  NowTick: QWord;
+begin
+  if GActiveWorker = nil then
+    Exit;
+  if Percent < 0 then
+    Percent := 0;
+  if Percent > 100 then
+    Percent := 100;
+  D := CleanProgressText(Detail);
+  NowTick := GetTickCount64;
+  if (Percent = GLastReportPercent) and (D = GLastReportDetail) and (NowTick - GLastReportTick < 400) then
+    Exit;
+  GLastReportPercent := Percent;
+  GLastReportDetail := D;
+  GLastReportTick := NowTick;
+  try
+    GActiveWorker.ReportProgress(GStageCode, Percent, GStageText, D, 0, 0);
+  except
+  end;
+end;
+
+procedure BeginProgressStage(StageCode, BasePercent, SpanPercent: Integer;
+  const StageText, Detail: string);
+begin
+  GStageCode := StageCode;
+  GStageText := StageText;
+  GStageBase := BasePercent;
+  GStageSpan := SpanPercent;
+  if GStageSpan < 0 then
+    GStageSpan := 0;
+  GScanBuf := '';
+  GLastReportPercent := -1;
+  GLastReportDetail := '';
+  GLastReportTick := 0;
+  ReportCurrentProgress(BasePercent, Detail);
+end;
+
+procedure EmitProgress(Percent: Integer; const Detail: string);
+begin
+  ReportCurrentProgress(Percent, Detail);
+end;
+
+function ProgressCancelled: Boolean;
+begin
+  Result := False;
+  if GActiveWorker = nil then
+    Exit;
+  try
+    Result := GActiveWorker.CancelRequested;
+  except
+    Result := False;
+  end;
+end;
+
+procedure ScanProgressText(const Chunk: string);
+var
+  Combined: string;
+  I, Start, P, J, Mapped: Integer;
+  Seg, NumText, Detail: string;
+  Val: Double;
+begin
+  if (GActiveWorker = nil) or (Chunk = '') then
+    Exit;
+  Combined := GScanBuf + Chunk;
+  if Length(Combined) > 4096 then
+    Combined := Copy(Combined, Length(Combined) - 2047, 2048);
+  Start := 1;
+  I := 1;
+  while I <= Length(Combined) do
+  begin
+    if Combined[I] in [#10, #13] then
+    begin
+      Seg := Copy(Combined, Start, I - Start);
+      Start := I + 1;
+      if (Seg <> '') and (Pos('%', Seg) > 0) then
+      begin
+        P := Length(Seg);
+        while (P > 0) and (Seg[P] <> '%') do
+          Dec(P);
+        if P > 1 then
+        begin
+          J := P - 1;
+          while (J > 0) and (Seg[J] in ['0'..'9', '.']) do
+            Dec(J);
+          NumText := Copy(Seg, J + 1, P - J - 1);
+          Val := StrToFloatDef(NumText, -1);
+          if (Val >= 0) and (Val <= 100) then
+          begin
+            Mapped := GStageBase + Round(Val / 100 * GStageSpan);
+            Detail := CleanProgressText(Seg);
+            ReportCurrentProgress(Mapped, Detail);
+          end;
+        end;
+      end;
+      if Start > Length(Combined) then
+        Break;
+    end;
+    Inc(I);
+  end;
+  if Start <= Length(Combined) then
+    GScanBuf := Copy(Combined, Start, Length(Combined) - Start + 1)
+  else
+    GScanBuf := '';
+  if Length(GScanBuf) > 240 then
+  begin
+    Seg := GScanBuf;
+    GScanBuf := '';
+    if Pos('%', Seg) > 0 then
+    begin
+      P := Length(Seg);
+      while (P > 0) and (Seg[P] <> '%') do
+        Dec(P);
+      if P > 1 then
+      begin
+        J := P - 1;
+        while (J > 0) and (Seg[J] in ['0'..'9', '.']) do
+          Dec(J);
+        Val := StrToFloatDef(Copy(Seg, J + 1, P - J - 1), -1);
+        if (Val >= 0) and (Val <= 100) then
+        begin
+          Mapped := GStageBase + Round(Val / 100 * GStageSpan);
+          ReportCurrentProgress(Mapped, CleanProgressText(Seg));
+        end;
+      end;
+    end;
+  end;
+end;
+
 function RunProcessCapture(const ExePath: string; Args: TStrings; const WorkDir: string;
   TimeoutMs: Integer; const LogFile: string; out ExitCode: Integer): string;
 var
@@ -181,11 +367,12 @@ var
   N: Integer;
   OutText, Chunk: string;
   StartTick: DWORD;
-  TimedOut: Boolean;
+  TimedOut, Cancelled: Boolean;
 begin
   Result := '';
   ExitCode := -1;
   TimedOut := False;
+  Cancelled := False;
   AppendLog(LogFile, '> ' + ExtractFileName(ExePath) + ' ' + StringReplace(Args.Text, LineEnding, ' ', [rfReplaceAll]));
   Proc := TProcess.Create(nil);
   try
@@ -208,6 +395,14 @@ begin
           SetString(Chunk, PChar(@Buf[0]), N);
           OutText := TailOf(OutText + Chunk, MAX_LOG);
           AppendLog(LogFile, Chunk);
+          ScanProgressText(Chunk);
+        end;
+        if ProgressCancelled then
+        begin
+          Cancelled := True;
+          AppendLog(LogFile, '! cancelled by user');
+          Proc.Terminate(1);
+          Break;
         end;
         if (TimeoutMs > 0) and (DWORD(GetTickCount - StartTick) > DWORD(TimeoutMs)) then
         begin
@@ -226,8 +421,11 @@ begin
         SetString(Chunk, PChar(@Buf[0]), N);
         OutText := TailOf(OutText + Chunk, MAX_LOG);
         AppendLog(LogFile, Chunk);
+        ScanProgressText(Chunk);
       end;
-      if TimedOut then
+      if Cancelled then
+        ExitCode := 125
+      else if TimedOut then
         ExitCode := 124
       else
       begin
@@ -490,7 +688,10 @@ begin
   try
     Args.Add('-L');
     Args.Add('--fail');
-    Args.Add('--silent');
+    if GActiveWorker <> nil then
+      Args.Add('--progress-bar')
+    else
+      Args.Add('--silent');
     Args.Add('--show-error');
     Args.Add('--max-time');
     Args.Add('300');
@@ -499,6 +700,8 @@ begin
     Args.Add(Url);
     Out := RunProcessCapture(CurlExe, Args, ExtractFileDir(Dest), 320000, LogFile, ExitCode);
     Log := Log + Out;
+    if ExitCode = 125 then
+      Exit(False);
     if (ExitCode <> 0) or (not FileExists(ZipFile)) or (FileUtil.FileSize(ZipFile) < 128) then
       Exit(False);
     if not TryExtractZip(ZipFile, ExtractDir, LogFile, TryLog, ExitCode) then
@@ -543,10 +746,13 @@ begin
   if RepoHasContent(Dest) and (not Force) then
   begin
     Log := '仓库已在本机：' + RepoId;
+    EmitProgress(GRepoPercentEnd, '仓库已在本机：' + RepoId);
     AppendLog(LogFile, Log);
     Result := True;
     Exit;
   end;
+  BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
+    '下载仓库', '准备获取仓库 ' + RepoId);
   ForceDirectories(Dest);
   GitExe := FindCommand('', 'ZSTUDIO_GIT', 'git');
   if GitExe <> '' then
@@ -559,10 +765,15 @@ begin
         Args.Add(Dest);
         Args.Add('pull');
         Args.Add('--ff-only');
+        BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
+          '更新仓库', 'git pull --ff-only  ' + RepoId);
         Out := RunProcessCapture(GitExe, Args, Dest, 300000, LogFile, ExitCode);
         Log := Log + Out;
+        if ExitCode = 125 then
+          Exit;
         if ExitCode = 0 then
         begin
+          EmitProgress(GRepoPercentEnd, '仓库文件校验通过：' + RepoId);
           Result := True;
           Exit;
         end;
@@ -578,10 +789,15 @@ begin
         Args.Add('--progress');
         Args.Add(RepoUrl);
         Args.Add(Dest);
+        BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
+          '下载仓库', 'git clone --depth 1  ' + RepoId);
         Out := RunProcessCapture(GitExe, Args, ExtractFileDir(Dest), 300000, LogFile, ExitCode);
         Log := Log + Out;
+        if ExitCode = 125 then
+          Exit;
         if (ExitCode = 0) and RepoHasContent(Dest) then
         begin
+          EmitProgress(GRepoPercentEnd, '仓库文件校验通过：' + RepoId);
           Result := True;
           Exit;
         end;
@@ -618,13 +834,18 @@ begin
     begin
       Url := Urls[I];
       AppendLog(LogFile, 'archive fallback: ' + Url);
+      BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
+        '下载仓库', 'ZIP 镜像：' + Url);
       if TryZipDownload(Url, Dest, LogFile, TryLog) then
       begin
         Log := Log + TryLog;
+        EmitProgress(GRepoPercentEnd, '仓库文件校验通过：' + RepoId);
         Result := True;
         Exit;
       end;
       Log := Log + TryLog;
+      if ProgressCancelled then
+        Exit;
     end;
   finally
     Urls.Free;
@@ -655,10 +876,12 @@ begin
   ModelPath := IncludeTrailingPathDelimiter(ExpandFileName(Paths.ModelsRoot)) +
     SafeFileComponent(Owner) + PathDelim + SafeFileComponent(Name);
   ForceDirectories(ModelPath);
+  BeginProgressStage(10, 4, 0, '下载模型', '正在准备 ModelScope 下载：' + ModelId);
   Cli := FindCommand(Paths.ModelscopeExe, 'ZSTUDIO_MODELSCOPE', 'modelscope');
   if Cli = '' then
   begin
     Log := '未找到 modelscope 命令。请先安装 ModelScope CLI 并确保 modelscope 在 PATH 中，或在设置中填写 modelscope 路径。';
+    EmitProgress(4, '未找到 modelscope 命令，请在设置中填写路径');
     AppendLog(LogFile, Log);
     Exit;
   end;
@@ -674,13 +897,23 @@ begin
       Args.Add('--include');
       Args.Add(Trim(IncludePattern));
     end;
+    BeginProgressStage(10, 5, 90, '下载模型', 'ModelScope 开始下载：' + ModelId);
     Out := RunProcessCapture(Cli, Args, ModelPath, 1800000, LogFile, ExitCode);
     Log := TailOf(Out, MAX_LOG);
     Result := ExitCode = 0;
     if Result then
-      Log := '模型已下载到：' + ModelPath + LineEnding + Log
+    begin
+      EmitProgress(98, '校验模型目录：' + ExtractFileName(ModelPath));
+      Log := '模型已下载到：' + ModelPath + LineEnding + Log;
+    end
     else
+    begin
+      if ExitCode = 125 then
+        EmitProgress(5, '下载已取消，已下载的分片会保留以便续传')
+      else
+        EmitProgress(5, '模型下载失败（退出码 ' + IntToStr(ExitCode) + '）');
       Log := '模型下载失败（退出码 ' + IntToStr(ExitCode) + '）：' + LineEnding + Log;
+    end;
   finally
     Args.Free;
   end;
@@ -713,10 +946,13 @@ begin
     Args.Add('pmmake.pms');
     Args.Add('--build');
     Args.Add('--mode=Release');
+    BeginProgressStage(3, 72, 22, '构建项目', 'pmmake Release 正在编译（可能需要几分钟）…');
     Out := RunProcessCapture(PmExe, Args, RepoPath, 900000, LogFile, ExitCode);
     Log := TailOf(Out, MAX_LOG);
     Result := ExitCode = 0;
-    if not Result then
+    if Result then
+      EmitProgress(95, 'pmmake 构建完成，正在定位可执行文件')
+    else
       Log := 'pmmake 构建失败（退出码 ' + IntToStr(ExitCode) + '）：' + LineEnding + Log;
   finally
     Args.Free;
@@ -734,39 +970,53 @@ begin
   Outcome.Path := '';
   Outcome.Log := '';
   Outcome.ExitCode := 0;
+  GRepoPercentStart := 6;
+  GRepoPercentEnd := 66;
+  BeginProgressStage(0, 3, 0, '检查本机文件', '正在查找可执行文件 ' + ExeName);
   ExePath := ResolveDemoExe(ExeRel, ExeName, RepoId, Paths);
   if ExePath = '' then
   begin
     AppendLog(LogFile, '未在本机找到可执行文件，准备下载仓库：' + RepoId);
+    BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
+      '下载仓库', '准备获取仓库 ' + RepoId);
     if not EnsureRepoDownloaded(RepoId, RepoUrl, GiteeUrl, Paths, False, LogFile, RepoPath, Log) then
     begin
-      Outcome.Message := '仓库下载失败：' + RepoId;
+      if ProgressCancelled then
+        Outcome.Message := '已取消：' + RepoId
+      else
+        Outcome.Message := '仓库下载失败：' + RepoId;
       Outcome.Log := Log;
       AppendLog(LogFile, Outcome.Message);
       Exit(False);
     end;
-    ExePath := ResolveDemoExe(ExeRel, ExeName, RepoId, Paths);
+    BeginProgressStage(2, 68, 4, '定位可执行文件', '仓库已下载，正在查找 ' + ExeName);
   end;
+  ExePath := ResolveDemoExe(ExeRel, ExeName, RepoId, Paths);
   if (ExePath = '') and AllowBuild then
   begin
     if BuildRepo(RepoPath, Paths, LogFile, BuildLog) then
       AppendLog(LogFile, 'pmmake 构建完成，重新查找可执行文件');
+    BeginProgressStage(2, 95, 2, '定位可执行文件', '构建结束，正在定位 ' + ExeName);
     ExePath := ResolveDemoExe(ExeRel, ExeName, RepoId, Paths);
   end;
   if ExePath = '' then
   begin
+    EmitProgress(95, '未找到可执行文件 ' + ExeName);
     Outcome.Message := '仓库已在本机，但未找到可执行文件 ' + ExeName +
       '；如仓库需要先构建，请查看仓库 README 或在命令行使用 --build 重试。';
     Outcome.Log := TailOf(Log, MAX_LOG);
     Exit(False);
   end;
+  BeginProgressStage(4, 97, 2, '启动体验', '正在启动 ' + ExeName);
   if not LaunchDetached(ExePath, ExtractFileDir(ExePath), PID, ErrMsg) then
   begin
+    EmitProgress(97, '启动失败：' + ErrMsg);
     Outcome.Message := '启动失败：' + ErrMsg;
     Outcome.Path := ExePath;
     Outcome.Log := Log;
     Exit(False);
   end;
+  EmitProgress(100, '已启动 ' + ExtractFileName(ExePath));
   Outcome.Success := True;
   Outcome.Path := ExePath;
   Outcome.ExitCode := 0;
@@ -780,13 +1030,101 @@ end;
 
 function TZStudioWorker.GetDone: Boolean;
 begin
-  Result := FDone;
+  FLock.Enter;
+  try
+    Result := FDone;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TZStudioWorker.ReportProgress(StageCode, Percent: Integer; const StageText, Detail: string;
+  BytesDone, BytesTotal: Int64);
+begin
+  if Percent < 0 then
+    Percent := 0;
+  if Percent > 100 then
+    Percent := 100;
+  FLock.Enter;
+  try
+    FStageCode := StageCode;
+    FPercent := Percent;
+    if StageText <> '' then
+      FStageText := StageText;
+    FDetail := Detail;
+    FBytesDone := BytesDone;
+    FBytesTotal := BytesTotal;
+    FUpdatedTick := GetTickCount64;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TZStudioWorker.RequestCancel;
+begin
+  FLock.Enter;
+  try
+    FCancelRequested := True;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+function TZStudioWorker.CancelRequested: Boolean;
+begin
+  FLock.Enter;
+  try
+    Result := FCancelRequested;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+procedure TZStudioWorker.Snapshot(out StageCode, Percent: Integer; out StageText, Detail: string;
+  out BytesDone, BytesTotal: Int64; out UpdatedTick, StartTick: QWord; out Cancelled: Boolean);
+begin
+  FLock.Enter;
+  try
+    StageCode := FStageCode;
+    Percent := FPercent;
+    StageText := FStageText;
+    Detail := FDetail;
+    BytesDone := FBytesDone;
+    BytesTotal := FBytesTotal;
+    UpdatedTick := FUpdatedTick;
+    StartTick := FStartTick;
+    Cancelled := FCancelRequested;
+  finally
+    FLock.Leave;
+  end;
+end;
+
+destructor TZStudioWorker.Destroy;
+begin
+  FLock.Free;
+  inherited Destroy;
+end;
+
+procedure TZStudioWorker.InitProgress;
+begin
+  FLock := TCriticalSection.Create;
+  FStageCode := 0;
+  FPercent := 0;
+  FStageText := '准备任务';
+  FDetail := '';
+  FBytesDone := 0;
+  FBytesTotal := 0;
+  FStartTick := GetTickCount64;
+  FUpdatedTick := FStartTick;
+  FCancelRequested := False;
+  FDone := False;
 end;
 
 constructor TZStudioWorker.CreateRepo(const RepoId, RepoUrl, GiteeUrl: string; const Paths: TZStudioPaths; Force: Boolean);
 begin
   inherited Create(True);
   FreeOnTerminate := False;
+  InitProgress;
   FKind := 'repo';
   FRepoId := RepoId;
   FRepoUrl := RepoUrl;
@@ -802,6 +1140,7 @@ constructor TZStudioWorker.CreateModel(const ModelId, IncludePattern: string; co
 begin
   inherited Create(True);
   FreeOnTerminate := False;
+  InitProgress;
   FKind := 'model';
   FModelId := ModelId;
   FIncludePattern := IncludePattern;
@@ -816,6 +1155,7 @@ constructor TZStudioWorker.CreateDemo(const DemoId, RepoId, RepoUrl, GiteeUrl, E
 begin
   inherited Create(True);
   FreeOnTerminate := False;
+  InitProgress;
   FKind := 'demo';
   FDemoId := DemoId;
   FRepoId := RepoId;
@@ -832,54 +1172,80 @@ end;
 
 procedure TZStudioWorker.Execute;
 var
-  RepoPath, Log, ModelPath, OutMsg: string;
+  RepoPath, Log, ModelPath: string;
   DemoOutcome: TJobOutcome;
   Ok: Boolean;
 begin
+  GActiveWorker := Self;
   try
-    if FKind = 'repo' then
-    begin
-      Ok := EnsureRepoDownloaded(FRepoId, FRepoUrl, FGiteeUrl, FPaths, FForce, FLogFile, RepoPath, Log);
-      FOutcome.Success := Ok;
-      FOutcome.Path := RepoPath;
-      FOutcome.Log := Log;
-      if Ok then
-        FOutcome.Message := '仓库已就绪：' + FRepoId
+    try
+      if FKind = 'repo' then
+      begin
+        GRepoPercentStart := 6;
+        GRepoPercentEnd := 88;
+        BeginProgressStage(1, 6, 0, '下载仓库', '准备获取仓库 ' + FRepoId);
+        Ok := EnsureRepoDownloaded(FRepoId, FRepoUrl, FGiteeUrl, FPaths, FForce, FLogFile, RepoPath, Log);
+        FOutcome.Success := Ok;
+        FOutcome.Path := RepoPath;
+        FOutcome.Log := Log;
+        if Ok then
+        begin
+          EmitProgress(100, '仓库已就绪：' + FRepoId);
+          FOutcome.Message := '仓库已就绪：' + FRepoId;
+        end
+        else if CancelRequested then
+          FOutcome.Message := '已取消：' + FRepoId
+        else
+          FOutcome.Message := '仓库下载失败：' + FRepoId;
+      end
+      else if FKind = 'model' then
+      begin
+        Ok := DownloadModel(FModelId, FIncludePattern, FPaths, FLogFile, ModelPath, Log);
+        FOutcome.Success := Ok;
+        FOutcome.Path := ModelPath;
+        FOutcome.Log := Log;
+        if Ok then
+        begin
+          EmitProgress(100, '模型已就绪：' + FModelId);
+          FOutcome.Message := '模型已下载：' + FModelId;
+        end
+        else if CancelRequested then
+          FOutcome.Message := '已取消：' + FModelId
+        else
+          FOutcome.Message := '模型下载失败：' + FModelId;
+      end
+      else if FKind = 'demo' then
+      begin
+        EnsureDemoAndLaunch(FDemoId, FRepoId, FRepoUrl, FGiteeUrl, FExeRel, FExeName, FPaths,
+          FAllowBuild, FLogFile, DemoOutcome);
+        FOutcome := DemoOutcome;
+        if (not FOutcome.Success) and CancelRequested then
+          FOutcome.Message := '已取消：' + FDemoId;
+      end
       else
-        FOutcome.Message := '仓库下载失败：' + FRepoId;
-    end
-    else if FKind = 'model' then
-    begin
-      Ok := DownloadModel(FModelId, FIncludePattern, FPaths, FLogFile, ModelPath, Log);
-      FOutcome.Success := Ok;
-      FOutcome.Path := ModelPath;
-      FOutcome.Log := Log;
-      if Ok then
-        FOutcome.Message := '模型已下载：' + FModelId
-      else
-        FOutcome.Message := '模型下载失败：' + FModelId;
-    end
-    else if FKind = 'demo' then
-    begin
-      EnsureDemoAndLaunch(FDemoId, FRepoId, FRepoUrl, FGiteeUrl, FExeRel, FExeName, FPaths,
-        FAllowBuild, FLogFile, DemoOutcome);
-      FOutcome := DemoOutcome;
-    end
-    else
-    begin
-      FOutcome.Success := False;
-      FOutcome.Message := 'unknown job kind: ' + FKind;
+      begin
+        FOutcome.Success := False;
+        FOutcome.Message := 'unknown job kind: ' + FKind;
+      end;
+    except
+      on E: Exception do
+      begin
+        FOutcome.Success := False;
+        FOutcome.Message := '后台任务异常：' + E.Message;
+        FOutcome.Log := E.Message;
+        AppendLog(FLogFile, FOutcome.Message);
+      end;
     end;
-  except
-    on E: Exception do
-    begin
-      FOutcome.Success := False;
-      FOutcome.Message := '后台任务异常：' + E.Message;
-      FOutcome.Log := E.Message;
-      AppendLog(FLogFile, FOutcome.Message);
+  finally
+    GActiveWorker := nil;
+    FLock.Enter;
+    try
+      FDone := True;
+      FUpdatedTick := GetTickCount64;
+    finally
+      FLock.Leave;
     end;
   end;
-  FDone := True;
 end;
 
 end.

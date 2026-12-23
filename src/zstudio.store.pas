@@ -162,7 +162,7 @@ begin
   FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT source FROM knowledge WHERE knowledge.slug=search_index.entity_id),'''') ' +
     'WHERE kind=''knowledge'' AND COALESCE(url,'''')=''''');
   FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''3'')');
-  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.1.0'')');
+  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.2.0'')');
 end;
 
 destructor TZStudioStore.Destroy;

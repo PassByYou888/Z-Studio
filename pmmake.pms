@@ -24,6 +24,8 @@ project ZStudio begin
            'src\zstudio.config.pas',
            'src\zstudio.store.pas',
            'src\zstudio.engine.pas',
-           'src\zstudio.main.pas',
-           'src\zstudio.settings.pas';
+           'src\zstudio.online.pas',
+           'src\zstudio.gdiplus.pas',
+           'src\zstudio.render.pas',
+           'src\zstudio.main.pas';
 end

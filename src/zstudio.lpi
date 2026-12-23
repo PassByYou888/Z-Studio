@@ -106,17 +106,19 @@
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
-                <Filename Value="zstudio.main.pas"/>
-                <ComponentName Value="frmMain"/>
-                <HasResources Value="True"/>
-                <ResourceBaseClass Value="Form"/>
+                <Filename Value="zstudio.online.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
-                <Filename Value="zstudio.settings.pas"/>
-                <ComponentName Value="frmSettings"/>
-                <HasResources Value="True"/>
-                <ResourceBaseClass Value="Form"/>
+                <Filename Value="zstudio.gdiplus.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
+                <Filename Value="zstudio.render.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
+                <Filename Value="zstudio.main.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
         </Units>

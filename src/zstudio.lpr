@@ -9,7 +9,7 @@ uses
   ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Main, ZStudio.Online;
 
 const
-  ZSTUDIO_VERSION = '2.1.0';
+  ZSTUDIO_VERSION = '2.2.0';
   ZSTUDIO_BUILD = '2026-12-23';
 
 var
@@ -913,10 +913,10 @@ begin
       end;
   end;
 
-  RequireDerivedFormResource := True;
+  RequireDerivedFormResource := False;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.1';
+  Application.Title := 'Z-Studio 2.2';
   Application.CreateForm(TZStudioMainForm, frmMain);
   Application.Run;
   if GOptions.Mode = zmSmoke then
