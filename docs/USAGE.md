@@ -1,8 +1,8 @@
-# Z-Studio 2.0 使用说明
+# Z-Studio 2.1 使用说明
 
 ## 定位
 
-Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型与知识条目收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、构建与知识查询。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
+Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、构建、知识查询与本机 Markdown 导入、站点数据在线同步。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
 
 ## 构建
 
@@ -22,13 +22,16 @@ pmmake pmmake.pms --build --mode=Release
 重建数据库（维护数据体系时使用）：
 
 ```powershell
-python tools/collect_assets.py
-python tools/build_db.py
+python tools/sync_site.py --base https://zpascal.net --out-dir data/seed
+python tools/collect_assets.py --kb-dir "<KbDir>" --demo-root "<DemoRoot>" --out-dir data/seed
+python tools/build_db.py --seed-dir data/seed --out data/zstudio.db
 ```
 
-- 采集脚本输出四份种子 JSON：`data/seed/repos.json`、`demos.json`、`models.json`、`knowledge.json`。
-- 编译脚本输出 `data/zstudio.db`；公开种子只写公开字段与相对路径。
+- 站点同步脚本输出 `data/seed/site_projects.json`、`site_updates.json`、`site_meta.json`，分别保存站点项目、更新动态与同步元信息。
+- 采集脚本输出四份 Z 系资源种子 JSON：`data/seed/repos.json`、`demos.json`、`models.json`、`knowledge.json`。
+- 编译脚本输出 SQLite Schema 3 的 `data/zstudio.db`；公开种子只写公开字段与相对路径。
 - 日常使用不需要重新采集，直接随仓库分发 `data/zstudio.db`。
+- 只想刷新本机站点数据时，可直接用桌面端“同步站点数据”按钮或命令行 `--sync-site`；它只更新本机数据库副本，不修改公开种子。
 
 ## 启动与首次运行
 
@@ -38,7 +41,9 @@ python tools/build_db.py
 bin/ZStudio.exe
 ```
 
-首次启动时，程序会把仓库内的 `data/zstudio.db` 复制到 `%LOCALAPPDATA%\ZStudio\zstudio.db`；之后的检索、任务记录、本机状态、导入知识都写入该用户目录副本。要重新初始化本机库，可删除该文件或传入 `--reset-db`。
+首次启动时，程序会把仓库内的 `data/zstudio.db` 复制到 `%LOCALAPPDATA%\ZStudio\zstudio.db`；之后的检索、任务记录、本机状态、导入知识、站点同步结果都写入该用户目录副本。要重新初始化本机库，可删除该文件或传入 `--reset-db`。
+
+已有 Schema 2 本机库在打开时会原地迁移到 Schema 3：新增 `site_projects`、`site_updates` 表，为 `search_index` 补充 `url` 列并回填仓库、Demo、模型、知识链接，更新元数据版本；`local_state` 与已导入知识保留不变。
 
 默认本机目录：
 
@@ -69,24 +74,29 @@ bin/ZStudio.exe
 
 ## 主界面操作
 
-- 顶部统计：显示数据库中的仓库、Demo、模型、知识数量。
+- 顶部统计：显示数据库中的仓库、Demo、模型、知识、站点项目、更新动态数量。
 - 搜索框：实时检索，多关键词按 AND 组合，支持中文子串；清空后恢复。
-- 类型下拉：全部类型、演示 Demo、开源仓库、ModelScope 模型、知识。
+- 类型下拉：全部类型、演示 Demo、开源仓库、ModelScope 模型、知识、站点项目、更新动态。
 - 分类下拉：根据当前类型动态填充；切换类型后回到“全部分类”。
-- 结果列表：列包含名称、类型、分类、本机状态；默认最多显示 300 条，标题显示总命中数。
-- 详情区：展示分类标识、真实截图（如有）、标题、副标题、完整说明、依赖、仓库或模型路径、本机状态。
+- 结果列表：列包含名称、类型、分类、本机状态或项目语言 / 动态标签；默认最多显示 300 条，标题显示总命中数。
+- 详情区：展示分类标识、真实截图（如有）、标题、副标题、完整说明、依赖、仓库或模型路径、本机状态；站点项目显示项目页、仓库、语言、星标、派生仓库数、开放 Issue、最近推送时间与 Topics；更新动态显示日期、标签、摘要与原文 URL。
 - 主按钮：随条目类型变化。
   - Demo：“一键运行”。本机 Demo 根或已下载仓库找到可执行文件时直接启动；找不到时后台下载仓库、定位 exe，必要时调用 `pmmake` 构建，再启动。
   - 仓库：“一键下载仓库 / 更新仓库”。优先 `git clone --depth 1`，失败回退 GitHub / Gitee ZIP 下载与解压。
   - 模型：“一键下载模型”。调用 ModelScope CLI 下载到本机模型目录。
   - 知识：“复制正文”。
+  - 站点项目：“打开项目页”。
+  - 更新动态：“打开原文”。
 - 次级按钮：
   - Demo：“仅下载仓库”。
   - 仓库：“运行代表 Demo”；没有代表 Demo 的仓库在命令行 `--run-repo` 下会改为下载并构建。
   - 模型：“复制命令”。
   - 知识：“打开来源”（仅当来源是 http 链接）。
+  - 站点项目：“打开仓库”。
+  - 更新动态：“复制摘要”。
 - “打开目录”：打开本机已存在的 Demo 所在目录、仓库目录或模型目录。
-- “打开链接”：用系统浏览器打开仓库地址、ModelScope 页面或知识来源。
+- “打开链接”：用系统浏览器打开仓库地址、ModelScope 页面、知识来源、站点项目页或动态原文。
+- “同步站点数据”：位于主界面顶部，通过 WinHTTP 拉取 `https://zpascal.net/api/site/projects.json` 与 `updates.json`，在事务内更新 `site_projects`、`site_updates` 与搜索索引；完成后刷新统计、分类与列表，并尽量保留当前选中项。
 - 后台任务：按钮执行后进入后台线程，活动日志显示最新一行日志；任务完成后更新本机状态、仓库/模型/知识列表与详情。任务记录写入数据库 `jobs` 表，本机状态写入 `local_state` 表。
 
 ## 本机精选 Demo 相对路径
@@ -113,6 +123,7 @@ bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.js
 bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --pmmake="<pmmake.exe>" --out=runrepo.json
 bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
 bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json
+bin/ZStudio.exe --sync-site --site-base="https://zpascal.net" --out=sync.json
 bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json
 bin/ZStudio.exe --version
 bin/ZStudio.exe --help
@@ -120,18 +131,20 @@ bin/ZStudio.exe --help
 
 ### 命令说明
 
-- `--check`：检查数据库计数、Schema 版本、6 张精选截图、本机工具；`ok=true` 退出码 0，否则退出码 1。
-- `--list`：列出数据库条目；支持 `--kind`、`--category`、`--limit`。
-- `--search <query>`：统一检索；支持 `--kind`、`--category`、`--limit`。
+- `--check`：检查数据库计数、Schema 版本、站点项目与更新动态数量、6 张精选截图、本机工具；`ok=true` 退出码 0，否则退出码 1。
+- `--list`：列出数据库条目；支持 `--kind`、`--category`、`--limit`；`--kind` 可接受 demo、repo、model、knowledge、project、update。
+- `--search <query>`：统一检索；支持 `--kind`、`--category`、`--limit`；结果条目包含 `url` 字段。
 - `--launch <demo-id>`：启动本机已有 Demo 并返回 PID；Demo 不在数据库退出码 2；本机找不到可执行文件退出码 3。
 - `--download-repo <repo-id>`：下载或更新仓库；`--force` 强制重拉。
 - `--run-repo <repo-id>`：下载仓库；有代表 Demo 时执行与 GUI 一键运行一致的闭环，没有代表 Demo 时下载并构建（存在 `pmmake.pms` 且 `--no-build` 未指定时）；`--no-build` 关闭构建。
 - `--download-model <owner/name>`：调用 ModelScope CLI 下载模型；`--include=PATTERN` 可只下载匹配文件。
 - `--import-kb`：把本机 Markdown 目录导入本机数据库；`--import-kb=<dir>` 或使用设置中的知识目录。
-- `--smoke`：GUI 冒烟；验证默认列表、演示分类搜索“语音”、精选 Demo 详情、模型详情、知识详情，并把 5 张客户区截图保存到 `--shot-dir`；通过退出码 0。
+- `--sync-site`：通过 WinHTTP 在线同步站点项目与更新动态到本机数据库；已有 Schema 2 本机库会先原地迁移到 Schema 3；`--site-base=<url>` 可覆盖默认站点地址 `https://zpascal.net`。
+- `--smoke`：GUI 冒烟；验证默认列表、演示分类搜索“语音”、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情，并把 6 张客户区截图保存到 `--shot-dir`；通过退出码 0。
 - `--db=<file>`：指定本机数据库路径；`--seed-db=<file>`：指定种子库；`--reset-db`：用种子库重置本机库。
 - `--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`：临时覆盖本机目录。
 - `--pmmake=<file>`、`--modelscope=<file>`：临时指定工具路径。
+- `--site-base=<url>`：覆盖默认站点地址，用于 `--sync-site` 与桌面端同步。
 - `--out=<file>`：把 JSON 写入文件；Windows GUI 子系统下直接管道捕获 stdout 可能为空，脚本集成应使用 `--out`。
 - `--shot-dir=<dir>`：`--smoke` 截图输出目录。
 - `--help`：打印用法；`--version`：打印版本号。
@@ -140,18 +153,22 @@ bin/ZStudio.exe --help
 
 - `ok`：是否全部断言通过。
 - `command`：固定为 `smoke`。
-- `repo_count`、`demo_count`、`model_count`、`knowledge_count`：数据库计数。
+- `repo_count`、`demo_count`、`model_count`、`knowledge_count`、`project_count`、`update_count`：数据库计数。
 - `default_visible`：默认可见列表条数（最多 300）。
 - `search_voice_total`、`search_voice_visible`：演示分类下搜索“语音”的总数与显示数。
-- `detail_opened`、`model_opened`、`knowledge_opened`：各详情是否打开并含内容。
+- `detail_opened`、`model_opened`、`knowledge_opened`、`site_project_opened`、`site_update_opened`：各详情是否打开并含内容。
 - `errors`：断言或截图错误列表。
 
 ### `--check` 输出字段
 
 - `ok`、`command`、`version`、`schema_version`、`seed_updated_at`。
-- `repo_count`、`demo_count`、`model_count`、`knowledge_count`。
+- `repo_count`、`demo_count`、`model_count`、`knowledge_count`、`project_count`、`update_count`。
 - `curated_demo_count`、`curated_image_count`。
 - `environment`：本机目录与工具发现情况，含 `pmmake_found`、`modelscope_found`。
+
+### `--sync-site` 输出字段
+
+- `ok`、`command`、`site_base`、`project_count`、`update_count`；成功时另有 `total_project_count`、`total_update_count`；失败时带 `message` 并返回非零退出码，数据库原有内容不会被清空。
 
 ## 常见问题
 
@@ -160,5 +177,6 @@ bin/ZStudio.exe --help
 - 仓库下载失败：确认本机有 `git` 与网络；失败时会尝试 GitHub / Gitee ZIP 回退，日志写入 `%LOCALAPPDATA%\ZStudio\logs`。
 - 仓库构建失败：确认 `pmmake` 路径可执行，或到设置中填写 `pmmake.exe` 全路径；日志会记录编译输出尾部。
 - 模型下载失败：确认 `modelscope` CLI 可用且已登录；私有模型仓需要相应访问权限。
+- 站点同步失败：确认本机可访问 `https://zpascal.net` 与其 `/api/site/projects.json`、`/api/site/updates.json` 接口；同步失败不会清空已有站点项目与动态，仍可离线浏览数据库已有内容。
 - 界面截图为什么是客户区：`--smoke` 通过桌面 DC 抓取窗口客户区，并在采集时临时置顶窗口，避免把标题栏、桌面其他窗口或本机路径带进截图。
 - 需要重新生成工程：修改 `pmmake.pms` 后重新执行 `pmmake pmmake.pms`，不要直接编辑生成的 `src/zstudio.lpi`。

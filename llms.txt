@@ -1,20 +1,22 @@
-# Z-Studio 2.0
+# Z-Studio 2.1
 
-> 数据库驱动的 Z 系本地体验启动器：Windows 桌面、Lazarus + FPC（LCL）、内置 SQLite、统一检索并执行开源仓库 / Demo / ModelScope 模型 / 知识条目；MIT 许可证。
+> 数据库驱动的 Z 系本地体验启动器：Windows 桌面、Lazarus + FPC（LCL）、内置 SQLite Schema 3、统一检索并执行开源仓库 / Demo / ModelScope 模型 / 知识条目 / 站点项目与更新动态；支持站点数据在线同步；MIT 许可证。
 
 ## 用途
 
-Z-Studio 把 Z 系开源仓库、Demo、模型与知识收进一个可搜索、可筛选、可执行的桌面入口。它由公开种子数据库驱动，支持一键运行 Demo、一键下载仓库、一键下载模型、知识查询与本机 Markdown 知识导入；用户目录保存本机状态与日志，公开种子不含机器绝对路径。
+Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项目、更新动态收进一个可搜索、可筛选、可执行的桌面入口。它由公开种子数据库驱动，支持一键运行 Demo、一键下载仓库、一键下载模型、知识查询、本机 Markdown 知识导入与站点数据在线同步；用户目录保存本机状态与日志，公开种子不含机器绝对路径。
 
 ## 快速事实
 
-- 语言与框架：Pascal，Lazarus + FPC，LCL 标准控件；SQLite 动态库；Python 3 维护脚本。
+- 语言与框架：Pascal，Lazarus + FPC，LCL 标准控件；SQLite 动态库；WinHTTP 动态库；Python 3 维护脚本。
+- 版本与 Schema：Z-Studio 2.1.0，SQLite Schema 3（已有 Schema 2 本机库打开时原地迁移，保留本机状态与导入知识）。
 - 已验证环境：Windows、Lazarus 4.8、FPC 3.2.2；Release 构建通过。
-- 数据库：SQLite Schema 2，data/zstudio.db，公开种子 3,399,680 字节；种子 JSON 在 data/seed/。
-- 数据规模：仓库 81、Demo 935、模型 77、知识 95。
+- 数据库：data/zstudio.db，公开种子 3,575,808 字节；种子 JSON 在 data/seed/。
+- 数据规模：仓库 81、Demo 935、模型 77、知识 95、站点项目 21、更新动态 43。
 - 精选 Demo：tts-studio、asr-sensevoice、caption-studio、chart-overview、vision-gauge、mediakit-streamlab；对应真实截图在 assets/。
-- 真实截图：assets/ 下 6 张 Demo 截图；docs/screenshots/ 下 5 张 Z-Studio 冒烟截图。
+- 真实截图：assets/ 下 6 张 Demo 截图；docs/screenshots/ 下 6 张 Z-Studio 冒烟截图。
 - 本机数据目录：%LOCALAPPDATA%\ZStudio\，包含 zstudio.db、settings.ini、repos、models、logs。
+- 站点同步：桌面端“同步站点数据”按钮与 --sync-site 通过 WinHTTP 拉取 https://zpascal.net/api/site/projects.json 与 updates.json；tools/sync_site.py 可抓取到 data/seed/。
 - 本机服务：TTS-LF、zASR-SenseVoice、zCaption Studio 需要各自本地服务；Z-Studio 只提醒并启动 Demo，不自动拉起服务。
 - 许可证：MIT，见 LICENSE。
 - 中文入口：README.md；英文入口：README_en.md；使用说明：docs/USAGE.md；验收记录：docs/ACCEPTANCE.md。
@@ -22,11 +24,13 @@ Z-Studio 把 Z 系开源仓库、Demo、模型与知识收进一个可搜索、�
 ## 数据体系
 
 - 采集脚本：tools/collect_assets.py，从本机知识库、仓库目录、Demo 根目录与 ModelScope CLI 采集公开安全字段，输出 data/seed/repos.json、demos.json、models.json、knowledge.json。
+- 站点同步脚本：tools/sync_site.py --base https://zpascal.net --out-dir data/seed，输出 site_projects.json、site_updates.json、site_meta.json。
 - 编译脚本：tools/build_db.py，把种子 JSON 编译为 data/zstudio.db。
-- 表：meta、repos、demos、models、knowledge、local_state、jobs、search_index。
-- 检索：search_index 统一索引，LIKE 多词 AND 子串匹配，支持类型与分类过滤；中文搜索稳定。
+- 表：meta、repos、demos、models、knowledge、site_projects、site_updates、local_state、jobs、search_index。
+- 检索：search_index 统一索引，LIKE 多词 AND 子串匹配，支持类型与分类过滤；中文搜索稳定；结果统一带 url 字段。
 - 运行时：首次启动从种子库复制到 %LOCALAPPDATA%\ZStudio\zstudio.db；Windows 使用系统 winsqlite3.dll，缺失时回退 sqlite3.dll。
 - 导入知识：--import-kb=<dir> 或设置中的本地知识目录，把 Markdown 导入本机数据库副本，不修改公开种子。
+- 站点数据：site_projects 保存项目页、仓库、语言、星标、派生仓库数、开放 Issue、最近推送时间与 Topics；site_updates 保存更新标题、日期、标签、摘要与原文 URL。
 
 ## 构建
 
@@ -38,43 +42,48 @@ Z-Studio 把 Z 系开源仓库、Demo、模型与知识收进一个可搜索、�
 - 输出：bin/ZStudio.exe。
 - 修改 .lfm 后需清理 src/Temp 或干净重编译，重新嵌入窗体资源。
 - 重建数据库：
-  - python tools/collect_assets.py
-  - python tools/build_db.py
+  - python tools/sync_site.py --base https://zpascal.net --out-dir data/seed
+  - python tools/collect_assets.py --kb-dir "<KbDir>" --demo-root "<DemoRoot>" --out-dir data/seed
+  - python tools/build_db.py --seed-dir data/seed --out data/zstudio.db
 
 ## 界面操作
 
-- 主界面：深色 Header 统计、搜索框、类型筛选、动态分类筛选、统一结果列表、右侧详情与操作区、活动日志与状态栏。
+- 主界面：深色 Header 统计（仓库 / Demo / 模型 / 知识 / 站点项目 / 更新动态）、搜索框、类型筛选、动态分类筛选、统一结果列表、右侧详情与操作区、活动日志与状态栏。
 - 搜索框实时过滤，多关键词 AND；类型与分类可叠加。
-- 操作按钮随条目类型变化：Demo 为一键运行；仓库为一键下载/更新与运行代表 Demo；模型为一键下载与复制命令；知识为复制正文与打开来源。
+- 操作按钮随条目类型变化：Demo 为一键运行；仓库为一键下载/更新与运行代表 Demo；模型为一键下载与复制命令；知识为复制正文与打开来源；站点项目为打开项目页与打开仓库；更新动态为打开原文与复制摘要。
+- “同步站点数据”按钮在线同步站点项目与更新动态，完成后刷新统计、分类与列表并尽量保留当前选中项。
 - 后台任务线程执行下载、构建、运行准备；活动日志轮询显示最新日志，结果写入 local_state 与 jobs。
 - 设置窗口配置六项路径：Demo 根目录、仓库下载目录、模型目录、本地知识目录、pmmake、modelscope。
 
 ## 命令行入口
 
 - bin/ZStudio.exe：启动图形界面。
-- bin/ZStudio.exe --check --out=check.json：检查数据库计数、Schema、截图资产与本机工具；通过退出码 0。
+- bin/ZStudio.exe --check --out=check.json：检查数据库计数、Schema、站点项目与更新动态数量、截图资产与本机工具；通过退出码 0。
 - bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json：列出数据库条目。
-- bin/ZStudio.exe --search "语音" --out=search.json：统一检索并返回命中条目。
+- bin/ZStudio.exe --search "语音" --out=search.json：统一检索并返回命中条目，条目带 url 字段。
 - bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json：启动本机 Demo 并返回 PID；未知 Demo 退出码 2，本机无文件退出码 3。
 - bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json：下载或更新仓库；--force 强制重拉。
 - bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json：下载仓库并运行代表 Demo，或下载并构建；--no-build 可关闭构建。
 - bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json：调用 ModelScope CLI 下载模型；--include=PATTERN 过滤文件。
 - bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json：导入本机 Markdown 知识到本机数据库。
-- bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json：GUI 冒烟，验证计数、演示搜索、Demo 详情、模型详情、知识详情，保存 5 张客户区截图；通过退出码 0。
-- 通用参数：--db=<file>、--seed-db=<file>、--reset-db、--demo-root=<dir>、--install-root=<dir>、--models-root=<dir>、--knowledge-root=<dir>、--pmmake=<file>、--modelscope=<file>、--out=<file>、--shot-dir=<dir>、--version、--help。
+- bin/ZStudio.exe --sync-site --site-base=https://zpascal.net --out=sync.json：在线同步站点项目与更新动态；--site-base 可覆盖默认站点地址。
+- bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json：GUI 冒烟，验证计数、演示搜索、Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情，保存 6 张客户区截图；通过退出码 0。
+- 通用参数：--db=<file>、--seed-db=<file>、--reset-db、--demo-root=<dir>、--install-root=<dir>、--models-root=<dir>、--knowledge-root=<dir>、--pmmake=<file>、--modelscope=<file>、--site-base=<url>、--out=<file>、--shot-dir=<dir>、--version、--help。
 - 环境变量：ZSTUDIO_DEMO_ROOT、ZSTUDIO_INSTALL_ROOT、ZSTUDIO_MODELS_ROOT、ZSTUDIO_KNOWLEDGE_ROOT、ZSTUDIO_PMMAKE、ZSTUDIO_MODELSCOPE。
 - Windows GUI 子系统下直接管道捕获 stdout 可能为空，自动化集成请使用 --out=<file> 写 JSON。
 
 ## 验证摘要
 
 - Release 构建：pmmake 生成 lpi 并编译成功，0 失败。
-- --check：仓库 81、Demo 935、模型 77、知识 95、精选 Demo 6、精选截图 6；ok=true。
-- --smoke：默认列表 300/1188 条；演示分类搜索“语音”11 条；Demo 详情、模型详情、知识详情均打开；5 张截图生成；ok=true。
+- --check：仓库 81、Demo 935、模型 77、知识 95、站点项目 21、更新动态 43、精选 Demo 6、精选截图 6；schema_version=3、version=2.1.0；ok=true。
+- 在线同步：tools/sync_site.py 抓取 21 项目 / 43 更新；CLI --sync-site 在全新临时库与 Schema 2 旧库上均成功，旧库原地迁移到 Schema 3；ok=true。
+- --smoke：默认列表可见 300 条；演示分类搜索“语音”11 条；Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情均打开；6 张截图生成；ok=true。
 - 仓库下载：--download-repo Z-Opus 成功。
 - 仓库构建：--run-repo zExpression 下载并构建 10 个项目（9 lpi + 1 dproj）全部成功。
 - 模型下载：--download-model PassByYou888/tts-lf-kokoro --include README.md 成功。
 - Demo 启动：--launch chart-overview 返回 PID 且进程存活。
 - 知识导入：--import-kb 导入 1 篇本地 Markdown，知识计数变为 96，检索命中 1 条。
+- 以上执行链在 2.0 验收中实测；2.1 未改动执行引擎实现，2.1 新增与修改项均已重新实测。
 
 ## 边界
 
@@ -82,6 +91,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型与知识收进一个可搜索、�
 - 不自动安装 git、pmmake、ModelScope CLI 或 Python 依赖。
 - 不自动启动本地 TTS / ASR / Caption 模型服务；需要服务的 Demo 会明确标记与提示。
 - 模型下载依赖本机 modelscope 登录态与网络；私有模型仓需要相应权限。
+- 站点同步依赖网络与 zpascal.net 公开 API；离线时仍可使用数据库已有内容。
 - 不含各仓库完整实现与模型权重；Demo 能力与许可证以各自 GitHub 仓库为准。
 - 代码量统计为当前仓库文本口径，不代表实际发生费用。
 
