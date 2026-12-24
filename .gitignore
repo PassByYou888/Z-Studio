@@ -11,6 +11,9 @@ lib/
 *.a
 *.compiled
 
+# Installer staging and output
+/dist/
+
 # Local settings and test outputs
 /config/local.json
 zstudio.local.json
