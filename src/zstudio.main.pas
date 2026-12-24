@@ -1,6 +1,6 @@
 unit ZStudio.Main;
 
-{ Z-Studio 2.5 main window.
+{ Z-Studio 2.6 main window.
 
   Design note (UI self-draw exception):
   Every visible element of this window is drawn by the embedded ZStudio.Render
@@ -67,6 +67,7 @@ type
     FDetailStatus: string;
     FDetailImage: string;
     FDetailText: string;
+    FSelectedModelId: string;
     FPrimaryCaption, FSecondaryCaption, FOpenFolderCaption, FOpenUrlCaption: string;
     FPrimaryHint: string;
     FPrimaryHintKind: Integer;
@@ -75,7 +76,8 @@ type
     { layout rects }
     FRectChips: array[0..6] of TZRectF;
     FRectSearch, FRectClear, FRectCategory, FRectShare, FRectSync, FRectSettings: TZRectF;
-    FRectTheme, FRectThemeDark, FRectThemeLight: TZRectF;
+    FRectTheme, FRectThemeDark, FRectThemeLight, FRectSource: TZRectF;
+    FDownloadSource: string;
     FRectListCard, FRectDetailCard: TZRectF;
     FRectPrimary, FRectRunHint, FRectSecondary, FRectOpenFolder, FRectOpenUrl: TZRectF;
     FRectTaskCancel: TZRectF;
@@ -95,6 +97,10 @@ type
     FWorkerJobId: Integer;
     FWorkerLogFile, FWorkerJobKind, FWorkerEntityId, FWorkerRelatedRepo: string;
     FTaskTitle, FTaskStage, FTaskDetail, FTaskKind: string;
+    FTaskStageCode: Integer;
+    FTaskRatePct: Double;
+    FTaskLastPercent: Integer;
+    FTaskLastRateTick: QWord;
     FTaskPercent: Integer;
     FTaskBytesDone, FTaskBytesTotal: Int64;
     FTaskStartTick, FTaskUpdatedTick: QWord;
@@ -121,6 +127,7 @@ type
     FSmokeDefaultVisible, FSmokeSearchTotal, FSmokeSearchVisible: Integer;
     FSmokeDetailOpened, FSmokeModelOpened, FSmokeKnowledgeOpened, FSmokeProjectOpened, FSmokeUpdateOpened: Boolean;
     FSmokeSettingsOpened, FSmokeThemeToggled, FSmokeRunHintOk, FSmokeShareOk, FSmokeShareRemote: Boolean;
+    FSmokeSourceToggled, FSmokeBundleHintOk: Boolean;
     FSmokeShareError: string;
 
     procedure BindEvents;
@@ -154,8 +161,12 @@ type
 
     procedure LaunchOrQueueDemo(Item: TSearchItem);
     procedure StartRepoWorker(const RepoId, RepoUrl, GiteeUrl: string; Force: Boolean);
+    procedure StartBundleWorker(Item: TSearchItem; Force: Boolean);
     procedure StartModelWorker(const ModelId, IncludePattern: string);
     procedure StartEnvWorker;
+    procedure ToggleDownloadSource;
+    function ModelReadyFor(const ModelId: string): Boolean;
+    function RecommendedModelFor(const Item: TSearchItem): string;
     procedure StartWorker(Worker: TZStudioWorker; const JobKind, EntityId, RelatedRepo: string);
     procedure WorkerFinished;
     procedure DoPrimary;
@@ -787,7 +798,7 @@ begin
   ClientHeight := 860;
   Constraints.MinWidth := 1080;
   Constraints.MinHeight := 720;
-  Caption := 'Z-Studio 2.5 · Z 系本地体验启动器';
+  Caption := 'Z-Studio 2.6 · Z 系本地体验启动器';
   DoubleBuffered := True;
   KeyPreview := True;
   Font.Name := 'Microsoft YaHei UI';
@@ -822,6 +833,16 @@ begin
   FSmokeSettingsOpened := False;
   FSmokeThemeToggled := False;
   FSmokeRunHintOk := False;
+  FSmokeSourceToggled := False;
+  FSmokeBundleHintOk := False;
+  FDownloadSource := GDownloadSource;
+  if FDownloadSource = '' then
+    FDownloadSource := 'github';
+  FSelectedModelId := '';
+  FTaskStageCode := 0;
+  FTaskRatePct := 0;
+  FTaskLastPercent := 0;
+  FTaskLastRateTick := 0;
   FReadyCache := TStringList.Create;
   FPrimaryHint := '';
   FPrimaryHintKind := 0;
@@ -934,7 +955,7 @@ begin
   BodyTop := 156;
   BodyBottom := H - 30;
   if FBusy then
-    Dec(BodyBottom, 108);
+    Dec(BodyBottom, 132);
   if BodyBottom < BodyTop + 260 then
     BodyBottom := BodyTop + 260;
   LeftW := Round(W * 0.425) - 20;
@@ -942,6 +963,10 @@ begin
   RightW := W - 20 - RightX;
   FRectListCard := R(20, BodyTop, LeftW, BodyBottom - BodyTop);
   FRectDetailCard := R(RightX, BodyTop, RightW, BodyBottom - BodyTop);
+  if (FSelected <> nil) and ((FSelected.Kind = 'demo') or (FSelected.Kind = 'repo')) then
+    FRectSource := R(RightX + RightW - 20 - 132, BodyTop + 48, 132, 26)
+  else
+    FRectSource := R(0, 0, 0, 0);
 
   FRectTheme := R(280, 27, 114, 28);
   FRectThemeDark := R(284, 30, 51, 22);
@@ -961,7 +986,7 @@ begin
   FRectOpenFolder := R(FRectSecondary.X + FRectSecondary.W + 8, RowY + 12, 76, 40);
   FRectOpenUrl := R(FRectOpenFolder.X + FRectOpenFolder.W + 8, RowY + 12, 81, 40);
 
-  FRectTaskCancel := R(W - 20 - 78, H - 30 - 108 + 34, 70, 28);
+  FRectTaskCancel := R(W - 20 - 78, H - 30 - 132 + 40, 70, 28);
 
   CardW := 700;
   CardH := 680;
@@ -1357,6 +1382,41 @@ begin
   end;
 end;
 
+function TZStudioMainForm.ModelReadyFor(const ModelId: string): Boolean;
+begin
+  Result := False;
+  if Trim(ModelId) = '' then
+    Exit;
+  Result := FileExists(IncludeTrailingPathDelimiter(ModelPathFor(ModelId)) + '.zstudio-ready');
+end;
+
+function TZStudioMainForm.RecommendedModelFor(const Item: TSearchItem): string;
+begin
+  Result := '';
+  if Item = nil then
+    Exit;
+  if (Item.Kind = 'demo') or (Item.Kind = 'repo') then
+    Result := FStore.RecommendedModelForRepo(Item.RepoId);
+end;
+
+procedure TZStudioMainForm.ToggleDownloadSource;
+begin
+  if FDownloadSource = 'gitee' then
+    FDownloadSource := 'github'
+  else
+    FDownloadSource := 'gitee';
+  GDownloadSource := FDownloadSource;
+  if not FSmokeMode then
+    SaveDownloadSource(FDownloadSource);
+  FSmokeSourceToggled := True;
+  if FDownloadSource = 'gitee' then
+    Notify('下载源已切换为 Gitee，优先从 Gitee 拉取项目和 ZIP', 1)
+  else
+    Notify('下载源已切换为 GitHub，优先从 GitHub 拉取项目', 1);
+  if FSelected <> nil then
+    UpdateDetail;
+end;
+
 function TZStudioMainForm.BuildDetailText(Item: TSearchItem): string;
 var
   L: TStringList;
@@ -1386,6 +1446,14 @@ begin
         L.Add('本机可执行文件：已在本机 Demo 根找到（' + ExtractFileName(FSelExePath) + '）')
       else
         L.Add('本机可执行文件：未找到，需要先下载后运行；点“一键运行”会自动下载仓库、准备环境并启动。');
+      if FSelectedModelId <> '' then
+      begin
+        L.Add('配套模型：' + FSelectedModelId);
+        if ModelReadyFor(FSelectedModelId) then
+          L.Add('模型状态：已下载，本机可直接启动体验')
+        else
+          L.Add('模型状态：尚未下载；点“一键运行”会自动把项目和配套模型一起下载，再准备环境启动。');
+      end;
     end
     else if Item.Kind = 'repo' then
     begin
@@ -1408,6 +1476,14 @@ begin
         L.Add('本机仓库目录：已下载（' + Item.Id + '）')
       else
         L.Add('本机仓库目录：未下载');
+      if FSelectedModelId <> '' then
+      begin
+        L.Add('配套模型：' + FSelectedModelId);
+        if ModelReadyFor(FSelectedModelId) then
+          L.Add('模型状态：已下载；点“项目+模型”可更新项目或只下载模型。')
+        else
+          L.Add('模型状态：尚未下载；点“项目+模型”一次下载项目与配套模型，也可点“下载配套模型”。');
+      end;
       if Item.Archived then
         L.Add('仓库状态：已归档只读');
     end
@@ -1518,6 +1594,7 @@ begin
   FSelExePath := '';
   FSelRepoPath := RepoPathFor(FSelected.RepoId);
   FSelModelPath := ModelPathFor(FSelected.Id);
+  FSelectedModelId := RecommendedModelFor(FSelected);
   HintStr := LocalHintFor(FSelected);
   FDetailStatus := HintStr;
   FDetailImage := '';
@@ -1534,7 +1611,12 @@ begin
     FDetailTitle := FSelected.Title;
     FDetailSubtitle := FSelected.RepoId + ' · ' + FSelected.ExeName;
     if FSelExePath <> '' then
-      FDetailStatus := '本机就绪'
+    begin
+      if (FSelectedModelId <> '') and (not ModelReadyFor(FSelectedModelId)) then
+        FDetailStatus := '需下载模型'
+      else
+        FDetailStatus := '本机就绪';
+    end
     else
       FDetailStatus := '需下载后运行';
   end
@@ -1544,7 +1626,12 @@ begin
     FDetailTitle := FSelected.Title;
     FDetailSubtitle := FSelected.Subtitle;
     if DirectoryExists(FSelRepoPath) then
-      FDetailStatus := '已下载'
+    begin
+      if (FSelectedModelId <> '') and (not ModelReadyFor(FSelectedModelId)) then
+        FDetailStatus := '已下载 · 模型待下载'
+      else
+        FDetailStatus := '已下载';
+    end
     else
       FDetailStatus := '可下载';
   end
@@ -1642,7 +1729,15 @@ begin
   if FSelected.Kind = 'demo' then
   begin
     FPrimaryCaption := '一键运行';
-    if FSelExePath <> '' then
+    if (FSelectedModelId <> '') and (not ModelReadyFor(FSelectedModelId)) then
+    begin
+      if FSelExePath <> '' then
+        FPrimaryHint := '需下载配套模型'
+      else
+        FPrimaryHint := '需下项目和模型';
+      FPrimaryHintKind := 2;
+    end
+    else if FSelExePath <> '' then
     begin
       FPrimaryHint := '已就绪，可直接运行';
       FPrimaryHintKind := 1;
@@ -1652,7 +1747,10 @@ begin
       FPrimaryHint := '需下载后才能运行';
       FPrimaryHintKind := 2;
     end;
-    FSecondaryCaption := '仅下载仓库';
+    if FSelectedModelId <> '' then
+      FSecondaryCaption := '下载模型'
+    else
+      FSecondaryCaption := '仅下载仓库';
     FSecondaryEnabled := (not FBusy) and (Trim(FSelected.RepoId) <> '');
     FOpenUrlCaption := '打开仓库';
     FOpenUrlEnabled := (not FBusy) and (Trim(FSelected.Url) <> '');
@@ -1664,11 +1762,22 @@ begin
   else if FSelected.Kind = 'repo' then
   begin
     Installed := DirectoryExists(FSelRepoPath);
-    if Installed then
-      FPrimaryCaption := '更新仓库'
+    if FSelectedModelId <> '' then
+    begin
+      if Installed then
+        FPrimaryCaption := '更新+模型'
+      else
+        FPrimaryCaption := '项目+模型';
+      FSecondaryCaption := '下载配套模型';
+    end
     else
-      FPrimaryCaption := '一键下载仓库';
-    FSecondaryCaption := '运行代表 Demo';
+    begin
+      if Installed then
+        FPrimaryCaption := '更新仓库'
+      else
+        FPrimaryCaption := '一键下载仓库';
+      FSecondaryCaption := '运行代表 Demo';
+    end;
     FSecondaryEnabled := (not FBusy) and (Trim(FSelected.PrimaryDemoId) <> '');
     FOpenUrlCaption := '打开仓库';
     FOpenUrlEnabled := (not FBusy) and (Trim(FSelected.Url) <> '');
@@ -1877,10 +1986,16 @@ begin
   FTaskCancelPending := False;
   FTaskStartTick := GetTickCount64;
   FTaskUpdatedTick := FTaskStartTick;
+  FTaskStageCode := 0;
+  FTaskRatePct := 0;
+  FTaskLastPercent := 0;
+  FTaskLastRateTick := 0;
   if JobKind = 'model-download' then
     FTaskTitle := '下载模型 · ' + EntityId
   else if JobKind = 'repo-download' then
     FTaskTitle := '下载仓库 · ' + EntityId
+  else if JobKind = 'bundle-download' then
+    FTaskTitle := '下载项目 + 配套模型 · ' + EntityId
   else if JobKind = 'env-prepare' then
     FTaskTitle := '准备模型运行环境'
   else
@@ -1903,6 +2018,19 @@ begin
   end;
   StartWorker(TZStudioWorker.CreateRepo(RepoId, RepoUrl, GiteeUrl, FPaths, Force),
     'repo-download', RepoId, RepoId);
+end;
+
+procedure TZStudioMainForm.StartBundleWorker(Item: TSearchItem; Force: Boolean);
+begin
+  if Item = nil then
+    Exit;
+  if FBusy then
+  begin
+    Notify('已有后台任务正在运行，请等待完成或点击“取消”。', 0);
+    Exit;
+  end;
+  StartWorker(TZStudioWorker.CreateBundle(Item.Id, Item.Url, Item.GiteeUrl,
+    FSelectedModelId, FPaths, Force), 'bundle-download', Item.Id, Item.Id);
 end;
 
 procedure TZStudioMainForm.StartModelWorker(const ModelId, IncludePattern: string);
@@ -1928,13 +2056,16 @@ end;
 
 procedure TZStudioMainForm.LaunchOrQueueDemo(Item: TSearchItem);
 var
-  ExePath, ErrMsg: string;
+  ExePath, ErrMsg, ModelId: string;
   PID: Integer;
 begin
   if (Item = nil) or FBusy then
     Exit;
+  ModelId := '';
+  if Item.RequiresLocalService or (Pos('模型', Item.Dependencies) > 0) then
+    ModelId := FStore.RecommendedModelForRepo(Item.RepoId);
   ExePath := ResolveDemoExe(Item.ExeRel, Item.ExeName, Item.RepoId, FPaths);
-  if ExePath <> '' then
+  if (ExePath <> '') and ((ModelId = '') or ModelReadyFor(ModelId)) then
   begin
     if LaunchDetached(ExePath, ExtractFileDir(ExePath), PID, ErrMsg) then
     begin
@@ -1951,7 +2082,7 @@ begin
     Exit;
   end;
   StartWorker(TZStudioWorker.CreateDemo(Item.Id, Item.RepoId, Item.Url, Item.GiteeUrl,
-    Item.ExeRel, Item.ExeName, FPaths, True), 'demo-run', Item.Id, Item.RepoId);
+    Item.ExeRel, Item.ExeName, FPaths, True, ModelId), 'demo-run', Item.Id, Item.RepoId);
 end;
 
 procedure TZStudioMainForm.DoPrimary;
@@ -1963,7 +2094,12 @@ begin
   if FSelected.Kind = 'demo' then
     LaunchOrQueueDemo(FSelected)
   else if FSelected.Kind = 'repo' then
-    StartRepoWorker(FSelected.Id, FSelected.Url, FSelected.GiteeUrl, DirectoryExists(FSelRepoPath))
+  begin
+    if FSelectedModelId <> '' then
+      StartBundleWorker(FSelected, DirectoryExists(FSelRepoPath) or ModelReadyFor(FSelectedModelId))
+    else
+      StartRepoWorker(FSelected.Id, FSelected.Url, FSelected.GiteeUrl, DirectoryExists(FSelRepoPath));
+  end
   else if FSelected.Kind = 'model' then
     StartModelWorker(FSelected.Id, GOptions.IncludePattern)
   else if FSelected.Kind = 'knowledge' then
@@ -1991,12 +2127,16 @@ begin
     Exit;
   if FSelected.Kind = 'demo' then
   begin
-    if Trim(FSelected.RepoId) <> '' then
+    if FSelectedModelId <> '' then
+      StartModelWorker(FSelectedModelId, '')
+    else if Trim(FSelected.RepoId) <> '' then
       StartRepoWorker(FSelected.RepoId, FSelected.Url, FSelected.GiteeUrl, False);
   end
   else if FSelected.Kind = 'repo' then
   begin
-    if Trim(FSelected.PrimaryDemoId) <> '' then
+    if FSelectedModelId <> '' then
+      StartModelWorker(FSelectedModelId, '')
+    else if Trim(FSelected.PrimaryDemoId) <> '' then
     begin
       D := FStore.GetItem('demo', FSelected.PrimaryDemoId);
       try
@@ -2256,6 +2396,7 @@ end;
 procedure TZStudioMainForm.DoPollTimer(Sender: TObject);
 var
   StageCode: Integer;
+  InstRate: Double;
   StageText, Detail: string;
   B1, B2: Int64;
   UT, ST: QWord;
@@ -2268,6 +2409,28 @@ begin
     Exit;
   end;
   FWorker.Snapshot(StageCode, FTaskPercent, StageText, Detail, B1, B2, UT, ST, C);
+  FTaskStageCode := StageCode;
+  if (UT > 0) and (FTaskPercent > FTaskLastPercent) then
+  begin
+    if FTaskLastRateTick > 0 then
+    begin
+      if UT > FTaskLastRateTick then
+      begin
+        InstRate := (FTaskPercent - FTaskLastPercent) * 1000.0 / (UT - FTaskLastRateTick);
+        if FTaskRatePct <= 0 then
+          FTaskRatePct := InstRate
+        else
+          FTaskRatePct := FTaskRatePct * 0.55 + InstRate * 0.45;
+      end;
+    end;
+    FTaskLastPercent := FTaskPercent;
+    FTaskLastRateTick := UT;
+  end
+  else if FTaskLastRateTick = 0 then
+  begin
+    FTaskLastPercent := FTaskPercent;
+    FTaskLastRateTick := UT;
+  end;
   if StageText <> '' then
     FTaskStage := StageText;
   if Detail <> '' then
@@ -2323,12 +2486,24 @@ begin
         FStore.SetLocalState('repo', FWorkerEntityId, 'installed', Outcome.Path, Outcome.Message)
       else if FWorkerJobKind = 'model-download' then
         FStore.SetLocalState('model', FWorkerEntityId, 'downloaded', Outcome.Path, Outcome.Message)
+      else if FWorkerJobKind = 'bundle-download' then
+      begin
+        FStore.SetLocalState('repo', FWorkerEntityId, 'installed', RepoPathFor(FWorkerEntityId), Outcome.Message);
+        KeepKind := FStore.RecommendedModelForRepo(FWorkerEntityId);
+        if (KeepKind <> '') and ModelReadyFor(KeepKind) then
+          FStore.SetLocalState('model', KeepKind, 'downloaded', ModelPathFor(KeepKind), Outcome.Message);
+      end
       else if FWorkerJobKind = 'demo-run' then
       begin
         FStore.SetLocalState('demo', FWorkerEntityId, 'launched', Outcome.Path, Outcome.Message);
         if Trim(FWorkerRelatedRepo) <> '' then
+        begin
           FStore.SetLocalState('repo', FWorkerRelatedRepo, 'installed',
             RepoPathFor(FWorkerRelatedRepo), '由 Demo 运行任务准备');
+          KeepKind := FStore.RecommendedModelForRepo(FWorkerRelatedRepo);
+          if (KeepKind <> '') and ModelReadyFor(KeepKind) then
+            FStore.SetLocalState('model', KeepKind, 'downloaded', ModelPathFor(KeepKind), '由 Demo 运行任务下载');
+        end;
       end;
     except
     end;
@@ -2952,6 +3127,12 @@ begin
   if Hit(FRectDetailCard, X, Y) then
   begin
     FActiveEdit := 0;
+    if (FRectSource.W > 0) and Hit(FRectSource, X, Y) then
+    begin
+      ToggleDownloadSource;
+      Invalidate;
+      Exit;
+    end;
     if FPrimaryEnabled and Hit(FRectPrimary, X, Y) then
       DoPrimary
     else if FSecondaryEnabled and Hit(FRectSecondary, X, Y) then
@@ -3253,7 +3434,7 @@ begin
   FSurface.Text('Z-Studio', 82, 18, 0, 27, C_TEXT, True);
   FSurface.FillRoundRect(214, 27, 52, 26, 13, P_VERSION_BG);
   FSurface.StrokeRoundRect(214, 27, 52, 26, 13, P_VERSION_BORDER, 1);
-  FSurface.Text('v2.5', 214, 32, 52, 13, C_CYAN, True, zaCenter);
+  FSurface.Text('v2.6', 214, 32, 52, 13, C_CYAN, True, zaCenter);
   FSurface.Text('Z 系本地体验启动器 · 真实 Demo · 仓库 · 模型', 82, 53, 314, 13, C_MUTED, False, zaLeft, True);
 
   { one-click theme switch }
@@ -3728,6 +3909,13 @@ begin
     TitleW := RW - 48;
   end;
 
+  if (FSelected <> nil) and ((FSelected.Kind = 'demo') or (FSelected.Kind = 'repo')) then
+  begin
+    TitleW := TitleW - 144;
+    if TitleW < 190 then
+      TitleW := 190;
+  end;
+
   { kind line }
   KindW := FSurface.TextWidth(FDetailKind, 13, True);
 
@@ -3747,6 +3935,23 @@ begin
     ZAlpha(StatusColorFor(FDetailStatus), 80), 1);
   FSurface.Text(FDetailStatus, RX + RW - StatusW - 20, RY + 21, StatusW, 12.5,
     StatusColorFor(FDetailStatus), False, zaCenter, True);
+
+  { download source toggle (GitHub / Gitee) }
+  if (FRectSource.W > 0) then
+  begin
+    if FDownloadSource = 'gitee' then
+    begin
+      FSurface.FillRoundRect(FRectSource.X, FRectSource.Y, FRectSource.W, FRectSource.H, 13, ZAlpha(C_PINK, 34));
+      FSurface.StrokeRoundRect(FRectSource.X, FRectSource.Y, FRectSource.W, FRectSource.H, 13, ZAlpha(C_PINK, 150), 1);
+      FSurface.Text('下载源 · Gitee', FRectSource.X, FRectSource.Y + 5, FRectSource.W, 12.5, C_PINK, True, zaCenter, True);
+    end
+    else
+    begin
+      FSurface.FillRoundRect(FRectSource.X, FRectSource.Y, FRectSource.W, FRectSource.H, 13, ZAlpha(C_CYAN, 26));
+      FSurface.StrokeRoundRect(FRectSource.X, FRectSource.Y, FRectSource.W, FRectSource.H, 13, ZAlpha(C_CYAN, 140), 1);
+      FSurface.Text('下载源 · GitHub', FRectSource.X, FRectSource.Y + 5, FRectSource.W, 12.5, C_CYAN, True, zaCenter, True);
+    end;
+  end;
 
   { title + subtitle }
   TitleH := FSurface.Paragraph(FDetailTitle, TitleX, TitleY, TitleW, 21, C_TEXT, True, 1.36);
@@ -3961,46 +4166,159 @@ end;
 
 procedure TZStudioMainForm.PaintTask(W, H: Integer);
 var
-  X, Y, PW, PH, KindCol: Integer;
+  X, Y, PW, PH: Integer;
   TrackX, TrackY, TrackW, TrackH, FillW, SheenW, SheenX, SegW, SegX: Single;
-  PctText, Sub: string;
+  PctText, RateTxt: string;
+  Sub: array[0..1] of string;
+  StepLabels: array[0..3] of string;
+  StepCount, StepActive, I: Integer;
+  StepW, StepX, StepY, StepH: Single;
   KC: TZColor;
+  RemainSec: Integer;
   Pulse: Integer;
+  StageCode: Integer;
 begin
   X := 20;
-  Y := H - 30 - 108;
+  Y := H - 30 - 132;
   PW := W - 40;
-  PH := 92;
+  PH := 116;
   FSurface.FillRoundRect(X + 2, Y + 5, PW, PH, 16, P_TASK_SHADOW);
   FSurface.FillRoundRectGradient(X, Y, PW, PH, 16, P_TASK_BG1, P_TASK_BG2, False);
   FSurface.StrokeRoundRect(X, Y, PW, PH, 16, P_TASK_BORDER, 1.2);
 
-  if FTaskKind = 'model-download' then
+  if (FTaskKind = 'model-download') or (FTaskKind = 'env-prepare') then
     KC := C_VIOLET
   else if FTaskKind = 'repo-download' then
     KC := C_BLUE
+  else if FTaskKind = 'bundle-download' then
+    KC := C_CYAN
   else
     KC := C_CYAN;
-  KindCol := 0;
-  FSurface.FillRoundRect(X + 18, Y + 20, 44, 44, 12, ZAlpha(KC, 40));
-  FSurface.StrokeRoundRect(X + 18, Y + 20, 44, 44, 12, ZAlpha(KC, 110), 1);
+  FSurface.FillRoundRect(X + 18, Y + 18, 44, 44, 12, ZAlpha(KC, 40));
+  FSurface.StrokeRoundRect(X + 18, Y + 18, 44, 44, 12, ZAlpha(KC, 110), 1);
   if FTaskKind = 'model-download' then
-    FSurface.Text('模', X + 18, Y + 31, 44, 17, KC, True, zaCenter)
+    FSurface.Text('模', X + 18, Y + 29, 44, 17, KC, True, zaCenter)
   else if FTaskKind = 'repo-download' then
-    FSurface.Text('仓', X + 18, Y + 31, 44, 17, KC, True, zaCenter)
+    FSurface.Text('仓', X + 18, Y + 29, 44, 17, KC, True, zaCenter)
+  else if FTaskKind = 'bundle-download' then
+    FSurface.Text('包', X + 18, Y + 29, 44, 17, KC, True, zaCenter)
   else
-    FSurface.Text('演', X + 18, Y + 31, 44, 17, KC, True, zaCenter);
+    FSurface.Text('演', X + 18, Y + 29, 44, 17, KC, True, zaCenter);
 
-  FSurface.Text(FTaskTitle, X + 78, Y + 10, PW - 78 - 150, 16, C_TEXT, True, zaLeft, True);
-  Sub := FTaskStage + ' · 已用 ' + FormatElapsed(FTaskStartTick) + ' · 后台运行，可继续浏览';
-  FSurface.Text(Sub, X + 78, Y + 34, PW - 78 - 150, 12.5, C_MUTED, False, zaLeft, True);
-  FSurface.Text(FTaskDetail, X + 78, Y + 52, PW - 78 - 150, 12, C_DIM, False, zaLeft, True);
+  FSurface.Text(FTaskTitle, X + 78, Y + 9, PW - 78 - 150, 16, C_TEXT, True, zaLeft, True);
+  Sub[0] := FTaskStage + ' · 已用 ' + FormatElapsed(FTaskStartTick);
+  if (FTaskPercent >= 1) and (FTaskPercent < 100) and (FTaskRatePct > 0.5) then
+  begin
+    RateTxt := Format('%.0f%%/s', [FTaskRatePct]);
+    RemainSec := Round((100 - FTaskPercent) / FTaskRatePct);
+    if RemainSec < 1 then
+      RemainSec := 1;
+    if RemainSec >= 60 then
+      RateTxt := RateTxt + Format(' · 约剩 %d分%02d秒', [RemainSec div 60, RemainSec mod 60])
+    else
+      RateTxt := RateTxt + Format(' · 约剩 %d秒', [RemainSec]);
+    Sub[1] := ' · ' + RateTxt;
+  end
+  else
+    Sub[1] := ' · 后台运行，可继续浏览';
+  FSurface.Text(Sub[0] + Sub[1], X + 78, Y + 30, PW - 78 - 170, 12.5, C_MUTED, False, zaLeft, True);
+  FSurface.Text(FTaskDetail, X + 78, Y + 47, PW - 78 - 170, 12, C_DIM, False, zaLeft, True);
 
   if FTaskPercent < 0 then
     PctText := '··'
   else
     PctText := IntToStr(FTaskPercent) + '%';
-  FSurface.Text(PctText, X + PW - 144, Y + 8, 122, 25, C_TEXT, True, zaRight);
+  FSurface.Text(PctText, X + PW - 144, Y + 6, 122, 25, C_TEXT, True, zaRight);
+
+  { pipeline steps: real stage mapping from worker stage code }
+  StepLabels[0] := '项目'; StepLabels[1] := '模型'; StepLabels[2] := '环境'; StepLabels[3] := '启动';
+  StepCount := 4;
+  StageCode := FTaskStageCode;
+  StepActive := 0;
+  if FTaskKind = 'demo-run' then
+  begin
+    StepLabels[0] := '项目'; StepLabels[1] := '模型'; StepLabels[2] := '环境'; StepLabels[3] := '启动';
+    StepCount := 4;
+    if (StageCode = 0) or (StageCode = 1) then
+      StepActive := 0
+    else if StageCode = 10 then
+      StepActive := 1
+    else if (StageCode = 9) or (StageCode = 7) then
+      StepActive := 2
+    else
+      StepActive := 3;
+  end
+  else if FTaskKind = 'bundle-download' then
+  begin
+    StepLabels[0] := '项目'; StepLabels[1] := '模型'; StepLabels[2] := '校验'; StepLabels[3] := '';
+    StepCount := 3;
+    if StageCode = 1 then
+      StepActive := 0
+    else if StageCode = 10 then
+      StepActive := 1
+    else
+      StepActive := 2;
+  end
+  else if FTaskKind = 'repo-download' then
+  begin
+    StepLabels[0] := '下载'; StepLabels[1] := '校验'; StepLabels[2] := '完成'; StepLabels[3] := '';
+    StepCount := 3;
+    if (StageCode = 0) or (StageCode = 1) then
+      StepActive := 0
+    else if StageCode = 2 then
+      StepActive := 1
+    else
+      StepActive := 2;
+  end
+  else if FTaskKind = 'model-download' then
+  begin
+    StepLabels[0] := '环境'; StepLabels[1] := '模型'; StepLabels[2] := '校验'; StepLabels[3] := '';
+    StepCount := 3;
+    if (StageCode = 9) or (StageCode = 0) then
+      StepActive := 0
+    else if StageCode = 10 then
+      StepActive := 1
+    else
+      StepActive := 2;
+  end
+  else if FTaskKind = 'env-prepare' then
+  begin
+    StepLabels[0] := '工具'; StepLabels[1] := '依赖'; StepLabels[2] := '完成'; StepLabels[3] := '';
+    StepCount := 3;
+    if StageCode = 9 then
+      StepActive := 1
+    else
+      StepActive := 2;
+  end;
+  StepY := Y + 68;
+  StepH := 22;
+  StepW := (PW - 78 - 20 - (StepCount - 1) * 6) / StepCount;
+  if StepW > 168 then
+    StepW := 168;
+  StepX := X + 78;
+  for I := 0 to StepCount - 1 do
+  begin
+    if I < StepActive then
+    begin
+      FSurface.FillRoundRect(StepX, StepY, StepW, StepH, 11, ZAlpha(C_GREEN, 18));
+      FSurface.StrokeRoundRect(StepX, StepY, StepW, StepH, 11, ZAlpha(C_GREEN, 80), 1);
+      FSurface.Text('✓ ' + StepLabels[I], StepX, StepY + 3, StepW, 12, C_GREEN, True, zaCenter, True);
+    end
+    else if I = StepActive then
+    begin
+      Pulse := Round(0.5 + 0.5 * Sin(GetTickCount64 / 260.0));
+      FSurface.FillRoundRect(StepX, StepY, StepW, StepH, 11, ZAlpha(KC, 34 + Pulse * 24));
+      FSurface.StrokeRoundRect(StepX, StepY, StepW, StepH, 11, ZAlpha(KC, 130 + Pulse * 60), 1.2);
+      FSurface.Text(StepLabels[I] + ' ···', StepX, StepY + 3, StepW, 12, C_TEXT, True, zaCenter, True);
+    end
+    else
+    begin
+      FSurface.FillRoundRect(StepX, StepY, StepW, StepH, 11, P_CHIP_BG);
+      FSurface.StrokeRoundRect(StepX, StepY, StepW, StepH, 11, P_CHIP_BORDER, 1);
+      FSurface.Text(StepLabels[I], StepX, StepY + 3, StepW, 12, C_DIM, False, zaCenter);
+    end;
+    StepX := StepX + StepW + 6;
+  end;
 
   { cancel button }
   if FTaskCancelPending then
@@ -4023,9 +4341,9 @@ begin
       P_TASK_CANCEL_TEXT, False, zaCenter);
   end;
 
-  { progress bar }
+  { animated progress bar }
   TrackX := X + 78;
-  TrackY := Y + 74;
+  TrackY := Y + 98;
   TrackW := PW - 78 - 20;
   TrackH := 7;
   FSurface.FillRoundRect(TrackX, TrackY, TrackW, TrackH, 3.5, P_TASK_TRACK);
@@ -4035,7 +4353,6 @@ begin
     if FillW < 8 then
       FillW := 8;
     FSurface.FillRoundRectGradient(TrackX, TrackY, FillW, TrackH, 3.5, C_CYAN, C_VIOLET, False);
-    { moving sheen to show the job is alive }
     SheenW := 46;
     SheenX := TrackX + ((GetTickCount64 div 8) mod Max(1, Round(TrackW))) - SheenW;
     if SheenX < TrackX then
@@ -4051,7 +4368,6 @@ begin
   end
   else
   begin
-    { indeterminate sliding segment }
     SegW := 110;
     SegX := TrackX + ((GetTickCount64 div 6) mod Max(1, Round(TrackW + SegW))) - SegW;
     FSurface.PushClipRound(TrackX, TrackY, TrackW, TrackH, 3.5);
@@ -4079,7 +4395,7 @@ begin
   if FLastActivity <> '' then
     LeftText := LeftText + '  ·  ' + ShortenForDisplay(FLastActivity, 70);
   FSurface.Text(LeftText, 32, Y + 7, W - 330, 12, C_MUTED, False, zaLeft, True);
-  RightText := '主入口 zpascal.net  ·  Z-Studio 2.5';
+  RightText := '主入口 zpascal.net  ·  Z-Studio 2.6';
   FSurface.Text(RightText, W - 310, Y + 7, 292, 12, C_DIM, False, zaRight);
 end;
 
@@ -4476,9 +4792,9 @@ begin
         FLoading := False;
       end;
       ApplySearch;
-      SelectByKindId('demo', 'chart-overview', Found);
+      SelectByKindId('demo', 'tts-studio', Found);
       if not Found then
-        SelectByKindId('demo', 'tts-studio', Found);
+        SelectByKindId('demo', 'chart-overview', Found);
       if Found then
       begin
         ShowSelected;
@@ -4489,6 +4805,17 @@ begin
           ((FPrimaryHintKind = 1) or (FPrimaryHintKind = 2));
         if not FSmokeRunHintOk then
           FSmokeErrors.Add('demo run hint missing');
+        FSmokeBundleHintOk := (FSelected <> nil) and (FSelected.Kind = 'demo') and
+          (FSelectedModelId <> '') and (Pos('配套模型', FDetailText) > 0) and (Pos('模型状态', FDetailText) > 0);
+        if not FSmokeBundleHintOk then
+          FSmokeErrors.Add('bundle model hint missing');
+        ToggleDownloadSource;
+        FSmokeSourceToggled := (FDownloadSource = 'gitee') and (FRectSource.W > 0);
+        if not FSmokeSourceToggled then
+          FSmokeErrors.Add('download source toggle failed');
+        ToggleDownloadSource;
+        if FDownloadSource <> 'github' then
+          FSmokeErrors.Add('download source did not restore');
       end
       else
         FSmokeErrors.Add('curated demo not found in default list');
@@ -4675,6 +5002,36 @@ begin
     end
     else if FSmokeStep = 11 then
     begin
+      { UI preview of the real multi-stage task card (sample state, no network job) }
+      FBusy := True;
+      FTaskKind := 'demo-run';
+      FTaskTitle := '准备体验 · TTS-LF Voice Studio';
+      FTaskStageCode := 10;
+      FTaskStage := '下载模型';
+      FTaskDetail := 'ModelScope 开始下载：PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-customvoice';
+      FTaskPercent := 63;
+      FTaskRatePct := 4.2;
+      FTaskStartTick := GetTickCount64 - 48000;
+      FTaskLastPercent := 60;
+      FTaskLastRateTick := GetTickCount64;
+      UpdateLayout;
+      UpdateButtons;
+      SettleUI;
+      if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_task.png') then
+        FSmokeErrors.Add('task pipeline screenshot failed');
+      FBusy := False;
+      FTaskKind := '';
+      FTaskStage := '';
+      FTaskDetail := '';
+      FTaskPercent := 0;
+      FTaskRatePct := 0;
+      UpdateLayout;
+      UpdateButtons;
+      SettleUI;
+      FSmokeStep := 12;
+    end
+    else if FSmokeStep = 12 then
+    begin
       tmrAuto.Enabled := False;
       WriteSmokeResult;
       Application.Terminate;
@@ -4712,6 +5069,8 @@ begin
     Obj.Add('settings_opened', FSmokeSettingsOpened);
     Obj.Add('theme_toggled', FSmokeThemeToggled);
     Obj.Add('run_hint_ok', FSmokeRunHintOk);
+    Obj.Add('bundle_model_hint', FSmokeBundleHintOk);
+    Obj.Add('source_toggled', FSmokeSourceToggled);
     Obj.Add('share_ok', FSmokeShareOk);
     Obj.Add('share_remote', FSmokeShareRemote);
     if FSmokeShareError <> '' then

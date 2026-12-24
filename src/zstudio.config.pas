@@ -11,7 +11,7 @@ uses
 
 type
   TZStudioMode = (zmGui, zmCheck, zmCheckEnv, zmPrepareEnv, zmList, zmSearch, zmLaunch, zmRunRepo,
-    zmDownloadRepo, zmDownloadModel, zmImportKb, zmSmoke, zmSyncSite);
+    zmDownloadRepo, zmDownloadModel, zmDownloadBundle, zmImportKb, zmSmoke, zmSyncSite);
 
   TZStudioOptions = record
     Mode: TZStudioMode;
@@ -24,6 +24,8 @@ type
     PmmakeOverride: string;
     ModelscopeOverride: string;
     PythonOverride: string;
+    ToolsOverride: string;
+    Source: string;
     OutFile: string;
     ShotDir: string;
     Query: string;
@@ -46,10 +48,12 @@ type
     PmmakeExe: string;
     ModelscopeExe: string;
     PythonExe: string;
+    ToolsDir: string;
   end;
 
 var
   GOptions: TZStudioOptions;
+  GDownloadSource: string;
 
 procedure ResetOptions(var Options: TZStudioOptions);
 function LocalAppDir: string;
@@ -66,6 +70,11 @@ function SaveSettings(const Paths: TZStudioPaths): Boolean;
 function LoadThemePreference: string;
 function SaveThemePreference(const ThemeName: string): Boolean;
 function ResolvePaths(const Options: TZStudioOptions): TZStudioPaths;
+function ResolveToolsDir(const Override: string): string;
+function BundledToolPath(const RelPath: string): string;
+function NormalizeSourceName(const Value: string): string;
+function LoadDownloadSource: string;
+function SaveDownloadSource(const Source: string): Boolean;
 function LaunchDetached(const ExePath, WorkDir: string; out PID: Integer; out ErrMsg: string): Boolean;
 function OpenExternalUrl(const URL: string): Boolean;
 function OpenFolder(const Dir: string): Boolean;
@@ -79,6 +88,7 @@ begin
   Options.SiteBase := 'https://zpascal.net';
   Options.Limit := 100;
   Options.AllowBuild := True;
+  Options.Source := '';
 end;
 
 function LocalAppDir: string;
@@ -113,6 +123,89 @@ begin
 {$ELSE}
   Result := ManagedModelscopeVenvDir + 'bin' + PathDelim + 'modelscope';
 {$ENDIF}
+end;
+
+function ResolveToolsDir(const Override: string): string;
+var
+  ExeDir, ParentDir, V, Candidate: string;
+begin
+  if Trim(Override) <> '' then
+    Exit(ExcludeTrailingPathDelimiter(ExpandFileName(Trim(Override))));
+  V := Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_TOOLS'));
+  if V <> '' then
+    Exit(ExcludeTrailingPathDelimiter(ExpandFileName(V)));
+  ExeDir := ExcludeTrailingPathDelimiter(ExtractFileDir(ParamStr(0)));
+  Candidate := IncludeTrailingPathDelimiter(ExeDir) + 'tools';
+  if DirectoryExists(Candidate) then
+    Exit(Candidate);
+  ParentDir := ExcludeTrailingPathDelimiter(ExtractFileDir(ExeDir));
+  Candidate := IncludeTrailingPathDelimiter(ParentDir) + 'tools';
+  if DirectoryExists(Candidate) then
+    Exit(Candidate);
+  Candidate := IncludeTrailingPathDelimiter(GetCurrentDir) + 'tools';
+  if DirectoryExists(Candidate) then
+    Exit(Candidate);
+  Result := IncludeTrailingPathDelimiter(ExeDir) + 'tools';
+end;
+
+function BundledToolPath(const RelPath: string): string;
+var
+  Root, Candidate: string;
+begin
+  Root := ResolveToolsDir(GOptions.ToolsOverride);
+  Candidate := IncludeTrailingPathDelimiter(Root) + NormalizeSlashes(RelPath);
+  if FileExists(Candidate) then
+    Exit(ExpandFileName(Candidate));
+  Result := '';
+end;
+
+function NormalizeSourceName(const Value: string): string;
+var
+  V: string;
+begin
+  V := LowerCase(Trim(Value));
+  if V = 'gitee' then
+    Result := 'gitee'
+  else
+    Result := 'github';
+end;
+
+function LoadDownloadSource: string;
+var
+  Ini: TIniFile;
+begin
+  Result := 'github';
+  if not FileExists(SettingsFilePath) then
+    Exit;
+  try
+    Ini := TIniFile.Create(SettingsFilePath);
+    try
+      Result := NormalizeSourceName(Ini.ReadString('download', 'source', 'github'));
+    finally
+      Ini.Free;
+    end;
+  except
+    Result := 'github';
+  end;
+end;
+
+function SaveDownloadSource(const Source: string): Boolean;
+var
+  Ini: TIniFile;
+begin
+  Result := False;
+  try
+    ForceDirectories(LocalAppDir);
+    Ini := TIniFile.Create(SettingsFilePath);
+    try
+      Ini.WriteString('download', 'source', NormalizeSourceName(Source));
+      Result := True;
+    finally
+      Ini.Free;
+    end;
+  except
+    Result := False;
+  end;
 end;
 
 function FindSeedDb(const OverridePath: string): string;
@@ -210,6 +303,7 @@ begin
   Result.PmmakeExe := '';
   Result.ModelscopeExe := '';
   Result.PythonExe := '';
+  Result.ToolsDir := '';
   if not FileExists(SettingsFilePath) then
     Exit;
   try
@@ -320,8 +414,10 @@ end;
 function ResolvePaths(const Options: TZStudioOptions): TZStudioPaths;
 var
   S: TZStudioPaths;
+  BT: string;
 begin
   S := LoadSettings;
+  Result.ToolsDir := ResolveToolsDir(Options.ToolsOverride);
   Result.DemoRoot := ResolveOne(Options.DemoRootOverride, 'ZSTUDIO_DEMO_ROOT', S.DemoRoot, '');
   Result.InstallRoot := ResolveOne(Options.InstallRootOverride, 'ZSTUDIO_INSTALL_ROOT', S.InstallRoot,
     IncludeTrailingPathDelimiter(LocalAppDir + 'repos'));
@@ -335,7 +431,15 @@ begin
   else if Trim(S.PmmakeExe) <> '' then
     Result.PmmakeExe := ExpandFileName(Trim(S.PmmakeExe))
   else
+  begin
     Result.PmmakeExe := FindOnPath('pmmake.exe');
+    if Result.PmmakeExe = '' then
+    begin
+      BT := BundledToolPath('pmmake\pmmake.exe');
+      if BT <> '' then
+        Result.PmmakeExe := BT;
+    end;
+  end;
   if Trim(Options.ModelscopeOverride) <> '' then
     Result.ModelscopeExe := ExpandFileName(Trim(Options.ModelscopeOverride))
   else if Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_MODELSCOPE')) <> '' then
@@ -351,7 +455,13 @@ begin
   else if Trim(S.PythonExe) <> '' then
     Result.PythonExe := ExpandFileName(Trim(S.PythonExe))
   else
-    Result.PythonExe := FindOnPath('python.exe');
+  begin
+    BT := BundledToolPath('python\python.exe');
+    if BT <> '' then
+      Result.PythonExe := BT
+    else
+      Result.PythonExe := FindOnPath('python.exe');
+  end;
 end;
 
 function LaunchDetached(const ExePath, WorkDir: string; out PID: Integer; out ErrMsg: string): Boolean;

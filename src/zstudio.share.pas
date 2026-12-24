@@ -9,7 +9,7 @@ uses
 
 const
   ZSTUDIO_PRODUCT_URL = 'https://zpascal.net/zstudio.html';
-  ZSTUDIO_DOWNLOAD_URL = 'https://zpascal.net/download/ZStudio.exe';
+  ZSTUDIO_DOWNLOAD_URL = 'https://zpascal.net/download/ZStudio-Setup-2.6.0.exe';
   ZSTUDIO_UPDATES_URL = 'https://zpascal.net/updates.html';
 
 type
@@ -157,7 +157,7 @@ begin
     if OpsUrl <> '' then
       S := S + OpsUrl + #13#10;
   end;
-  S := S + '一键下载 Z-Studio：' + ZStudioUrl + #13#10;
+  S := S + '一键下载 Z-Studio 安装包：' + ZStudioUrl + #13#10;
   S := S + '官网了解全部：' + ZSTUDIO_PRODUCT_URL + #13#10;
   if Info.ProjectUrl <> '' then
     S := S + '项目地址：' + Info.ProjectUrl;

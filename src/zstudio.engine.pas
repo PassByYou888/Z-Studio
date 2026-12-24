@@ -42,7 +42,9 @@ type
     constructor CreateModel(const ModelId, IncludePattern: string; const Paths: TZStudioPaths);
     constructor CreatePrepareEnv(const Paths: TZStudioPaths);
     constructor CreateDemo(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName: string;
-      const Paths: TZStudioPaths; AllowBuild: Boolean);
+      const Paths: TZStudioPaths; AllowBuild: Boolean; const ModelId: string = '');
+    constructor CreateBundle(const RepoId, RepoUrl, GiteeUrl, ModelId: string;
+      const Paths: TZStudioPaths; Force: Boolean);
     destructor Destroy; override;
     procedure ReportProgress(StageCode, Percent: Integer; const StageText, Detail: string;
       BytesDone, BytesTotal: Int64);
@@ -72,9 +74,12 @@ function EnsureRepoDownloaded(const RepoId, RepoUrl, GiteeUrl: string; const Pat
   Force: Boolean; const LogFile: string; out RepoPath: string; out Log: string): Boolean;
 function DownloadModel(const ModelId, IncludePattern: string; const Paths: TZStudioPaths;
   const LogFile: string; out ModelPath: string; out Log: string): Boolean;
+function DownloadModelRange(const ModelId, IncludePattern: string; const Paths: TZStudioPaths;
+  const LogFile: string; BasePercent, SpanPercent: Integer; Force: Boolean;
+  out ModelPath: string; out Log: string): Boolean;
 function BuildRepo(const RepoPath: string; const Paths: TZStudioPaths; const LogFile: string;
   out Log: string): Boolean;
-function EnsureDemoAndLaunch(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName: string;
+function EnsureDemoAndLaunch(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName, ModelId: string;
   const Paths: TZStudioPaths; AllowBuild: Boolean; const LogFile: string; out Outcome: TJobOutcome): Boolean;
 
 implementation
@@ -173,6 +178,29 @@ begin
   end;
 end;
 
+function BundledCandidateFor(const DefaultName: string): string;
+var
+  N, Rel: string;
+begin
+  Result := '';
+  N := LowerCase(ExtractFileName(DefaultName));
+  Rel := '';
+  if (N = 'git') or (N = 'git.exe') then
+    Rel := 'git\cmd\git.exe'
+  else if (N = 'curl') or (N = 'curl.exe') then
+    Rel := 'curl\bin\curl.exe'
+  else if (N = 'python') or (N = 'python.exe') then
+    Rel := 'python\python.exe'
+  else if (N = 'pmmake') or (N = 'pmmake.exe') then
+    Rel := 'pmmake\pmmake.exe'
+  else if (N = '7z') or (N = '7z.exe') then
+    Rel := '7zip\7z.exe'
+  else if (N = 'modelscope') or (N = 'modelscope.exe') then
+    Rel := 'python\Scripts\modelscope.exe';
+  if Rel <> '' then
+    Result := BundledToolPath(Rel);
+end;
+
 function FindCommand(const OverridePath, EnvName, DefaultName: string): string;
 var
   V: string;
@@ -194,6 +222,9 @@ begin
     if Result <> '' then
       Exit;
   end;
+  Result := BundledCandidateFor(DefaultName);
+  if Result <> '' then
+    Exit;
   Result := FindExecutableInPath(DefaultName);
 end;
 
@@ -480,15 +511,66 @@ begin
             DeleteTree(Full);
         end
         else
-          DeleteFile(Full);
+        begin
+          FileSetAttr(Full, faArchive);
+          if not DeleteFile(Full) then
+            Result := False;
+        end;
       until FindNext(SR) <> 0;
     finally
       FindClose(SR);
     end;
   end;
   {$IFDEF MSWINDOWS}
-  RemoveDir(Path);
+  FileSetAttr(Path, faDirectory);
+  if not RemoveDir(Path) then
+    Result := False;
   {$ENDIF}
+end;
+
+function RepoWorkingTreeReady(const Dir: string): Boolean;
+var
+  SR: TSearchRec;
+  R: Integer;
+begin
+  Result := False;
+  if (not DirectoryExists(Dir)) or (not DirectoryExists(IncludeTrailingPathDelimiter(Dir) + '.git')) then
+    Exit;
+  R := FindFirst(IncludeTrailingPathDelimiter(Dir) + '*.*', faAnyFile, SR);
+  if R = 0 then
+    try
+      repeat
+        if (SR.Name <> '.') and (SR.Name <> '..') and (not SameText(SR.Name, '.git')) then
+          Exit(True);
+      until FindNext(SR) <> 0;
+    finally
+      FindClose(SR);
+    end;
+end;
+
+procedure MoveAsideDir(const Dir: string; out MovedTo: string);
+var
+  T: string;
+  N: Integer;
+  Tick: QWord;
+begin
+  MovedTo := '';
+  if not DirectoryExists(Dir) then
+    Exit;
+  DeleteTree(Dir);
+  if not DirectoryExists(Dir) then
+    Exit;
+  Tick := GetTickCount64;
+  for N := 0 to 9 do
+  begin
+    T := Dir + '.stale_' + IntToStr(Tick) + '_' + IntToStr(N);
+    if (not DirectoryExists(T)) and (not FileExists(T)) then
+    begin
+      if RenameFile(Dir, T) then
+        MovedTo := T;
+      Break;
+    end;
+  end;
 end;
 
 function FindExeRecursive(const Root, FileName: string; Depth: Integer; out Found: string): Boolean;
@@ -596,13 +678,30 @@ end;
 
 function TryExtractZip(const ZipFile, ExtractDir: string; const LogFile: string; out Log: string; out ExitCode: Integer): Boolean;
 var
-  TarExe, ShellExe: string;
+  SevenExe, TarExe, ShellExe: string;
   Args: TStringList;
   Out: string;
 begin
   Result := False;
   Log := '';
   ForceDirectories(ExtractDir);
+  SevenExe := FindCommand('', 'ZSTUDIO_7Z', '7z');
+  if SevenExe <> '' then
+  begin
+    Args := TStringList.Create;
+    try
+      Args.Add('x');
+      Args.Add('-y');
+      Args.Add('-o' + ExtractDir);
+      Args.Add(ZipFile);
+      Out := RunProcessCapture(SevenExe, Args, ExtractDir, 180000, LogFile, ExitCode);
+      Log := Log + Out;
+      if ExitCode = 0 then
+        Exit(True);
+    finally
+      Args.Free;
+    end;
+  end;
   TarExe := FindCommand('', 'ZSTUDIO_TAR', 'tar');
   if TarExe <> '' then
   begin
@@ -672,7 +771,7 @@ end;
 
 function TryZipDownload(const Url, Dest, LogFile: string; out Log: string): Boolean;
 var
-  CurlExe, ZipFile, ExtractDir, SubDir, CopyErr, FullUrl: string;
+  CurlExe, ZipFile, ExtractDir, SubDir, CopyErr, FullUrl, Stale: string;
   Args: TStringList;
   ExitCode: Integer;
   Out, TryLog: string;
@@ -690,7 +789,10 @@ begin
   ExtractDir := IncludeTrailingPathDelimiter(ExtractFileDir(Dest)) + '.zstudio_extract_' + Fnv1aHex(Url);
   ForceDirectories(ExtractFileDir(Dest));
   if FileExists(ZipFile) then
+  begin
+    FileSetAttr(ZipFile, faArchive);
     DeleteFile(ZipFile);
+  end;
   if DirectoryExists(ExtractDir) then
     DeleteTree(ExtractDir);
   Args := TStringList.Create;
@@ -702,6 +804,8 @@ begin
     else
       Args.Add('--silent');
     Args.Add('--show-error');
+    Args.Add('--connect-timeout');
+    Args.Add('12');
     Args.Add('--max-time');
     Args.Add('300');
     Args.Add('-o');
@@ -724,6 +828,12 @@ begin
       SubDir := ExtractDir;
     if DirectoryExists(Dest) then
       DeleteTree(Dest);
+    if DirectoryExists(Dest) then
+    begin
+      DeleteTree(Dest);
+      if DirectoryExists(Dest) then
+        MoveAsideDir(Dest, Stale);
+    end;
     if not CopyTree(SubDir, Dest, CopyErr) then
     begin
       Log := Log + ' copy failed: ' + CopyErr;
@@ -739,20 +849,68 @@ begin
   end;
 end;
 
+function RepoSourceLabel(const Url: string): string;
+var
+  L: string;
+begin
+  L := LowerCase(Trim(Url));
+  if Pos('gitee.com', L) > 0 then
+    Result := 'Gitee'
+  else if Pos('github.com', L) > 0 then
+    Result := 'GitHub'
+  else
+    Result := '远程源';
+end;
+
+procedure AddArchiveUrls(List: TStringList; const RawUrl: string; IsGitee: Boolean);
+var
+  Base: string;
+begin
+  Base := Trim(RawUrl);
+  if Base = '' then
+    Exit;
+  if IsGitee then
+  begin
+    while (Length(Base) > 0) and (Base[Length(Base)] = '/') do
+      Delete(Base, Length(Base), 1);
+    if Pos('/repository/archive/', Base) = 0 then
+    begin
+      List.Add(Base + '/repository/archive/main.zip');
+      List.Add(Base + '/repository/archive/master.zip');
+    end
+    else
+      List.Add(Base);
+  end
+  else
+  begin
+    Base := StringReplace(Base, '.git', '', [rfReplaceAll]);
+    while (Length(Base) > 0) and (Base[Length(Base)] = '/') do
+      Delete(Base, Length(Base), 1);
+    if Pos('/archive/', Base) = 0 then
+    begin
+      List.Add(Base + '/archive/refs/heads/main.zip');
+      List.Add(Base + '/archive/refs/heads/master.zip');
+    end
+    else
+      List.Add(Base);
+  end;
+end;
+
 function EnsureRepoDownloaded(const RepoId, RepoUrl, GiteeUrl: string; const Paths: TZStudioPaths;
   Force: Boolean; const LogFile: string; out RepoPath: string; out Log: string): Boolean;
 var
-  Dest, GitExe, Out, TryLog: string;
+  Dest, GitExe, Out, TryLog, Stale: string;
   Args: TStringList;
   ExitCode, I: Integer;
-  Urls: TStringList;
-  BaseUrl, Url: string;
+  Urls, GitUrls: TStringList;
+  Url, Src: string;
+  PreferGitee: Boolean;
 begin
   Result := False;
   Log := '';
   RepoPath := RepoDirectoryFor(RepoId, Paths);
   Dest := RepoPath;
-  if RepoHasContent(Dest) and (not Force) then
+  if RepoWorkingTreeReady(Dest) and (not Force) then
   begin
     Log := '仓库已在本机：' + RepoId;
     EmitProgress(GRepoPercentEnd, '仓库已在本机：' + RepoId);
@@ -763,101 +921,138 @@ begin
   BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
     '下载仓库', '准备获取仓库 ' + RepoId);
   ForceDirectories(Dest);
-  GitExe := FindCommand('', 'ZSTUDIO_GIT', 'git');
-  if GitExe <> '' then
-  begin
-    Args := TStringList.Create;
-    try
-      if RepoHasContent(Dest) and DirectoryExists(Dest + PathDelim + '.git') then
-      begin
-        Args.Add('-C');
-        Args.Add(Dest);
-        Args.Add('pull');
-        Args.Add('--ff-only');
-        BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
-          '更新仓库', 'git pull --ff-only  ' + RepoId);
-        Out := RunProcessCapture(GitExe, Args, Dest, 300000, LogFile, ExitCode);
-        Log := Log + Out;
-        if ExitCode = 125 then
-          Exit;
-        if ExitCode = 0 then
+
+  PreferGitee := SameText(GDownloadSource, 'gitee');
+  GitUrls := TStringList.Create;
+  try
+    if PreferGitee then
+    begin
+      if Trim(GiteeUrl) <> '' then GitUrls.Add(Trim(GiteeUrl));
+      if Trim(RepoUrl) <> '' then GitUrls.Add(Trim(RepoUrl));
+    end
+    else
+    begin
+      if Trim(RepoUrl) <> '' then GitUrls.Add(Trim(RepoUrl));
+      if Trim(GiteeUrl) <> '' then GitUrls.Add(Trim(GiteeUrl));
+    end;
+
+    GitExe := FindCommand('', 'ZSTUDIO_GIT', 'git');
+    if GitExe <> '' then
+    begin
+      Args := TStringList.Create;
+      try
+        if RepoWorkingTreeReady(Dest) then
         begin
-          EmitProgress(GRepoPercentEnd, '仓库文件校验通过：' + RepoId);
-          Result := True;
-          Exit;
+          for I := 0 to GitUrls.Count - 1 do
+          begin
+            Url := GitUrls[I];
+            Src := RepoSourceLabel(Url);
+            Args.Clear;
+            Args.Add('-C'); Args.Add(Dest);
+            Args.Add('remote'); Args.Add('set-url'); Args.Add('origin'); Args.Add(Url);
+            RunProcessCapture(GitExe, Args, Dest, 30000, LogFile, ExitCode);
+            Args.Clear;
+            Args.Add('-C'); Args.Add(Dest);
+            Args.Add('pull');
+            Args.Add('--ff-only');
+            BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
+              '更新仓库', Src + ' · git pull --ff-only  ' + RepoId);
+            Out := RunProcessCapture(GitExe, Args, Dest, 300000, LogFile, ExitCode);
+            Log := Log + Out;
+            if ExitCode = 125 then
+              Exit;
+            if ExitCode = 0 then
+            begin
+              EmitProgress(GRepoPercentEnd, Src + ' · 仓库文件校验通过：' + RepoId);
+              Result := True;
+              Exit;
+            end;
+            AppendLog(LogFile, Src + ' pull failed, trying next source');
+          end;
+        end
+        else
+        begin
+          for I := 0 to GitUrls.Count - 1 do
+          begin
+            Url := GitUrls[I];
+            Src := RepoSourceLabel(Url);
+            if RepoHasContent(Dest) then
+            begin
+              DeleteTree(Dest);
+              if RepoHasContent(Dest) then
+                MoveAsideDir(Dest, Stale);
+            end;
+            ForceDirectories(ExtractFileDir(Dest));
+            Args.Clear;
+            Args.Add('clone');
+            Args.Add('--depth');
+            Args.Add('1');
+            Args.Add('--progress');
+            Args.Add(Url);
+            Args.Add(Dest);
+            BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
+              '下载仓库', Src + ' · git clone --depth 1  ' + RepoId);
+            Out := RunProcessCapture(GitExe, Args, ExtractFileDir(Dest), 300000, LogFile, ExitCode);
+            Log := Log + Out;
+            if ExitCode = 125 then
+              Exit;
+            if (ExitCode = 0) and RepoHasContent(Dest) then
+            begin
+              EmitProgress(GRepoPercentEnd, Src + ' · 仓库文件校验通过：' + RepoId);
+              Result := True;
+              Exit;
+            end;
+            if DirectoryExists(Dest) then
+            begin
+              DeleteTree(Dest);
+              if RepoHasContent(Dest) then
+                MoveAsideDir(Dest, Stale);
+            end;
+            AppendLog(LogFile, Src + ' git clone failed, trying next source');
+          end;
         end;
+      finally
+        Args.Free;
+      end;
+    end
+    else
+      AppendLog(LogFile, 'git not found; trying archive fallback');
+
+    Urls := TStringList.Create;
+    try
+      if PreferGitee then
+      begin
+        AddArchiveUrls(Urls, GiteeUrl, True);
+        AddArchiveUrls(Urls, RepoUrl, False);
       end
       else
       begin
-        if RepoHasContent(Dest) then
-          DeleteTree(Dest);
-        ForceDirectories(ExtractFileDir(Dest));
-        Args.Add('clone');
-        Args.Add('--depth');
-        Args.Add('1');
-        Args.Add('--progress');
-        Args.Add(RepoUrl);
-        Args.Add(Dest);
+        AddArchiveUrls(Urls, RepoUrl, False);
+        AddArchiveUrls(Urls, GiteeUrl, True);
+      end;
+      for I := 0 to Urls.Count - 1 do
+      begin
+        Url := Urls[I];
+        Src := RepoSourceLabel(Url);
+        AppendLog(LogFile, Src + ' archive fallback: ' + Url);
         BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
-          '下载仓库', 'git clone --depth 1  ' + RepoId);
-        Out := RunProcessCapture(GitExe, Args, ExtractFileDir(Dest), 300000, LogFile, ExitCode);
-        Log := Log + Out;
-        if ExitCode = 125 then
-          Exit;
-        if (ExitCode = 0) and RepoHasContent(Dest) then
+          '下载仓库', Src + ' · ZIP 镜像：' + Url);
+        if TryZipDownload(Url, Dest, LogFile, TryLog) then
         begin
-          EmitProgress(GRepoPercentEnd, '仓库文件校验通过：' + RepoId);
+          Log := Log + TryLog;
+          EmitProgress(GRepoPercentEnd, Src + ' · 仓库文件校验通过：' + RepoId);
           Result := True;
           Exit;
         end;
-        if DirectoryExists(Dest) then
-          DeleteTree(Dest);
+        Log := Log + TryLog;
+        if ProgressCancelled then
+          Exit;
       end;
     finally
-      Args.Free;
-    end;
-  end
-  else
-    AppendLog(LogFile, 'git not found; trying archive fallback');
-
-  Urls := TStringList.Create;
-  try
-    BaseUrl := Trim(RepoUrl);
-    if BaseUrl <> '' then
-    begin
-      BaseUrl := StringReplace(BaseUrl, '.git', '', [rfReplaceAll]);
-      while (Length(BaseUrl) > 0) and (BaseUrl[Length(BaseUrl)] = '/') do
-        Delete(BaseUrl, Length(BaseUrl), 1);
-      Urls.Add(BaseUrl + '/archive/refs/heads/main.zip');
-      Urls.Add(BaseUrl + '/archive/refs/heads/master.zip');
-    end;
-    if Trim(GiteeUrl) <> '' then
-    begin
-      BaseUrl := Trim(GiteeUrl);
-      while (Length(BaseUrl) > 0) and (BaseUrl[Length(BaseUrl)] = '/') do
-        Delete(BaseUrl, Length(BaseUrl), 1);
-      Urls.Add(BaseUrl + '/repository/archive/main.zip');
-      Urls.Add(BaseUrl + '/repository/archive/master.zip');
-    end;
-    for I := 0 to Urls.Count - 1 do
-    begin
-      Url := Urls[I];
-      AppendLog(LogFile, 'archive fallback: ' + Url);
-      BeginProgressStage(1, GRepoPercentStart, Max(1, GRepoPercentEnd - GRepoPercentStart - 2),
-        '下载仓库', 'ZIP 镜像：' + Url);
-      if TryZipDownload(Url, Dest, LogFile, TryLog) then
-      begin
-        Log := Log + TryLog;
-        EmitProgress(GRepoPercentEnd, '仓库文件校验通过：' + RepoId);
-        Result := True;
-        Exit;
-      end;
-      Log := Log + TryLog;
-      if ProgressCancelled then
-        Exit;
+      Urls.Free;
     end;
   finally
-    Urls.Free;
+    GitUrls.Free;
   end;
   Log := TailOf(Log, MAX_LOG);
   if Log = '' then
@@ -1296,35 +1491,49 @@ begin
     FindBuildFileBelow(RepoPath, '*.sln', 2, Sln);
 end;
 
-function DownloadModel(const ModelId, IncludePattern: string; const Paths: TZStudioPaths;
-  const LogFile: string; out ModelPath: string; out Log: string): Boolean;
+function DownloadModelRange(const ModelId, IncludePattern: string; const Paths: TZStudioPaths;
+  const LogFile: string; BasePercent, SpanPercent: Integer; Force: Boolean;
+  out ModelPath: string; out Log: string): Boolean;
 var
-  Cli, Out, Owner, Name: string;
+  Cli, Out, Owner, Name, Marker: string;
   Args: TStringList;
-  ExitCode: Integer;
-  Slash: Integer;
+  ExitCode, CliBase, CliSpan, DownBase, DownSpan: Integer;
 begin
   Result := False;
   Log := '';
   Owner := ModelId;
   Name := ModelId;
-  Slash := Pos('/', ModelId);
-  if Slash > 0 then
+  ExitCode := Pos('/', ModelId);
+  if ExitCode > 0 then
   begin
-    Owner := Copy(ModelId, 1, Slash - 1);
-    Name := Copy(ModelId, Slash + 1, MaxInt);
+    Owner := Copy(ModelId, 1, ExitCode - 1);
+    Name := Copy(ModelId, ExitCode + 1, MaxInt);
   end;
   ModelPath := IncludeTrailingPathDelimiter(ExpandFileName(Paths.ModelsRoot)) +
     SafeFileComponent(Owner) + PathDelim + SafeFileComponent(Name);
   ForceDirectories(ModelPath);
-  BeginProgressStage(10, 4, 0, '下载模型', '正在准备 ModelScope 下载：' + ModelId);
-  if not ResolveModelscopeCLI(Paths, LogFile, True, 6, 28, Cli, Out) then
+  Marker := IncludeTrailingPathDelimiter(ModelPath) + '.zstudio-ready';
+  if FileExists(Marker) and (not Force) then
+  begin
+    BeginProgressStage(10, BasePercent, 0, '下载模型', '模型已在本机：' + ModelId);
+    EmitProgress(BasePercent + SpanPercent, '模型已在本机，跳过下载：' + ModelId);
+    Log := '模型已在本机：' + ModelPath;
+    AppendLog(LogFile, Log);
+    Result := True;
+    Exit;
+  end;
+  BeginProgressStage(10, BasePercent, 0, '下载模型', '正在准备 ModelScope 下载：' + ModelId);
+  CliBase := BasePercent + 2;
+  CliSpan := Max(4, SpanPercent div 3);
+  if not ResolveModelscopeCLI(Paths, LogFile, True, CliBase, CliSpan, Cli, Out) then
   begin
     Log := Out;
-    EmitProgress(6, '模型下载环境准备失败');
+    EmitProgress(CliBase + CliSpan, '模型下载环境准备失败');
     AppendLog(LogFile, Log);
     Exit;
   end;
+  DownBase := CliBase + CliSpan;
+  DownSpan := Max(6, SpanPercent - (DownBase - BasePercent) - 4);
   Args := TStringList.Create;
   try
     Args.Add('download');
@@ -1337,26 +1546,43 @@ begin
       Args.Add('--include');
       Args.Add(Trim(IncludePattern));
     end;
-    BeginProgressStage(10, 36, 60, '下载模型', 'ModelScope 开始下载：' + ModelId);
+    BeginProgressStage(10, DownBase, DownSpan, '下载模型', 'ModelScope 开始下载：' + ModelId);
     Out := RunProcessCapture(Cli, Args, ModelPath, 1800000, LogFile, ExitCode);
     Log := TailOf(Out, MAX_LOG);
     Result := ExitCode = 0;
     if Result then
     begin
-      EmitProgress(98, '校验模型目录：' + ExtractFileName(ModelPath));
+      EmitProgress(BasePercent + SpanPercent - 2, '校验模型目录：' + ExtractFileName(ModelPath));
       Log := '模型已下载到：' + ModelPath + LineEnding + Log;
+      try
+        with TStringList.Create do
+        try
+          Text := 'ready ' + ModelId + LineEnding + FormatDateTime('yyyy-mm-dd hh:nn:ss', Now);
+          SaveToFile(Marker);
+        finally
+          Free;
+        end;
+      except
+      end;
+      EmitProgress(BasePercent + SpanPercent, '模型已就绪：' + ModelId);
     end
     else
     begin
       if ExitCode = 125 then
-        EmitProgress(36, '下载已取消，已下载的分片会保留以便续传')
+        EmitProgress(DownBase, '下载已取消，已下载的分片会保留以便续传')
       else
-        EmitProgress(36, '模型下载失败（退出码 ' + IntToStr(ExitCode) + '）');
+        EmitProgress(DownBase, '模型下载失败（退出码 ' + IntToStr(ExitCode) + '）');
       Log := '模型下载失败（退出码 ' + IntToStr(ExitCode) + '）：' + LineEnding + Log;
     end;
   finally
     Args.Free;
   end;
+end;
+
+function DownloadModel(const ModelId, IncludePattern: string; const Paths: TZStudioPaths;
+  const LogFile: string; out ModelPath: string; out Log: string): Boolean;
+begin
+  Result := DownloadModelRange(ModelId, IncludePattern, Paths, LogFile, 4, 92, False, ModelPath, Log);
 end;
 
 function TryCMakeCandidate(const CMakeExe, SourceDir, BuildDir, Generator, Arch: string;
@@ -1656,12 +1882,13 @@ begin
   Result := True;
 end;
 
-function EnsureDemoAndLaunch(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName: string;
+function EnsureDemoAndLaunch(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName, ModelId: string;
   const Paths: TZStudioPaths; AllowBuild: Boolean; const LogFile: string; out Outcome: TJobOutcome): Boolean;
 var
-  ExePath, RepoPath, Log, BuildLog, PyLog, ErrMsg: string;
+  ExePath, RepoPath, Log, BuildLog, PyLog, ErrMsg, ModelPath, ModelLog: string;
   PID, PyBase: Integer;
   PythonPrepared: Boolean;
+  HasModel: Boolean;
 begin
   Outcome.Success := False;
   Outcome.Message := '';
@@ -1669,7 +1896,11 @@ begin
   Outcome.Log := '';
   Outcome.ExitCode := 0;
   GRepoPercentStart := 6;
-  GRepoPercentEnd := 66;
+  HasModel := Trim(ModelId) <> '';
+  if HasModel then
+    GRepoPercentEnd := 30
+  else
+    GRepoPercentEnd := 66;
   BeginProgressStage(0, 3, 0, '检查本机文件', '正在查找可执行文件 ' + ExeName);
   ExePath := ResolveDemoExe(ExeRel, ExeName, RepoId, Paths);
   if ExePath = '' then
@@ -1687,13 +1918,29 @@ begin
       AppendLog(LogFile, Outcome.Message);
       Exit(False);
     end;
-    BeginProgressStage(2, 68, 4, '定位可执行文件', '仓库已下载，正在准备运行环境');
+    BeginProgressStage(2, 66, 2, '定位可执行文件', '仓库已下载，正在准备运行环境');
   end;
   RepoPath := RepoDirectoryFor(RepoId, Paths);
+  if HasModel then
+  begin
+    if not DownloadModelRange(ModelId, '', Paths, LogFile, 34, 30, False, ModelPath, ModelLog) then
+    begin
+      AppendLog(LogFile, ModelLog);
+      if ProgressCancelled then
+        Outcome.Message := '已取消：' + ModelId
+      else
+        Outcome.Message := '项目已获取，但配套模型下载失败：' + ModelId + '；详情见日志：' + LogFile;
+      Outcome.Log := TailOf(ModelLog, MAX_LOG);
+      Exit(False);
+    end;
+    AppendLog(LogFile, '配套模型已就绪：' + ModelId + ' -> ' + ModelPath);
+  end;
   PythonPrepared := True;
   if DirectoryExists(RepoPath) then
   begin
     if ExePath = '' then
+      PyBase := 68
+    else if HasModel then
       PyBase := 68
     else
       PyBase := 30;
@@ -1889,7 +2136,7 @@ begin
 end;
 
 constructor TZStudioWorker.CreateDemo(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName: string;
-  const Paths: TZStudioPaths; AllowBuild: Boolean);
+  const Paths: TZStudioPaths; AllowBuild: Boolean; const ModelId: string);
 begin
   inherited Create(True);
   FreeOnTerminate := False;
@@ -1901,16 +2148,35 @@ begin
   FGiteeUrl := GiteeUrl;
   FExeRel := ExeRel;
   FExeName := ExeName;
+  FModelId := ModelId;
   FPaths := Paths;
   FAllowBuild := AllowBuild;
   FLogFile := LocalAppDir + 'logs' + PathDelim + 'demo_' + SafeFileComponent(DemoId) + '_' +
     FormatDateTime('yyyymmdd_hhnnss_zzz', Now) + '.log';
-  AppendLog(FLogFile, 'Job demo ' + DemoId);
+  AppendLog(FLogFile, 'Job demo ' + DemoId + ' model=' + ModelId);
+end;
+
+constructor TZStudioWorker.CreateBundle(const RepoId, RepoUrl, GiteeUrl, ModelId: string;
+  const Paths: TZStudioPaths; Force: Boolean);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  InitProgress;
+  FKind := 'bundle';
+  FRepoId := RepoId;
+  FRepoUrl := RepoUrl;
+  FGiteeUrl := GiteeUrl;
+  FModelId := ModelId;
+  FPaths := Paths;
+  FForce := Force;
+  FLogFile := LocalAppDir + 'logs' + PathDelim + 'bundle_' + SafeFileComponent(RepoId) + '_' +
+    FormatDateTime('yyyymmdd_hhnnss_zzz', Now) + '.log';
+  AppendLog(FLogFile, 'Job bundle ' + RepoId + ' model=' + ModelId);
 end;
 
 procedure TZStudioWorker.Execute;
 var
-  RepoPath, Log, ModelPath: string;
+  RepoPath, Log, ModelPath, ModelLog: string;
   DemoOutcome: TJobOutcome;
   Ok: Boolean;
 begin
@@ -1933,6 +2199,38 @@ begin
         end
         else if CancelRequested then
           FOutcome.Message := '已取消：' + FRepoId
+        else
+          FOutcome.Message := '仓库下载失败：' + FRepoId;
+      end
+      else if FKind = 'bundle' then
+      begin
+        GRepoPercentStart := 4;
+        GRepoPercentEnd := 54;
+        BeginProgressStage(1, 4, 0, '下载仓库', '准备获取项目 ' + FRepoId);
+        Ok := EnsureRepoDownloaded(FRepoId, FRepoUrl, FGiteeUrl, FPaths, FForce, FLogFile, RepoPath, Log);
+        if Ok and (Trim(FModelId) <> '') then
+        begin
+          Ok := DownloadModelRange(FModelId, '', FPaths, FLogFile, 58, 38, FForce, ModelPath, ModelLog);
+          Log := TailOf(Log + LineEnding + ModelLog, MAX_LOG);
+        end;
+        FOutcome.Success := Ok;
+        if Trim(FModelId) <> '' then
+          FOutcome.Path := ModelPath
+        else
+          FOutcome.Path := RepoPath;
+        FOutcome.Log := Log;
+        if Ok then
+        begin
+          EmitProgress(100, '项目与配套模型已就绪：' + FRepoId);
+          if Trim(FModelId) <> '' then
+            FOutcome.Message := '项目与配套模型已就绪：' + FRepoId + ' + ' + FModelId
+          else
+            FOutcome.Message := '仓库已就绪：' + FRepoId;
+        end
+        else if CancelRequested then
+          FOutcome.Message := '已取消：' + FRepoId
+        else if Trim(FModelId) <> '' then
+          FOutcome.Message := '项目或配套模型下载失败：' + FRepoId + ' / ' + FModelId
         else
           FOutcome.Message := '仓库下载失败：' + FRepoId;
       end
@@ -1971,7 +2269,7 @@ begin
       end
       else if FKind = 'demo' then
       begin
-        EnsureDemoAndLaunch(FDemoId, FRepoId, FRepoUrl, FGiteeUrl, FExeRel, FExeName, FPaths,
+        EnsureDemoAndLaunch(FDemoId, FRepoId, FRepoUrl, FGiteeUrl, FExeRel, FExeName, FModelId, FPaths,
           FAllowBuild, FLogFile, DemoOutcome);
         FOutcome := DemoOutcome;
         if (not FOutcome.Success) and CancelRequested then

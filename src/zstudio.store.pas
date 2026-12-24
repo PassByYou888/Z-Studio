@@ -100,6 +100,7 @@ type
     function AddJob(const Kind, EntityId: string): Int64;
     procedure FinishJob(JobId: Int64; const Status, Message, Log: string);
     function CountByKind(const Kind: string): Integer;
+    function RecommendedModelForRepo(const RepoId: string): string;
   end;
 
 implementation
@@ -162,7 +163,7 @@ begin
   FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT source FROM knowledge WHERE knowledge.slug=search_index.entity_id),'''') ' +
     'WHERE kind=''knowledge'' AND COALESCE(url,'''')=''''');
   FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''3'')');
-  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.5.0'')');
+  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.6.0'')');
 end;
 
 destructor TZStudioStore.Destroy;
@@ -210,6 +211,59 @@ begin
       Result := Q.ColInt(0)
     else
       Result := 0;
+  finally
+    Q.Free;
+  end;
+end;
+
+function TZStudioStore.RecommendedModelForRepo(const RepoId: string): string;
+var
+  Q: TZStudioQuery;
+  Pref: string;
+  R: string;
+begin
+  Result := '';
+  R := Trim(RepoId);
+  if R = '' then
+    Exit;
+  Pref := '';
+  if SameText(R, 'TTS-LF') then
+    Pref := 'PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-customvoice'
+  else if SameText(R, 'zTTS-Kokoro') then
+    Pref := 'PassByYou888/tts-lf-kokoro'
+  else if SameText(R, 'zASR-SenseVoice') then
+    Pref := 'PassByYou888/SenseVoiceSmall-GGUF'
+  else if SameText(R, 'zASR-Qwen3-ASR') then
+    Pref := 'PassByYou888/Qwen3-ASR-0.6B'
+  else if SameText(R, 'StableDiffusion4P') then
+    Pref := 'PassByYou888/sd-models'
+  else if SameText(R, 'SAM3.Pascal') then
+    Pref := 'PassByYou888/sam3-gguf'
+  else if SameText(R, 'LayaForPascal') then
+    Pref := 'PassByYou888/laya'
+  else if SameText(R, 'CTranslate2-LF') then
+    Pref := 'PassByYou888/ctranslate2-lf-models';
+  if Pref <> '' then
+  begin
+    Q := FDb.Query('SELECT id FROM models WHERE id=? AND lower(COALESCE(visibility,''public''))<>''private'' LIMIT 1');
+    try
+      Q.BindText(Pref);
+      if Q.Step then
+      begin
+        Result := Q.ColText(0);
+        Exit;
+      end;
+    finally
+      Q.Free;
+    end;
+  end;
+  Q := FDb.Query('SELECT id FROM models WHERE project_id=? AND lower(COALESCE(visibility,''public''))<>''private'' ' +
+    'ORDER BY CASE WHEN lower(name) LIKE ''%gguf%'' OR name LIKE ''%0.6B%'' OR lower(name) LIKE ''%nano%'' OR ' +
+    'lower(name) LIKE ''%small%'' THEN 0 ELSE 1 END, downloads DESC, likes DESC, id ASC LIMIT 1');
+  try
+    Q.BindText(R);
+    if Q.Step then
+      Result := Trim(Q.ColText(0));
   finally
     Q.Free;
   end;

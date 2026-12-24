@@ -35,6 +35,13 @@ begin
   Result := SysUtils.FileSearch(FileName, SysUtils.GetEnvironmentVariable('PATH'));
 end;
 
+function FindPreferredExe(const BundledRel, FileName: string): string;
+begin
+  Result := BundledToolPath(BundledRel);
+  if Result = '' then
+    Result := FindPathExe(FileName);
+end;
+
 function ShortExeName(const Path: string): string;
 begin
   if Trim(Path) = '' then
@@ -152,10 +159,10 @@ begin
   FillChar(Result, SizeOf(Result), 0);
   Result.PythonExe := Trim(Paths.PythonExe);
   if (Result.PythonExe = '') or (not FileExists(Result.PythonExe)) then
-    Result.PythonExe := FindPathExe('python.exe');
+    Result.PythonExe := FindPreferredExe('python\python.exe', 'python.exe');
   if (Result.PythonExe = '') or (not FileExists(Result.PythonExe)) then
     Result.PythonExe := FindPathExe('py.exe');
-  Result.GitExe := FindPathExe('git.exe');
+  Result.GitExe := FindPreferredExe('git\cmd\git.exe', 'git.exe');
   Result.CMakeExe := FindPathExe('cmake.exe');
   Result.GppExe := FindPathExe('g++.exe');
   Result.ClangPpExe := FindPathExe('clang++.exe');
@@ -165,10 +172,10 @@ begin
   Result.NinjaExe := FindPathExe('ninja.exe');
   Result.PmmakeExe := Trim(Paths.PmmakeExe);
   if (Result.PmmakeExe = '') or (not FileExists(Result.PmmakeExe)) then
-    Result.PmmakeExe := FindPathExe('pmmake.exe');
+    Result.PmmakeExe := FindPreferredExe('pmmake\pmmake.exe', 'pmmake.exe');
   Result.ModelscopeExe := Trim(Paths.ModelscopeExe);
   if (Result.ModelscopeExe = '') or (not FileExists(Result.ModelscopeExe)) then
-    Result.ModelscopeExe := FindPathExe('modelscope.exe');
+    Result.ModelscopeExe := FindPreferredExe('python\Scripts\modelscope.exe', 'modelscope.exe');
   if FileExists(ManagedModelscopeExe) then
     Result.ManagedModelscopeExe := ManagedModelscopeExe;
   DetectVisualStudio(Result);

@@ -9,7 +9,7 @@ uses
   ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Main, ZStudio.Online;
 
 const
-  ZSTUDIO_VERSION = '2.5.0';
+  ZSTUDIO_VERSION = '2.6.0';
   ZSTUDIO_BUILD = '2026-12-24';
 
 var
@@ -37,6 +37,8 @@ begin
   WriteLn('                                           下载仓库并构建 / 运行代表 Demo');
   WriteLn('  ZStudio.exe --download-model <owner/name> [--include=PATTERN] [--out=FILE]');
   WriteLn('                                           从 ModelScope 下载模型');
+  WriteLn('  ZStudio.exe --download-bundle <repo-id> [--force] [--out=FILE]');
+  WriteLn('                                           从 GitHub/Gitee 下载项目并同时从 ModelScope 下载配套模型');
   WriteLn('  ZStudio.exe --import-kb[=<dir>] [--out=FILE]');
   WriteLn('                                           把本机 Markdown 知识目录导入本机数据库');
   WriteLn('  ZStudio.exe --sync-site [--site-base=URL] [--out=FILE]');
@@ -54,7 +56,9 @@ begin
   WriteLn('  --knowledge-root=<dir> 本地知识 Markdown 目录');
   WriteLn('  --pmmake=<file>       pmmake 可执行文件');
   WriteLn('  --modelscope=<file>   modelscope 可执行文件');
-  WriteLn('  --python=<file>       Python 解释器（默认从 PATH 查找）');
+  WriteLn('  --python=<file>       Python 解释器（默认优先使用内嵌 tools\python）');
+  WriteLn('  --tools-dir=<dir>     便携工具目录（内含 git/curl/7zip/python/pmmake）');
+  WriteLn('  --source=github|gitee 下载源优先级（默认读取本机已保存设置）');
   WriteLn('  --site-base=<url>     站点数据源地址（默认 https://zpascal.net）');
   WriteLn('  --out=<file>          把 JSON 结果写入文件');
   WriteLn('  --version             显示版本');
@@ -277,6 +281,17 @@ begin
       end;
       GOptions.Target := Value;
     end
+    else if Arg = '--download-bundle' then
+    begin
+      SetMode(zmDownloadBundle);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
+      begin
+        ParseErrorText := '--download-bundle requires a repo id';
+        Exit(False);
+      end;
+      GOptions.Target := Value;
+    end
     else if Arg = '--no-build' then
       GOptions.AllowBuild := False
     else if Arg = '--allow-build' then
@@ -315,6 +330,10 @@ begin
       GOptions.ModelscopeOverride := NextValue
     else if Arg = '--python' then
       GOptions.PythonOverride := NextValue
+    else if Arg = '--tools-dir' then
+      GOptions.ToolsOverride := NextValue
+    else if Arg = '--source' then
+      GOptions.Source := NextValue
     else
     begin
       EqPos := Pos('=', Arg);
@@ -340,6 +359,10 @@ begin
           GOptions.ModelscopeOverride := Value
         else if Key = '--python' then
           GOptions.PythonOverride := Value
+        else if Key = '--tools-dir' then
+          GOptions.ToolsOverride := Value
+        else if Key = '--source' then
+          GOptions.Source := Value
         else if Key = '--out' then
           GOptions.OutFile := Value
         else if Key = '--site-base' then
@@ -384,6 +407,11 @@ begin
         else if Key = '--download-model' then
         begin
           SetMode(zmDownloadModel);
+          GOptions.Target := Value;
+        end
+        else if Key = '--download-bundle' then
+        begin
+          SetMode(zmDownloadBundle);
           GOptions.Target := Value;
         end
         else if Key = '--import-kb' then
@@ -444,6 +472,7 @@ var
   ImgPath: string;
   Ok: Boolean;
   EnvInfo: TZStudioEnvInfo;
+  ToolsObj: TJSONObject;
 begin
   Result := 1;
   if not OpenStore(Store, 'check') then
@@ -509,6 +538,16 @@ begin
       DemoObj.Add('msbuild_found', (EnvInfo.MSBuildExe <> '') and FileExists(EnvInfo.MSBuildExe));
       DemoObj.Add('managed_modelscope_found', FileExists(ManagedModelscopeExe));
       Obj.Add('environment', DemoObj);
+      ToolsObj := TJSONObject.Create;
+      ToolsObj.Add('tools_dir', StrToU8(Paths.ToolsDir));
+      ToolsObj.Add('git_bundled', BundledToolPath('git\cmd\git.exe') <> '');
+      ToolsObj.Add('curl_bundled', BundledToolPath('curl\bin\curl.exe') <> '');
+      ToolsObj.Add('sevenzip_bundled', BundledToolPath('7zip\7z.exe') <> '');
+      ToolsObj.Add('python_bundled', BundledToolPath('python\python.exe') <> '');
+      ToolsObj.Add('pmmake_bundled', BundledToolPath('pmmake\pmmake.exe') <> '');
+      ToolsObj.Add('download_source', StrToU8(GDownloadSource));
+      ToolsObj.Add('bundle_model_example', StrToU8(Store.RecommendedModelForRepo('TTS-LF')));
+      Obj.Add('tools', ToolsObj);
       EmitJson(Obj, GOptions.OutFile);
       if Ok then
         Result := 0
@@ -834,7 +873,7 @@ var
   Store: TZStudioStore;
   Paths: TZStudioPaths;
   Repo, Demo: TSearchItem;
-  LogFile, RepoPath, Log, BuildLog, DemoId, RepoId: string;
+  LogFile, RepoPath, Log, BuildLog, DemoId, RepoId, ModelId: string;
   Ok, BuildOk, LaunchOk, HasPrimary: Boolean;
   Outcome: TJobOutcome;
   Obj: TJSONObject;
@@ -879,8 +918,11 @@ begin
             begin
               HasPrimary := True;
               try
+                ModelId := '';
+                if Demo.RequiresLocalService or (Pos('模型', Demo.Dependencies) > 0) then
+                  ModelId := Store.RecommendedModelForRepo(Demo.RepoId);
                 LaunchOk := EnsureDemoAndLaunch(Demo.Id, Demo.RepoId, Demo.Url, Demo.GiteeUrl,
-                  Demo.ExeRel, Demo.ExeName, Paths, GOptions.AllowBuild, LogFile, Outcome);
+                  Demo.ExeRel, Demo.ExeName, ModelId, Paths, GOptions.AllowBuild, LogFile, Outcome);
                 Obj.Add('launch_success', LaunchOk);
                 Obj.Add('launch_message', StrToU8(Outcome.Message));
                 Obj.Add('launch_path', StrToU8(Outcome.Path));
@@ -973,6 +1015,81 @@ begin
       Result := 0
     else
       Result := 1;
+  finally
+    Store.Free;
+  end;
+end;
+
+function RunDownloadBundle: Integer;
+var
+  Store: TZStudioStore;
+  Paths: TZStudioPaths;
+  Repo: TSearchItem;
+  LogFile, RepoPath, ModelPath, Log, ModelLog, ModelId, Combined: string;
+  Ok: Boolean;
+  Obj: TJSONObject;
+begin
+  Result := 1;
+  if not OpenStore(Store, 'download-bundle') then
+    Exit;
+  try
+    Repo := Store.GetItem('repo', GOptions.Target);
+    if Repo = nil then
+    begin
+      EmitError('download-bundle', 'unknown_repo', 'repo not found in database: ' + GOptions.Target, GOptions.OutFile);
+      Exit(2);
+    end;
+    try
+      Paths := ResolvePaths(GOptions);
+      ModelId := Store.RecommendedModelForRepo(Repo.Id);
+      LogFile := NewLogFile('download-bundle', Repo.Id);
+      AppendLog(LogFile, '=== Z-Studio download-bundle ' + Repo.Id + ' model=' + ModelId + ' ===');
+      Ok := EnsureRepoDownloaded(Repo.Id, Repo.Url, Repo.GiteeUrl, Paths, GOptions.Force, LogFile, RepoPath, Log);
+      if Ok then
+      begin
+        Store.SetLocalState('repo', Repo.Id, 'installed', RepoPath, 'download-bundle');
+        if ModelId <> '' then
+        begin
+          Ok := DownloadModelRange(ModelId, GOptions.IncludePattern, Paths, LogFile, 4, 92, GOptions.Force, ModelPath, ModelLog);
+          Combined := LogTail(Log + LineEnding + ModelLog, 20000);
+          if Ok then
+            Store.SetLocalState('model', ModelId, 'downloaded', ModelPath, 'download-bundle');
+        end
+        else
+        begin
+          ModelPath := '';
+          Combined := Log;
+        end;
+      end
+      else
+      begin
+        ModelPath := '';
+        Combined := Log;
+      end;
+      Obj := TJSONObject.Create;
+      try
+        Obj.Add('ok', Ok);
+        Obj.Add('command', 'download-bundle');
+        Obj.Add('repo_id', StrToU8(Repo.Id));
+        Obj.Add('repo_path', StrToU8(RepoPath));
+        Obj.Add('model_id', StrToU8(ModelId));
+        Obj.Add('model_path', StrToU8(ModelPath));
+        Obj.Add('download_source', StrToU8(GDownloadSource));
+        Obj.Add('log_file', StrToU8(LogFile));
+        Obj.Add('log_tail', StrToU8(Copy(LastNonEmptyLine(Combined), 1, 600)));
+        if not Ok then
+          Obj.Add('error', 'bundle_download_failed');
+        EmitJson(Obj, GOptions.OutFile);
+      finally
+        Obj.Free;
+      end;
+      if Ok then
+        Result := 0
+      else
+        Result := 1;
+    finally
+      Repo.Free;
+    end;
   finally
     Store.Free;
   end;
@@ -1081,6 +1198,11 @@ begin
     Halt(0);
   end;
 
+  if Trim(GOptions.Source) <> '' then
+    GDownloadSource := NormalizeSourceName(GOptions.Source)
+  else
+    GDownloadSource := LoadDownloadSource;
+
   case GOptions.Mode of
     zmCheck:
       begin
@@ -1128,6 +1250,11 @@ begin
         ExitCode := RunDownloadModel;
         Halt(ExitCode);
       end;
+    zmDownloadBundle:
+      begin
+        ExitCode := RunDownloadBundle;
+        Halt(ExitCode);
+      end;
     zmImportKb:
       begin
         ExitCode := RunImportKb;
@@ -1143,7 +1270,7 @@ begin
   RequireDerivedFormResource := False;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.5';
+  Application.Title := 'Z-Studio 2.6';
   Application.CreateForm(TZStudioMainForm, frmMain);
   Application.Run;
   if GOptions.Mode = zmSmoke then

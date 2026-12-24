@@ -211,7 +211,7 @@ begin
   Conn := nil;
   Req := nil;
   try
-    Agent := WideFromUtf8('Z-Studio/2.5 (+https://zpascal.net)');
+    Agent := WideFromUtf8('Z-Studio/2.6 (+https://zpascal.net)');
     { WINHTTP_ACCESS_TYPE_DEFAULT_PROXY = 0 }
     Session := GWinHttpOpen(PWideChar(Agent), 0, nil, nil, 0);
     if Session = nil then
