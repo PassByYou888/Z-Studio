@@ -1,8 +1,8 @@
-# Z-Studio 2.2
+# Z-Studio 2.3
 
 > 中文版：[README.md](README.md) | English version: [README_en.md](README_en.md)
 
-**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.2 带来全自绘深色界面、后台任务进度条与可取消下载。MIT 许可证。**
+**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.3 在 2.2 全自绘深色界面与后台进度基础上，加入 Python / C++ / ModelScope 运行环境诊断、一键准备与自动引导。MIT 许可证。**
 
 ## 这个工具解决什么问题
 
@@ -12,7 +12,7 @@
 - 站点最新项目与更新动态已进入同一数据库与搜索索引；桌面端可通过 WinHTTP 在线同步，也可由维护脚本抓取后重建种子库。
 - 公开种子库只保存公开安全内容与相对路径；本机路径、任务日志与导入内容写入用户目录 `%LOCALAPPDATA%\ZStudio\`。
 
-## 2.2 能力范围
+## 2.3 能力范围
 
 - 数据库：SQLite Schema 3，默认从种子库复制到 `%LOCALAPPDATA%\ZStudio\zstudio.db`；已有 Schema 2 本机库打开时原地迁移到 Schema 3，保留本机状态与导入知识；Windows 使用系统自带的 `winsqlite3.dll`，缺失时回退 `sqlite3.dll`。
 - 公开数据规模：仓库 81 个、Demo 935 个、ModelScope 模型 77 个、公开知识 95 条、站点项目 21 个、更新动态 43 条；其中 6 个精选 Demo 附带来自真实运行界面的截图。
@@ -20,12 +20,15 @@
 - 主界面：深色 Aurora 自绘界面，包含品牌区、6 个 KPI 统计卡、搜索框、7 个类型筛选 chip、分类下拉、发现列表、结构化详情卡、底部状态栏、设置弹层与 Toast；不使用标准 LCL 可视控件，详见 [docs/UI_DESIGN.md](docs/UI_DESIGN.md)。
 - 后台任务与进度：下载、构建、启动均在后台线程执行，界面不卡顿；任务中心显示阶段、详情、耗时、百分比与渐变进度条，支持安全取消（模型下载保留已下载分片以便续传）。
 - 站点同步：主界面“同步站点”按钮与命令行 `--sync-site` 通过 Windows 自带 `winhttp.dll` 拉取 `https://zpascal.net/api/site/projects.json` 与 `updates.json`，在一个事务内替换站点项目与更新动态并刷新搜索索引；`tools/sync_site.py` 可在维护时抓取到 `data/seed/`。
-- 演示 Demo：一键运行本机已有可执行文件；缺失时后台任务下载仓库并在本机 Demo 根、已下载仓库目录中查找，必要时调用 `pmmake` 构建。
-- 开源仓库：一键下载或更新，优先 `git clone --depth 1`，失败时回退 GitHub / Gitee ZIP 下载与解压；有 `pmmake.pms` 时可执行 Release 构建；有代表 Demo 时可运行代表 Demo。
-- ModelScope 模型：按 `owner/name` 一键下载到本机模型目录，支持 `--include` 过滤；私有仓提示需要本机 ModelScope 登录态。
+- Python 运行环境：自动探测 `python.exe` / `py.exe`（可显式指定 `--python`、`ZSTUDIO_PYTHON` 或设置页路径）；仓库根目录或一层子目录存在 `requirements.txt`、`pyproject.toml`、`setup.py` 时，在项目内创建 `.venv` 并执行 `pip install`，成功后写入 `.venv/.zstudio-ready` 指纹缓存，下次未变化自动跳过。
+- C++ 运行环境：自动探测 CMake、Visual Studio 的 `cl.exe` / MSBuild / VS 生成器、g++、clang++、MinGW Make 与 Ninja；有 `CMakeLists.txt` 的仓库自动选择 Visual Studio 生成器、MinGW Makefiles 或 Ninja 构建，生成目录位于 `build\zstudio-vs|zstudio-mingw|zstudio-ninja`，同时支持 MSBuild 与 Make。
+- ModelScope 环境：检测已有 `modelscope` CLI；缺失时自动用基础 Python 创建托管虚拟环境 `%LOCALAPPDATA%\ZStudio\tools\modelscope-venv` 并安装 `modelscope`，模型下载与 `--prepare-env` 均走该托管环境。
+- 演示 Demo：一键运行本机已有可执行文件；缺失时后台任务下载仓库并在本机 Demo 根、已下载仓库目录中查找，必要时准备 Python 环境并调用 `pmmake`、CMake、MSBuild 或 Make 构建。
+- 开源仓库：一键下载或更新，优先 `git clone --depth 1`，失败时回退 GitHub / Gitee ZIP 下载与解压；构建前自动准备 Python 依赖；C++ 仓库按 CMake / MSBuild / Make 路径构建；有代表 Demo 时可运行代表 Demo。
+- ModelScope 模型：按 `owner/name` 一键下载到本机模型目录，支持 `--include` 过滤；私有仓提示需要本机 ModelScope 登录态；缺少 CLI 时自动引导托管环境。
 - 知识：内置 12 篇使用指南、每个有代码仓库的摘要页与模型任务清单；支持导入用户本地 Markdown 目录到本机数据库副本，不影响公开种子库。
-- 设置：点击右上角设置按钮打开窗口内自绘设置层，可配置 Demo 根目录、仓库下载目录、模型目录、本地知识目录、`pmmake` 与 `modelscope` 路径，保存到 `%LOCALAPPDATA%\ZStudio\settings.ini`。
-- 命令行：`--check`、`--list`、`--search`、`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--import-kb`、`--sync-site`、`--smoke`，全部输出机器可读 JSON（推荐 `--out=<file>`）。
+- 设置：点击右上角设置按钮打开窗口内自绘设置层，可配置 Demo 根目录、仓库下载目录、模型目录、本地知识目录、`pmmake`、`modelscope` 与 Python 可执行文件路径，内置 Python / C++ / ModelScope 三行环境诊断与“准备模型环境”按钮，保存到 `%LOCALAPPDATA%\ZStudio\settings.ini`。
+- 命令行：`--check`、`--check-env`、`--prepare-env`、`--list`、`--search`、`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--import-kb`、`--sync-site`、`--smoke`，全部输出机器可读 JSON（推荐 `--out=<file>`）。
 
 ## 仓库结构
 
@@ -33,7 +36,8 @@
 - `src/zstudio.db.pas` — SQLite 动态加载与查询封装。
 - `src/zstudio.store.pas` — 数据库检索、详情读取、站点数据替换、本机状态、任务记录与知识导入。
 - `src/zstudio.online.pas` — 基于 WinHTTP 的站点项目与更新动态抓取单元。
-- `src/zstudio.engine.pas` — 仓库下载、模型下载、构建、Demo 定位/启动与后台任务线程，含进度快照与取消控制。
+- `src/zstudio.env.pas` — Python、CMake、C++ 编译器、MSBuild、Make 与 ModelScope 环境探测单元。
+- `src/zstudio.engine.pas` — 仓库下载、Python venv / pip 准备、CMake / MSBuild / Make 构建、ModelScope 托管环境引导、模型下载、Demo 定位/启动与后台任务线程，含进度快照与取消控制。
 - `src/zstudio.gdiplus.pas` — GDI+ 扁平 API 声明（Graphics / Brush / Pen / Path / Font / StringFormat / Image）。
 - `src/zstudio.render.pas` — `TZSurface` 双缓冲抗锯齿矢量渲染层（渐变、圆角、文本排版、图片、滚动裁剪）。
 - `src/zstudio.main.pas` — 单 `TForm` 全自绘主界面：Header、检索、列表、详情、任务中心、设置层与 Toast。
@@ -43,7 +47,7 @@
 - `tools/sync_site.py` — 从 zpascal.net 站点 API 抓取站点项目与更新动态，写入 `data/seed/`。
 - `tools/build_db.py` — 把种子 JSON 编译为 `data/zstudio.db` 的构建脚本。
 - `assets/` — 6 张来自真实运行界面的 Demo 截图。
-- `docs/` — 使用说明、验收记录、界面设计说明（自绘例外理由）与 Z-Studio 自身 6 张界面截图。
+- `docs/` — 使用说明、验收记录、界面设计说明（自绘例外理由）与 Z-Studio 自身 7 张界面截图（含设置与环境诊断页）。
 - `pmmake.pms` — PascalMake 工程定义，用于生成与矫正 Lazarus 工程并执行真实编译。
 - `LICENSE` — MIT 许可证；`.gitignore` 排除构建输出、临时单元、日志与本地配置。
 
@@ -86,9 +90,10 @@ bin/ZStudio.exe
 - 次级按钮随类型变化：Demo 为“仅下载仓库”，仓库为“运行代表 Demo”，模型为“复制命令”，知识为“复制链接”，站点项目为“复制项目链接”，更新动态为“复制摘要”；“打开目录”用于打开本机已存在的 Demo、仓库或模型目录；“打开链接”按类型打开仓库、模型页、来源或原文。
 - 顶部“同步站点”按钮会通过 WinHTTP 拉取最新站点项目与更新动态，完成后刷新统计、分类与列表并尽量保留当前选中项。
 - 下载、构建、定位与启动都在后台线程执行；任务中心显示阶段、详情、耗时、百分比、进度条和取消按钮，完成后自动刷新本机状态。
-- “设置”打开窗口内自绘设置层，可修改本机路径；解析优先级为命令行参数高于环境变量，高于设置文件，高于默认目录。
-- 默认目录：仓库 `%LOCALAPPDATA%\ZStudio\repos`，模型 `%LOCALAPPDATA%\ZStudio\models`，日志 `%LOCALAPPDATA%\ZStudio\logs`。
-- 环境变量：`ZSTUDIO_DEMO_ROOT`、`ZSTUDIO_INSTALL_ROOT`、`ZSTUDIO_MODELS_ROOT`、`ZSTUDIO_KNOWLEDGE_ROOT`、`ZSTUDIO_PMMAKE`、`ZSTUDIO_MODELSCOPE`。
+- “设置”打开窗口内自绘设置层，可修改本机路径与工具路径；解析优先级为命令行参数高于环境变量，高于设置文件，高于默认目录。设置层下方实时显示 Python、C++、ModelScope 状态，“准备模型环境”按钮在后台创建托管 ModelScope 虚拟环境。
+- 默认目录：仓库 `%LOCALAPPDATA%\ZStudio\repos`，模型 `%LOCALAPPDATA%\ZStudio\models`，日志 `%LOCALAPPDATA%\ZStudio\logs`，托管工具 `%LOCALAPPDATA%\ZStudio\tools\modelscope-venv`。
+- Python 环境：仓库内出现 `requirements.txt`、`pyproject.toml` 或 `setup.py` 时，一键运行 Demo / 构建仓库会在后台创建 `.venv` 并安装依赖，不改动系统 Python；模型下载缺失 CLI 时自动用基础 Python 创建托管 ModelScope 环境。
+- 环境变量：`ZSTUDIO_DEMO_ROOT`、`ZSTUDIO_INSTALL_ROOT`、`ZSTUDIO_MODELS_ROOT`、`ZSTUDIO_KNOWLEDGE_ROOT`、`ZSTUDIO_PMMAKE`、`ZSTUDIO_MODELSCOPE`、`ZSTUDIO_PYTHON`。
 
 ### 本机精选 Demo 相对路径
 
@@ -105,6 +110,9 @@ bin/ZStudio.exe
 
 ```powershell
 bin/ZStudio.exe --check --out=check.json
+bin/ZStudio.exe --check-env --python="<PythonDir>\python.exe" --out=env.json
+bin/ZStudio.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
+bin/ZStudio.exe --prepare-env --target=modelscope --out=modelscope-env.json
 bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json
 bin/ZStudio.exe --search "语音" --out=search.json
 bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
@@ -117,7 +125,9 @@ bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.js
 bin/ZStudio.exe --version
 ```
 
-- `--check`：检查数据库计数、Schema 版本、站点项目与更新动态数量、截图资产与本机工具；`ok=true` 退出码 0。
+- `--check`：检查数据库计数、Schema 版本、站点项目与更新动态数量、截图资产与本机工具（含 Python、CMake、C++ 编译器、MSBuild、托管 ModelScope）；`ok=true` 退出码 0。
+- `--check-env`：输出环境诊断 JSON，包含 Python、git、cmake、C++ 编译器、MSBuild、Make、Ninja、`pmmake`、系统与托管 ModelScope 状态。
+- `--prepare-env [--target=<repo-id|dir|modelscope>]`：为目标仓库或目录创建 `.venv` 并安装 Python 依赖，或构建 C++ 工程，或准备托管 ModelScope 虚拟环境；未指定目标时只做环境自检与 ModelScope 引导。
 - `--list`：按 `--kind`、`--category` 列出数据库条目，支持 `--limit`。
 - `--search <query>`：统一检索并返回命中条目，支持 `--kind`、`--category`；条目带 `url` 字段。
 - `--launch <demo-id>`：启动本机已有 Demo 并返回 PID；Demo 不在数据库返回退出码 2，本机找不到可执行文件返回退出码 3。
@@ -126,20 +136,21 @@ bin/ZStudio.exe --version
 - `--download-model <owner/name>`：调用 ModelScope CLI 下载模型，支持 `--include=PATTERN` 过滤。
 - `--import-kb`：把本机 Markdown 目录导入本机数据库；既可 `--import-kb=<dir>`，也可先用设置配置知识目录。
 - `--sync-site`：通过 WinHTTP 在线同步站点项目与更新动态到本机数据库；`--site-base=<url>` 可覆盖默认站点地址 `https://zpascal.net`。
-- `--smoke`：以 GUI 模式启动，验证计数、搜索“语音”筛出演示、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情，并保存 6 张真实客户区截图；全部通过退出码 0。
-- 通用参数：`--db=<file>`、`--seed-db=<file>`、`--reset-db`、`--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`、`--pmmake=<file>`、`--modelscope=<file>`、`--site-base=<url>`、`--out=<file>`、`--shot-dir=<dir>`、`--version`、`--help`。
+- `--smoke`：以 GUI 模式启动，验证计数、搜索“语音”筛出演示、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情与设置页，并保存 7 张真实客户区截图；全部通过退出码 0。
+- 通用参数：`--db=<file>`、`--seed-db=<file>`、`--reset-db`、`--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`、`--pmmake=<file>`、`--modelscope=<file>`、`--python=<file>`、`--target=<repo-id|dir|modelscope>`、`--site-base=<url>`、`--out=<file>`、`--shot-dir=<dir>`、`--version`、`--help`。
 - Windows GUI 子系统下直接管道捕获 stdout 可能为空；脚本集成请始终使用 `--out=<file>`。
 
 ## 验证状态与边界
 
-- 已验证环境：Windows，Lazarus 4.8，FPC 3.2.2；`pmmake.pms` 生成 `.lpi` 后 Release 构建通过，0 失败。
-- 已验证数据：`--check` 返回仓库 81、Demo 935、模型 77、知识 95、站点项目 21、更新动态 43、精选 Demo 6、精选截图 6，全部通过。
+- 已验证环境：Windows，Lazarus 4.8，FPC 3.2.2；`pmmake.pms` 生成 `.lpi` 后 Release 构建通过，0 warnings、0 failures。
+- 已验证数据：`--check` 返回仓库 81、Demo 935、模型 77、知识 95、站点项目 21、更新动态 43、精选 Demo 6、精选截图 6，`version=2.3.0`，全部通过。
 - 已验证在线同步：`--sync-site` 在全新临时库与 Schema 2 旧库上均同步成功，旧库原地迁移到 Schema 3 并保留本机数据；同步结果与站点公开数据一致，均为 21 个项目、43 条更新。
-- 已验证界面：2.2 的 `--smoke` 退出码 0，默认列表显示 300 条，演示分类搜索“语音”命中 11 条，Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情均打开，生成 6 张 1280×860 真实自绘界面截图；`ok=true`、`errors=[]`。
-- 已验证执行链：`--download-repo Z-Opus` 下载成功；`--run-repo zExpression` 真实下载并构建 10 个项目（9 个 lpi 加 1 个 dproj）全部成功；`--download-model PassByYou888/tts-lf-kokoro --include README.md` 下载成功；`--launch chart-overview` 启动成功且进程存活；`--import-kb` 导入本地 Markdown 后检索命中（以上执行链在 2.0 验收中实测；2.1 未改动引擎实现，2.2 仅增加进度快照、进度扫描与取消控制，不改变原有命令参数与执行路径）。
+- 已验证界面：2.3 的 `--smoke` 退出码 0，默认列表显示 300 条，演示分类搜索“语音”命中 11 条，Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情与设置页均打开，生成 7 张 1280×860 真实自绘界面截图（含设置与环境诊断页）；`ok=true`、`errors=[]`。
+- 已验证运行环境（2.3）：`--check-env` 检测到 Python、git、cmake、g++、clang++、MSVC `cl.exe`、MSBuild、mingw32-make、系统 ModelScope 与托管 ModelScope；`--prepare-env` 在 Python 探针仓库创建 `.venv` 并成功安装 `six==1.16.0`（二次运行命中指纹缓存）；在 CMake 探针仓库用 Visual Studio 17 2022 生成器构建并产出可运行 exe；清空系统 `modelscope` 后可自动创建托管 venv、安装 `modelscope 1.40.3` 与 `modelscope-hub 0.7.3`，并通过托管环境成功执行 `--download-model Qwen/Qwen2.5-0.5B-Instruct --include=config.json`。
+- 已验证执行链：`--download-repo Z-Opus` 下载成功；`--run-repo zExpression` 真实下载并构建 10 个项目（9 个 lpi 加 1 个 dproj）全部成功；`--download-model PassByYou888/tts-lf-kokoro --include README.md` 下载成功；`--launch chart-overview` 启动成功且进程存活；`--import-kb` 导入本地 Markdown 后检索命中（以上执行链在 2.0 验收中实测；2.1 未改动引擎实现，2.2 增加进度快照、进度扫描与取消控制，2.3 在构建与模型下载前增加环境准备，不改变既有命令参数）。
 - 未验证平台：未在 macOS / Linux 实跑，未做 Delphi 兼容构建；当前只承诺已实测的 Windows LCL 路径。
-- 未包含能力：不自动安装 git、pmmake、ModelScope CLI 或 Python 依赖；不自动启动 TTS / ASR / Caption 本地模型服务；不做自动更新与安装器。
-- 真实边界：需要本地服务的 Demo 会在详情和登记状态中标记，Z-Studio 只负责唤起与提示；模型下载依赖本机 `modelscope` 登录态与网络；私有模型仓需要相应权限；站点同步依赖网络与 zpascal.net 公开 API，离线时仍可使用数据库已有内容。
+- 未包含能力：不自动安装 Python 解释器、git、Visual Studio / CMake / MinGW 工具链，也不自动启动 TTS / ASR / Caption 本地模型服务；不做自动更新与安装器。
+- 真实边界：Python 依赖安装与 C++ 构建需要本机已有可用的 Python / pip、CMake / Visual Studio 或 MinGW 等工具链；模型下载依赖网络与 ModelScope 登录态（私有仓需要相应权限）；设置页若 PATH 中 Python 指向非系统环境，可手动指定 `python.exe` 路径或使用 `--python`；站点同步依赖网络与 zpascal.net 公开 API，离线时仍可使用数据库已有内容。
 - 本项目是开源桌面启动器与公开数据种子，不包含各仓库完整实现与模型权重；Demo 细节以各自 GitHub 仓库的 README 与许可证为准。
 
 ## 许可证
@@ -153,7 +164,7 @@ MIT 许可证，详见根目录 [LICENSE](LICENSE)。按“现状”提供，无
 - 工程层：`pmmake.pms` 生成 `src/zstudio.lpi`，Release 模式真实编译；不手写绝对路径。
 - 数据层：SQLite Schema 3 种子库 3,575,808 字节，外加 7 份公开种子 JSON；6 张真实 Demo 截图资产。
 - 测试层：`--check`、`--list`、`--search`、`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--import-kb`、`--sync-site`、`--smoke` 与自动界面截图断言。
-- 代码规模：Pascal 单元 9 个合计约 8,522 行，主程序入口 `zstudio.lpr` 约 929 行；无 `.lfm` 窗体文件；Python 维护脚本 3 个合计约 1,432 行。
+- 代码规模：Pascal 单元 10 个合计约 9,617 行，主程序入口 `zstudio.lpr` 约 1,156 行；无 `.lfm` 窗体文件；Python 维护脚本 3 个合计约 1,432 行。
 - 以上规模为当前仓库文本统计，随数据体系与执行引擎扩展会继续增长。
 
 ## 界面截图
@@ -182,7 +193,11 @@ Demo 详情：Z-Chart Overview 的真实截图、问题、场景、输入输出�
 
 ![Z-Studio 站点项目](docs/screenshots/zstudio_site.png)
 
-以上 6 张截图均由 Z-Studio 的 `--smoke` 流程从真实运行窗口采集，不是设计稿或概念图；公开截图不包含本机盘符路径。
+设置与环境诊断：可配置 7 项本机路径，实时显示 Python、C++、ModelScope 状态，并提供一键“准备模型环境”。
+
+![Z-Studio 设置与环境诊断](docs/screenshots/zstudio_settings.png)
+
+以上 7 张截图均由 Z-Studio 的 `--smoke` 流程从真实运行窗口采集，不是设计稿或概念图；公开截图不包含本机盘符路径。
 
 ## 关于作者
 

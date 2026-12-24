@@ -1,8 +1,8 @@
-# Z-Studio 2.2
+# Z-Studio 2.3
 
 > English version: [README_en.md](README_en.md) | 中文版：[README.md](README.md)
 
-**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository download, one-click model download, demo launch, knowledge lookup, local Markdown import, and online site-data sync. Version 2.2 brings a fully self-drawn dark interface, background task progress, and cancellable downloads. MIT license.**
+**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository download, one-click model download, demo launch, Python dependency preparation, C++ toolchain builds, knowledge lookup, local Markdown import, and online site-data sync. Building on the self-drawn dark interface and background progress in 2.2, version 2.3 adds Python / C++ / ModelScope environment diagnostics, one-click preparation, and automatic bootstrap. MIT license.**
 
 ## What this tool solves
 
@@ -12,7 +12,7 @@
 - The latest site projects and updates live in the same database and search index. The desktop app can sync them online through WinHTTP, and maintenance scripts can fetch them and rebuild the seed database.
 - The public seed database stores only public-safe content and relative paths. Local paths, job logs, and imported knowledge live under `%LOCALAPPDATA%\ZStudio\`.
 
-## What version 2.2 covers
+## What version 2.3 covers
 
 - Database: SQLite schema 3, copied from the seed database to `%LOCALAPPDATA%\ZStudio\zstudio.db` on first run. Existing schema 2 local databases migrate in place to schema 3 on open while keeping local state and imported knowledge. On Windows it loads the system `winsqlite3.dll` and falls back to `sqlite3.dll` when missing.
 - Public data volume: 81 repositories, 935 demos, 77 ModelScope models, 95 public knowledge entries, 21 site projects, and 43 updates. Six featured demos include real screenshots captured from their running interfaces.
@@ -20,12 +20,15 @@
 - Main window: a dark Aurora self-drawn interface with brand header, 6 KPI cards, search box, 7 kind filter chips, category dropdown, discovery list, structured detail card, status bar, settings overlay, and toasts. It creates no standard LCL visual controls; see [docs/UI_DESIGN.md](docs/UI_DESIGN.md) for the documented custom-drawn exception.
 - Background tasks and progress: downloads, builds, and launches run on a background thread without freezing the UI. The task center shows stage, detail, elapsed time, percentage, and a gradient progress bar, and supports safe cancellation (partial model files are kept for resume).
 - Site sync: the “同步站点” button and the `--sync-site` command use the Windows built-in `winhttp.dll` to fetch `https://zpascal.net/api/site/projects.json` and `updates.json`, replace site projects and updates in one transaction, and refresh the search index. `tools/sync_site.py` fetches the same data into `data/seed/` for maintenance.
-- Demo launch: launches a local executable immediately when present; otherwise a background job downloads the repository, locates the executable in the local demo root or downloaded repo, and calls `pmmake` to build when needed.
-- Repository download: one-click download or update, preferring `git clone --depth 1` and falling back to GitHub / Gitee ZIP download and extraction. Repos with `pmmake.pms` can run a Release build; repos with a primary demo can launch it.
-- ModelScope models: one-click download by `owner/name` into the local model directory, with optional `--include` filtering. Private repos require a local ModelScope login.
+- Python environment: detects `python.exe` / `py.exe` (override via `--python`, `ZSTUDIO_PYTHON`, or the settings field). When a repository root or one-level subdirectory contains `requirements.txt`, `pyproject.toml`, or `setup.py`, Z-Studio creates a project-local `.venv` and runs `pip install`, then writes a `.venv/.zstudio-ready` fingerprint cache so unchanged runs are skipped automatically.
+- C++ environment: detects CMake, Visual Studio `cl.exe` / MSBuild / VS generators, g++, clang++, MinGW Make, and Ninja. Repositories with `CMakeLists.txt` build via Visual Studio, MinGW Makefiles, or Ninja into `build\zstudio-vs|zstudio-mingw|zstudio-ninja`; MSBuild and Make are also supported.
+- ModelScope environment: detects an existing `modelscope` CLI; when missing, automatically creates a managed virtual environment at `%LOCALAPPDATA%\ZStudio\tools\modelscope-venv` with the base Python and installs `modelscope`. Model downloads and `--prepare-env` use that managed environment.
+- Demo launch: launches a local executable immediately when present; otherwise a background job downloads the repository, locates the executable in the local demo root or downloaded repo, prepares the Python environment when needed, and builds via `pmmake`, CMake, MSBuild, or Make.
+- Repository download: one-click download or update, preferring `git clone --depth 1` and falling back to GitHub / Gitee ZIP download and extraction. Python dependencies are prepared before building; C++ repos build through CMake / MSBuild / Make; repos with a primary demo can launch it.
+- ModelScope models: one-click download by `owner/name` into the local model directory, with optional `--include` filtering. Private repos require a local ModelScope login; a missing CLI triggers automatic managed-environment bootstrap.
 - Knowledge: 12 built-in guides, one summary page per code repository, and task-based model lists. Users can import their own Markdown directory into the local database copy without touching the public seed.
-- Settings: the top-right settings button opens an in-window self-drawn overlay to configure the demo root, repository directory, model directory, local knowledge directory, `pmmake`, and `modelscope` paths; saved to `%LOCALAPPDATA%\ZStudio\settings.ini`.
-- CLI: `--check`, `--list`, `--search`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--import-kb`, `--sync-site`, and `--smoke`, all emitting machine-readable JSON (prefer `--out=<file>`).
+- Settings: the top-right settings button opens an in-window self-drawn overlay to configure the demo root, repository directory, model directory, local knowledge directory, `pmmake`, `modelscope`, and Python executable paths. It includes Python / C++ / ModelScope diagnostics and a “准备模型环境” button; saved to `%LOCALAPPDATA%\ZStudio\settings.ini`.
+- CLI: `--check`, `--check-env`, `--prepare-env`, `--list`, `--search`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--import-kb`, `--sync-site`, and `--smoke`, all emitting machine-readable JSON (prefer `--out=<file>`).
 
 ## Repository layout
 
@@ -33,7 +36,8 @@
 - `src/zstudio.db.pas` — dynamic SQLite loading and query wrapper.
 - `src/zstudio.store.pas` — database search, detail lookup, site-data replacement, local state, job records, and knowledge import.
 - `src/zstudio.online.pas` — WinHTTP fetcher for site projects and updates.
-- `src/zstudio.engine.pas` — repository download, model download, build, demo resolution/launch, background worker thread, progress snapshots, and cancellation.
+- `src/zstudio.env.pas` — environment detection for Python, CMake, C++ compilers, MSBuild, Make, and ModelScope.
+- `src/zstudio.engine.pas` — repository download, Python venv / pip preparation, CMake / MSBuild / Make builds, ModelScope managed bootstrap, model download, demo resolution/launch, background worker thread, progress snapshots, and cancellation.
 - `src/zstudio.gdiplus.pas` — flat GDI+ API declarations (Graphics / Brush / Pen / Path / Font / StringFormat / Image).
 - `src/zstudio.render.pas` — `TZSurface` double-buffered anti-aliased vector renderer (gradients, rounded cards, text layout, images, scroll clipping).
 - `src/zstudio.main.pas` — single `TForm` fully self-drawn UI: header, search, list, detail, task center, settings overlay, and toasts.
@@ -43,7 +47,7 @@
 - `tools/sync_site.py` — fetches site projects and updates from the zpascal.net site API into `data/seed/`.
 - `tools/build_db.py` — compiles seed JSON into `data/zstudio.db`.
 - `assets/` — six real screenshots from running demos.
-- `docs/` — usage guide, acceptance record, UI design notes (custom-drawn exception), and six Z-Studio UI screenshots.
+- `docs/` — usage guide, acceptance record, UI design notes (custom-drawn exception), and seven Z-Studio UI screenshots (including the settings and diagnostics view).
 - `pmmake.pms` — PascalMake project definition used to generate/correct the Lazarus project and run a real build.
 - `LICENSE` — MIT license. `.gitignore` excludes build outputs, temporary units, logs, and local configuration.
 
@@ -86,9 +90,10 @@ Main window behavior:
 - Secondary actions vary by kind: “仅下载仓库” for demos, “运行代表 Demo” for repositories, “复制命令” for models, “复制链接” for knowledge, “复制项目链接” for site projects, and “复制摘要” for updates. “打开目录” opens an existing local demo, repository, or model folder; “打开链接” opens the repository, model page, source, or original article according to kind.
 - The top “同步站点” button fetches the latest site projects and updates via WinHTTP, then refreshes counts, categories, and the list while keeping the current selection when possible.
 - Downloads, builds, resolution, and launches run on a background thread; the task center shows stage, detail, elapsed time, percentage, progress bar, and a cancel button, then refreshes local state when done.
-- “设置” opens an in-window self-drawn overlay for local paths. Priority: command-line option, then environment variable, then settings file, then default directory.
-- Defaults: repositories under `%LOCALAPPDATA%\ZStudio\repos`, models under `%LOCALAPPDATA%\ZStudio\models`, logs under `%LOCALAPPDATA%\ZStudio\logs`.
-- Environment variables: `ZSTUDIO_DEMO_ROOT`, `ZSTUDIO_INSTALL_ROOT`, `ZSTUDIO_MODELS_ROOT`, `ZSTUDIO_KNOWLEDGE_ROOT`, `ZSTUDIO_PMMAKE`, `ZSTUDIO_MODELSCOPE`.
+- “设置” opens an in-window self-drawn overlay for local and tool paths. Priority: command-line option, then environment variable, then settings file, then default directory. The lower panel shows live Python, C++, and ModelScope status; the “准备模型环境” button creates the managed ModelScope virtual environment in the background.
+- Defaults: repositories under `%LOCALAPPDATA%\ZStudio\repos`, models under `%LOCALAPPDATA%\ZStudio\models`, logs under `%LOCALAPPDATA%\ZStudio\logs`, managed tools under `%LOCALAPPDATA%\ZStudio\tools\modelscope-venv`.
+- Python environment: when a repository contains `requirements.txt`, `pyproject.toml`, or `setup.py`, one-click demo launch or repository build creates a `.venv` and installs dependencies in the background without touching system Python; model downloads missing the CLI automatically create a managed ModelScope environment from the base Python.
+- Environment variables: `ZSTUDIO_DEMO_ROOT`, `ZSTUDIO_INSTALL_ROOT`, `ZSTUDIO_MODELS_ROOT`, `ZSTUDIO_KNOWLEDGE_ROOT`, `ZSTUDIO_PMMAKE`, `ZSTUDIO_MODELSCOPE`, `ZSTUDIO_PYTHON`.
 
 ### Featured local demo relative paths
 
@@ -105,6 +110,9 @@ The catalog stores relative paths; the demo root is chosen by the user:
 
 ```powershell
 bin/ZStudio.exe --check --out=check.json
+bin/ZStudio.exe --check-env --python="<PythonDir>\python.exe" --out=env.json
+bin/ZStudio.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
+bin/ZStudio.exe --prepare-env --target=modelscope --out=modelscope-env.json
 bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json
 bin/ZStudio.exe --search "语音" --out=search.json
 bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
@@ -117,7 +125,9 @@ bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.js
 bin/ZStudio.exe --version
 ```
 
-- `--check`: verifies database counts, schema version, site project and update counts, screenshot assets, and local tools; exits 0 with `ok=true`.
+- `--check`: verifies database counts, schema version, site project and update counts, screenshot assets, and local tools (including Python, CMake, C++ compilers, MSBuild, and managed ModelScope); exits 0 with `ok=true`.
+- `--check-env`: outputs environment diagnostics JSON covering Python, git, cmake, C++ compilers, MSBuild, Make, Ninja, `pmmake`, and system/managed ModelScope.
+- `--prepare-env [--target=<repo-id|dir|modelscope>]`: creates `.venv` and installs Python dependencies for a target repository or directory, or builds a C++ project, or prepares the managed ModelScope environment; without a target it runs diagnostics and ModelScope bootstrap.
 - `--list`: lists database entries filtered by `--kind` and `--category`, with `--limit`.
 - `--search <query>`: unified search returning matching entries; supports `--kind` and `--category`; items include a `url` field.
 - `--launch <demo-id>`: launches an existing local demo and returns its PID; exit code 2 for an unknown demo, exit code 3 when the executable is not local.
@@ -126,20 +136,21 @@ bin/ZStudio.exe --version
 - `--download-model <owner/name>`: downloads a model through the ModelScope CLI; `--include=PATTERN` filters files.
 - `--import-kb`: imports a local Markdown directory into the local database; use `--import-kb=<dir>` or configure the knowledge directory in settings first.
 - `--sync-site`: syncs site projects and updates online through WinHTTP into the local database; `--site-base=<url>` overrides the default site base `https://zpascal.net`.
-- `--smoke`: runs the GUI, verifies counts, demo search for “语音”, featured demo detail, model detail, knowledge detail, site project detail, and update detail, and saves six real client-area screenshots; exits 0 when all checks pass.
-- Common options: `--db=<file>`, `--seed-db=<file>`, `--reset-db`, `--demo-root=<dir>`, `--install-root=<dir>`, `--models-root=<dir>`, `--knowledge-root=<dir>`, `--pmmake=<file>`, `--modelscope=<file>`, `--site-base=<url>`, `--out=<file>`, `--shot-dir=<dir>`, `--version`, `--help`.
+- `--smoke`: runs the GUI, verifies counts, demo search for “语音”, featured demo detail, model detail, knowledge detail, site project detail, update detail, and the settings overlay, and saves seven real client-area screenshots; exits 0 when all checks pass.
+- Common options: `--db=<file>`, `--seed-db=<file>`, `--reset-db`, `--demo-root=<dir>`, `--install-root=<dir>`, `--models-root=<dir>`, `--knowledge-root=<dir>`, `--pmmake=<file>`, `--modelscope=<file>`, `--python=<file>`, `--target=<repo-id|dir|modelscope>`, `--site-base=<url>`, `--out=<file>`, `--shot-dir=<dir>`, `--version`, `--help`.
 - Under the Windows GUI subsystem, direct stdout capture through a pipe may be empty; scripts should always use `--out=<file>`.
 
 ## Verification status and boundaries
 
-- Verified environment: Windows, Lazarus 4.8, FPC 3.2.2; the PascalMake-generated `.lpi` builds in Release mode with 0 failures.
-- Verified data: `--check` reports 81 repositories, 935 demos, 77 models, 95 knowledge entries, 21 site projects, 43 updates, 6 featured demos, and 6 featured screenshots, all passing.
+- Verified environment: Windows, Lazarus 4.8, FPC 3.2.2; the PascalMake-generated `.lpi` builds in Release mode with 0 warnings and 0 failures.
+- Verified data: `--check` reports 81 repositories, 935 demos, 77 models, 95 knowledge entries, 21 site projects, 43 updates, 6 featured demos, and 6 featured screenshots with `version=2.3.0`, all passing.
 - Verified online sync: `--sync-site` succeeded on both a fresh temporary database and an existing schema 2 database; the old database migrated in place to schema 3 while keeping local data, and both sync runs matched the public site data with 21 projects and 43 updates.
-- Verified UI: the 2.2 `--smoke` run exits 0 with 300 entries visible by default, 11 demo entries matching “语音” under the demo filter, demo/model/knowledge/site-project/update details opened, and six 1280×860 real self-drawn screenshots captured; `ok=true`, `errors=[]`.
-- Verified execution chain: `--download-repo Z-Opus` succeeded; `--run-repo zExpression` downloaded and built 10 projects (9 lpi plus 1 dproj) successfully; `--download-model PassByYou888/tts-lf-kokoro --include README.md` succeeded; `--launch chart-overview` started and kept its process alive; `--import-kb` imported a local Markdown file and search found it (the execution chain was verified in the 2.0 acceptance run; version 2.1 did not change the engine implementation, and version 2.2 only adds progress snapshots, text progress scanning, and cancellation control without changing command arguments or execution paths).
+- Verified UI: the 2.3 `--smoke` run exits 0 with 300 entries visible by default, 11 demo entries matching “语音” under the demo filter, demo/model/knowledge/site-project/update details and the settings overlay opened, and seven 1280×860 real self-drawn screenshots captured (including settings and diagnostics); `ok=true`, `errors=[]`.
+- Verified runtime environments (2.3): `--check-env` detected Python, git, cmake, g++, clang++, MSVC `cl.exe`, MSBuild, mingw32-make, system ModelScope, and managed ModelScope; `--prepare-env` created `.venv` in a Python probe repo and installed `six==1.16.0` (a second run reused the fingerprint cache); built a CMake probe repo with the Visual Studio 17 2022 generator into a runnable exe; after removing system `modelscope` from PATH it automatically created the managed venv, installed `modelscope 1.40.3` and `modelscope-hub 0.7.3`, and successfully ran `--download-model Qwen/Qwen2.5-0.5B-Instruct --include=config.json` through the managed environment.
+- Verified execution chain: `--download-repo Z-Opus` succeeded; `--run-repo zExpression` downloaded and built 10 projects (9 lpi plus 1 dproj) successfully; `--download-model PassByYou888/tts-lf-kokoro --include README.md` succeeded; `--launch chart-overview` started and kept its process alive; `--import-kb` imported a local Markdown file and search found it (the execution chain was verified in the 2.0 acceptance run; version 2.1 did not change the engine implementation, version 2.2 adds progress snapshots, text progress scanning, and cancellation control, and version 2.3 adds environment preparation before builds and model downloads without changing existing command arguments).
 - Unverified platforms: macOS and Linux have not been run; Delphi compatibility has not been built; only the tested Windows LCL path is promised.
-- Not included: automatic installation of git, pmmake, ModelScope CLI, or Python dependencies; automatic startup of local TTS/ASR/Caption services; auto-update or installer.
-- Real boundaries: demos that need local services are marked in details and status; Z-Studio launches and informs, but does not start those services. Model downloads depend on local `modelscope` login state and network; private model repos require access. Site sync depends on network access and the public zpascal.net API; offline use still sees existing database content.
+- Not included: automatic installation of Python interpreters, git, Visual Studio / CMake / MinGW toolchains, or automatic startup of local TTS/ASR/Caption services; auto-update or installer.
+- Real boundaries: Python dependency installation and C++ builds require a usable local Python / pip and CMake / Visual Studio or MinGW toolchain; model downloads depend on network and ModelScope login state (private repos require access); if Python on PATH points to a non-system environment, specify the `python.exe` path in settings or via `--python`; site sync depends on network access and the public zpascal.net API, and offline use still sees existing database content.
 - This is an open-source launcher and public data seed. It does not contain the full implementations or model weights of the repositories; see each repository's README and license.
 
 ## License
@@ -153,7 +164,7 @@ MIT license; see [LICENSE](LICENSE) at the repository root. Provided “as is”
 - Project layer: `pmmake.pms` generates `src/zstudio.lpi` and builds in Release mode; no hand-written absolute paths.
 - Data layer: SQLite schema 3 seed database of 3,575,808 bytes plus seven public seed JSON files and six real demo screenshots.
 - Test layer: `--check`, `--list`, `--search`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--import-kb`, `--sync-site`, `--smoke`, and automated UI screenshot assertions.
-- Code size: 9 Pascal units totaling about 8,522 lines, main entry `zstudio.lpr` about 929 lines, no `.lfm` form files, and 3 Python maintenance scripts about 1,432 lines.
+- Code size: 10 Pascal units totaling about 9,617 lines, main entry `zstudio.lpr` about 1,156 lines, no `.lfm` form files, and 3 Python maintenance scripts about 1,432 lines.
 - These counts reflect the current repository text and will grow as the data system and execution engine expand.
 
 ## Screenshots
@@ -182,7 +193,11 @@ Site project detail: 21 site projects searchable; the right panel shows the proj
 
 ![Z-Studio site project](docs/screenshots/zstudio_site.png)
 
-All six screenshots were captured from real running windows by the `--smoke` flow, not from mockups. Public screenshots contain no local drive paths.
+Settings and environment diagnostics: seven configurable local paths, live Python / C++ / ModelScope status, and a one-click “准备模型环境” action.
+
+![Z-Studio settings and environment diagnostics](docs/screenshots/zstudio_settings.png)
+
+All seven screenshots were captured from real running windows by the `--smoke` flow, not from mockups. Public screenshots contain no local drive paths.
 
 ## About the Author
 

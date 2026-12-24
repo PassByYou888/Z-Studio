@@ -1,8 +1,8 @@
-# Z-Studio 2.2 使用说明
+# Z-Studio 2.3 使用说明
 
 ## 定位
 
-Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.2 使用单 `TForm` 全自绘深色界面（无标准 LCL 可视控件与 `.lfm` 文件，说明见 `docs/UI_DESIGN.md`），并把下载、构建、定位、启动统一接入后台任务中心：显示阶段、百分比、渐变进度条与取消按钮，界面全程不卡顿。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
+Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.3 在单 `TForm` 全自绘深色界面（无标准 LCL 可视控件与 `.lfm` 文件，说明见 `docs/UI_DESIGN.md`）与后台任务中心基础上，加入 Python / C++ / ModelScope 环境诊断、一键准备与缺失自动引导。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
 
 ## 构建
 
@@ -49,12 +49,13 @@ bin/ZStudio.exe
 
 - 仓库下载目录：`%LOCALAPPDATA%\ZStudio\repos`
 - 模型下载目录：`%LOCALAPPDATA%\ZStudio\models`
+- 托管工具目录：`%LOCALAPPDATA%\ZStudio\tools\modelscope-venv`（缺失 ModelScope CLI 时自动创建）
 - 本机知识与日志：`%LOCALAPPDATA%\ZStudio\logs`
 - 设置文件：`%LOCALAPPDATA%\ZStudio\settings.ini`
 
-## 设置层
+## 设置层与环境诊断
 
-点击主界面右上角“设置”，可配置六项：
+点击主界面右上角“设置”，可配置七项：
 
 - Demo 根目录：已有本机 Demo 可执行文件的根目录，例如包含 `TTSPascal_Demo`、`Chart_Demo` 等目录的位置。
 - 仓库下载目录：一键下载仓库的目标目录。
@@ -62,6 +63,9 @@ bin/ZStudio.exe
 - 本地知识目录：可选，程序启动时会尝试把该目录下的 Markdown 导入本机数据库。
 - `pmmake` 可执行文件：仓库构建使用；留空时在 PATH 中查找。
 - `modelscope` 可执行文件：模型下载使用；留空时在 PATH 中查找。
+- Python 可执行文件：Python 依赖安装与托管 ModelScope 引导使用；留空时按 PATH / `py.exe` 探测。
+
+设置层下方固定显示三行环境诊断：Python 状态与路径、C++（MSVC / Visual Studio / CMake 或 MinGW 等）、ModelScope（系统 CLI 或 Z-Studio 托管环境）。右侧“准备模型环境”按钮会保存设置并在后台创建/检查托管 ModelScope 虚拟环境。
 
 路径解析优先级：命令行参数高于环境变量，高于设置文件，高于默认目录。支持的环境变量：
 
@@ -71,6 +75,13 @@ bin/ZStudio.exe
 - `ZSTUDIO_KNOWLEDGE_ROOT`
 - `ZSTUDIO_PMMAKE`
 - `ZSTUDIO_MODELSCOPE`
+- `ZSTUDIO_PYTHON`
+
+环境准备机制：
+
+- Python 依赖：仅当仓库根目录或一层子目录出现 `requirements.txt`、`pyproject.toml` 或 `setup.py` 时，在项目内创建 `.venv` 并执行 `pip install`；成功后写 `.venv/.zstudio-ready` 指纹，未变化时再次运行自动跳过。
+- C++ 构建：有 `CMakeLists.txt` 的仓库自动依次尝试 Visual Studio 生成器、MinGW Makefiles、Ninja，输出到 `build\zstudio-vs|zstudio-mingw|zstudio-ninja`；同时支持 MSBuild 与 Make。
+- 模型环境：优先使用已有 `modelscope` CLI；缺失时用基础 Python 创建 `%LOCALAPPDATA%\ZStudio\tools\modelscope-venv` 并安装 `modelscope`，后续下载自动使用该环境。
 
 ## 主界面操作
 
@@ -79,9 +90,9 @@ bin/ZStudio.exe
 - 结果列表：自绘圆角行包含类型色条、字形图标、标题与副标题、本机状态或项目星标；默认最多显示 300 条，列表顶部显示总命中数；支持悬停、选中、滚动条与鼠标滚轮。
 - 详情区：展示类型与状态胶囊、真实截图（如有）、标题、副标题、结构化分段正文、依赖、仓库或模型路径、本机状态；无截图条目自动收紧头部，不留大块空白；正文可滚动。
 - 主按钮：随条目类型变化。
-  - Demo：“一键运行”。本机 Demo 根或已下载仓库找到可执行文件时直接启动；找不到时后台下载仓库、定位 exe，必要时调用 `pmmake` 构建，再启动。
-  - 仓库：“一键下载仓库 / 更新仓库”。优先 `git clone --depth 1`，失败回退 GitHub / Gitee ZIP 下载与解压。
-  - 模型：“一键下载模型”。调用 ModelScope CLI 下载到本机模型目录。
+  - Demo：“一键运行”。本机 Demo 根或已下载仓库找到可执行文件时直接启动；找不到时后台下载仓库、准备 Python 依赖、定位或构建 exe 后启动。
+  - 仓库：“一键下载仓库 / 更新仓库”。优先 `git clone --depth 1`，失败回退 GitHub / Gitee ZIP 下载与解压；构建时自动准备 Python 依赖与 C++ 工具链。
+  - 模型：“一键下载模型”。调用 ModelScope CLI（缺失时自动引导托管环境）下载到本机模型目录。
   - 知识：“复制正文”。
   - 站点项目：“打开项目页”。
   - 更新动态：“打开原文”。
@@ -114,6 +125,9 @@ bin/ZStudio.exe
 
 ```powershell
 bin/ZStudio.exe --check --out=check.json
+bin/ZStudio.exe --check-env --python="<PythonDir>\python.exe" --out=env.json
+bin/ZStudio.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
+bin/ZStudio.exe --prepare-env --target=modelscope --out=modelscope-env.json
 bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json
 bin/ZStudio.exe --search "语音" --out=search.json
 bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
@@ -129,7 +143,9 @@ bin/ZStudio.exe --help
 
 ### 命令说明
 
-- `--check`：检查数据库计数、Schema 版本、站点项目与更新动态数量、6 张精选截图、本机工具；`ok=true` 退出码 0，否则退出码 1。
+- `--check`：检查数据库计数、Schema 版本、站点项目与更新动态数量、截图资产、本机工具（含 Python、CMake、C++ 编译器、MSBuild、托管 ModelScope）；`ok=true` 退出码 0，否则退出码 1。
+- `--check-env`：输出环境诊断 JSON，含 Python、git、cmake、C++ 编译器、MSBuild、Make、Ninja、`pmmake`、系统与托管 ModelScope。
+- `--prepare-env [--target=<repo-id|dir|modelscope>]`：为目标仓库/目录创建 `.venv` 并安装 Python 依赖，或构建 C++ 工程，或准备托管 ModelScope 虚拟环境；不指定目标时执行环境自检与 ModelScope 引导。
 - `--list`：列出数据库条目；支持 `--kind`、`--category`、`--limit`；`--kind` 可接受 demo、repo、model、knowledge、project、update。
 - `--search <query>`：统一检索；支持 `--kind`、`--category`、`--limit`；结果条目包含 `url` 字段。
 - `--launch <demo-id>`：启动本机已有 Demo 并返回 PID；Demo 不在数据库退出码 2；本机找不到可执行文件退出码 3。
@@ -138,10 +154,11 @@ bin/ZStudio.exe --help
 - `--download-model <owner/name>`：调用 ModelScope CLI 下载模型；`--include=PATTERN` 可只下载匹配文件。
 - `--import-kb`：把本机 Markdown 目录导入本机数据库；`--import-kb=<dir>` 或使用设置中的知识目录。
 - `--sync-site`：通过 WinHTTP 在线同步站点项目与更新动态到本机数据库；已有 Schema 2 本机库会先原地迁移到 Schema 3；`--site-base=<url>` 可覆盖默认站点地址 `https://zpascal.net`。
-- `--smoke`：GUI 冒烟；验证默认列表、演示分类搜索“语音”、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情，并把 6 张客户区截图保存到 `--shot-dir`；通过退出码 0。
+- `--smoke`：GUI 冒烟；验证默认列表、演示分类搜索“语音”、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情与设置层，并把 7 张客户区截图保存到 `--shot-dir`；通过退出码 0。
 - `--db=<file>`：指定本机数据库路径；`--seed-db=<file>`：指定种子库；`--reset-db`：用种子库重置本机库。
 - `--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`：临时覆盖本机目录。
-- `--pmmake=<file>`、`--modelscope=<file>`：临时指定工具路径。
+- `--pmmake=<file>`、`--modelscope=<file>`、`--python=<file>`：临时指定工具路径。
+- `--target=<repo-id|dir|modelscope>`：`--prepare-env` 的目标。
 - `--site-base=<url>`：覆盖默认站点地址，用于 `--sync-site` 与桌面端同步。
 - `--out=<file>`：把 JSON 写入文件；Windows GUI 子系统下直接管道捕获 stdout 可能为空，脚本集成应使用 `--out`。
 - `--shot-dir=<dir>`：`--smoke` 截图输出目录。
@@ -154,7 +171,7 @@ bin/ZStudio.exe --help
 - `repo_count`、`demo_count`、`model_count`、`knowledge_count`、`project_count`、`update_count`：数据库计数。
 - `default_visible`：默认可见列表条数（最多 300）。
 - `search_voice_total`、`search_voice_visible`：演示分类下搜索“语音”的总数与显示数。
-- `detail_opened`、`model_opened`、`knowledge_opened`、`site_project_opened`、`site_update_opened`：各详情是否打开并含内容。
+- `detail_opened`、`model_opened`、`knowledge_opened`、`site_project_opened`、`site_update_opened`、`settings_opened`：各详情与设置层是否打开并含内容。
 - `errors`：断言或截图错误列表。
 
 ### `--check` 输出字段
@@ -162,7 +179,12 @@ bin/ZStudio.exe --help
 - `ok`、`command`、`version`、`schema_version`、`seed_updated_at`。
 - `repo_count`、`demo_count`、`model_count`、`knowledge_count`、`project_count`、`update_count`。
 - `curated_demo_count`、`curated_image_count`。
-- `environment`：本机目录与工具发现情况，含 `pmmake_found`、`modelscope_found`。
+- `environment`：本机目录与工具发现情况，含 `pmmake_found`、`modelscope_found`、`python_found`、`python_exe`、`cmake_exe`、`cpp_compiler_found`、`msbuild_found`、`managed_modelscope_found`。
+
+### `--check-env` / `--prepare-env` 输出字段
+
+- `ok`、`command`；`--prepare-env` 另含 `target`、`tool_path`、`log_file`、`log_tail`。
+- `--check-env` 的环境字段包括 `python_found`、`python_exe`、`python_launcher`、`git_exe`、`cmake_found`、`cmake_exe`、`gpp_exe`、`clangxx_exe`、`msvc_cl_exe`、`msbuild_exe`、`make_exe`、`ninja_exe`、`vs_generator`、`cpp_compiler_found`、`cpp_build_tools_found`、`pmmake_exe`、`modelscope_exe`、`managed_modelscope_exe`、`python_ok`、`cpp_ok`、`modelscope_ready`。
 
 ### `--sync-site` 输出字段
 
@@ -174,8 +196,9 @@ bin/ZStudio.exe --help
 - 下载 / 构建看起来没反应：查看窗口底部任务中心抽屉，确认进度条、阶段与百分比；需要停止时点击“取消”，模型下载会保留已下载分片。
 - Demo 显示“本机未找到”：设置 Demo 根目录，或直接点击“一键运行”让后台下载仓库、定位或构建 exe；也可用 `--check --demo-root=...` 定位。
 - 仓库下载失败：确认本机有 `git` 与网络；失败时会尝试 GitHub / Gitee ZIP 回退，日志写入 `%LOCALAPPDATA%\ZStudio\logs`。
-- 仓库构建失败：确认 `pmmake` 路径可执行，或到设置中填写 `pmmake.exe` 全路径；日志会记录编译输出尾部。
-- 模型下载失败：确认 `modelscope` CLI 可用且已登录；私有模型仓需要相应访问权限。
+- 仓库构建失败：先查看 `--check-env` 或设置层的环境诊断。Pascal 仓库确认 `pmmake` 可执行；C++ 仓库确认已安装 Visual Studio（含 C++ 工具集）或 CMake+MinGW；Python 依赖失败时确认设置中的 Python 带 pip 并检查 `%LOCALAPPDATA%\ZStudio\logs` 日志尾部。
+- 模型下载失败：确认网络与 ModelScope 登录态；如果本机没有 `modelscope`，先点击设置层“准备模型环境”或执行 `--prepare-env --target=modelscope`。私有模型仓需要相应访问权限。
+- 设置层显示 Python 指向非预期环境：PATH 中的 Python 可能来自其他运行时，可在设置第 7 项填写系统 Python 的完整路径（`python.exe`），或传入 `--python` / 设置 `ZSTUDIO_PYTHON`。
 - 站点同步失败：确认本机可访问 `https://zpascal.net` 与其 `/api/site/projects.json`、`/api/site/updates.json` 接口；同步失败不会清空已有站点项目与动态，仍可离线浏览数据库已有内容。
 - 界面截图为什么是客户区：`--smoke` 通过桌面 DC 抓取窗口客户区，并在采集时临时置顶窗口，避免把标题栏、桌面其他窗口或本机路径带进截图。
 - 需要重新生成工程：修改 `pmmake.pms` 后重新执行 `pmmake pmmake.pms`，不要直接编辑生成的 `src/zstudio.lpi`。
