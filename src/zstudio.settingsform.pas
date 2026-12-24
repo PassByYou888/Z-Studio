@@ -109,8 +109,8 @@ begin
   ComboPipMirror.Color := GZPalette.InputBg;
   ComboPipMirror.Font.Color := GZPalette.Text;
   ComboPipMirror.Font.Name := 'Microsoft YaHei UI';
-  if ComboPipMirror.Font.Size < 12 then
-    ComboPipMirror.Font.Size := 12;
+  if ComboPipMirror.Font.Size < 10 then
+    ComboPipMirror.Font.Size := 10;
   LblPip.Font.Color := GZPalette.Text;
   LblEnvInfo.Font.Color := GZPalette.Muted;
   StyleMemo(MemoEnvInfo, GZPalette.SurfaceAlt);

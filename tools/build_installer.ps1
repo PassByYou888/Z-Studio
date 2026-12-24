@@ -1,4 +1,4 @@
-param(
+﻿param(
   [string]$ToolsDir = "",
   [string]$InnoCompiler = "ISCC.exe",
   [string]$OutDir = ""
@@ -48,7 +48,7 @@ $Iss = Join-Path $Root "installer\ZStudio.iss"
 & $InnoCompiler "/DStageDir=$Stage" "/DOutputDir=$OutDir" $Iss
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
-$Setup = Join-Path $OutDir "ZStudio-Setup-2.9.0.exe"
+$Setup = Join-Path $OutDir "ZStudio-Setup-2.10.0.exe"
 if (-not (Test-Path -LiteralPath $Setup)) { throw "Installer output not found: $Setup" }
 $Hash = (Get-FileHash -LiteralPath $Setup -Algorithm SHA256).Hash.ToLowerInvariant()
 $Size = (Get-Item -LiteralPath $Setup).Length

@@ -127,18 +127,37 @@
             </Unit>
             <Unit>
                 <Filename Value="zstudio.settingsform.pas"/>
+                <ComponentName Value="ZSettingsForm"/>
+                <HasResources Value="True"/>
+                <ResourceBaseClass Value="Form"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
                 <Filename Value="zstudio.projectwizard.pas"/>
+                <ComponentName Value="ZProjectWizardForm"/>
+                <HasResources Value="True"/>
+                <ResourceBaseClass Value="Form"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
                 <Filename Value="zstudio.depsform.pas"/>
+                <ComponentName Value="ZDepsForm"/>
+                <HasResources Value="True"/>
+                <ResourceBaseClass Value="Form"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
+                <Filename Value="zstudio.imageviewer.pas"/>
+                <ComponentName Value="ZImageViewerForm"/>
+                <HasResources Value="True"/>
+                <ResourceBaseClass Value="Form"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
                 <Filename Value="zstudio.main.pas"/>
+                <ComponentName Value="ZStudioMainForm"/>
+                <HasResources Value="True"/>
+                <ResourceBaseClass Value="Form"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
         </Units>

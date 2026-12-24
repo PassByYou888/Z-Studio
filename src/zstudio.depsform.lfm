@@ -7,7 +7,7 @@ object ZDepsForm: TZDepsForm
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
-  Font.Height = -16
+  Font.Height = -13
   Font.Name = 'Microsoft YaHei UI'
   Font.Style = []
   Position = poOwnerFormCenter
@@ -30,7 +30,7 @@ object ZDepsForm: TZDepsForm
       Width = 420
       Height = 30
       Caption = '依赖库与项目环境中心'
-      Font.Height = -24
+      Font.Height = -19
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = [fsBold]
       ParentFont = False
@@ -43,7 +43,7 @@ object ZDepsForm: TZDepsForm
       Anchors = [akLeft, akTop, akRight]
       AutoSize = False
       Caption = 'LingoFuse 多平台动态库 · C/C++ 运行库 · 每项目独立 Python / PyTorch 环境 · 任意 URL 多源下载'
-      Font.Height = -16
+      Font.Height = -13
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = []
       ParentFont = False

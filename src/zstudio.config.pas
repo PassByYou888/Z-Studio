@@ -7,7 +7,7 @@ interface
 uses
   SysUtils, Classes, IniFiles, Process, ShellApi, FileUtil,
   {$IFDEF MSWINDOWS}Windows,{$ENDIF}
-  ZStudio.Util;
+  ZStudio.Util, ZStudio.Db;
 
 const
   PIP_MIRROR_CHOICES = 7;
@@ -464,14 +464,15 @@ end;
 function EnsureDatabase(var Options: TZStudioOptions): string;
 var
   Seed, TargetDir: string;
+  Imported: Integer;
 begin
   if Trim(Options.DbOverride) <> '' then
     Result := ExpandFileName(Trim(Options.DbOverride))
   else
     Result := LocalAppDir + 'zstudio.db';
+  Seed := FindSeedDb(Options.SeedDbOverride);
   if (not FileExists(Result)) or Options.ResetDb or (FileUtil.FileSize(Result) = 0) then
   begin
-    Seed := FindSeedDb(Options.SeedDbOverride);
     if (not FileExists(Seed)) then
       raise Exception.Create('Seed database not found: ' + Seed);
     if SameText(ExpandFileName(Seed), ExpandFileName(Result)) then
@@ -487,6 +488,15 @@ begin
     if not FileUtil.CopyFile(Seed, Result) then
       raise Exception.Create('Cannot copy seed database to: ' + Result);
     Options.ResetDb := False;
+  end;
+  { 2.10+: keep an existing per-user database, but import the newer shipped
+    Demo preview image catalog (images + demo_images BLOBs) when needed. }
+  if FileExists(Seed) and (not SameText(ExpandFileName(Seed), ExpandFileName(Result))) then
+  begin
+    try
+      SyncSeedDatabaseImages(Result, Seed, Imported);
+    except
+    end;
   end;
 end;
 

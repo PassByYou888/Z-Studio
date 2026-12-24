@@ -1,4 +1,4 @@
-# Lazarus / FPC build outputs
+﻿# Lazarus / FPC build outputs
 /bin/
 /Temp/
 /src/Temp/
@@ -10,6 +10,9 @@ lib/
 *.dll
 *.a
 *.compiled
+
+# Generated catalog database (built by tools/build_db.py; shipped in installer/release)
+/data/zstudio.db
 
 # Installer staging and output
 /dist/

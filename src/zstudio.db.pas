@@ -24,6 +24,7 @@ type
     function Step: Boolean;
     function ColText(Index: Integer): string;
     function ColInt(Index: Integer): Int64;
+    function ColBlob(Index: Integer): RawByteString;
     procedure Finalize;
   end;
 
@@ -55,6 +56,7 @@ type
   end;
 
 procedure EnsureSqliteLibrary;
+function SyncSeedDatabaseImages(const TargetDbFile, SeedDbFile: string; out Imported: Integer): Boolean;
 
 implementation
 
@@ -166,6 +168,24 @@ begin
   if FStmt = nil then
     Exit(0);
   Result := sqlite3_column_int64(FStmt, Index);
+end;
+
+function TZStudioQuery.ColBlob(Index: Integer): RawByteString;
+var
+  P: Pointer;
+  N: Integer;
+begin
+  Result := '';
+  if FStmt = nil then
+    Exit;
+  N := sqlite3_column_bytes(FStmt, Index);
+  if N <= 0 then
+    Exit;
+  P := sqlite3_column_blob(FStmt, Index);
+  if P = nil then
+    Exit;
+  SetLength(Result, N);
+  Move(P^, Result[1], N);
 end;
 
 { TZStudioDb }
@@ -329,6 +349,132 @@ var
 begin
   Stmt := Prepare(SQL);
   Result := TZStudioQuery.Create(Self, Stmt, SQL);
+end;
+
+function SqlQuotePath(const Value: string): string;
+begin
+  Result := StringReplace(Value, '''', '''''', [rfReplaceAll]);
+end;
+
+function ReadMetaValue(Db: TZStudioDb; const SchemaPrefix, Key: string): string;
+var
+  Q: TZStudioQuery;
+begin
+  Result := '';
+  try
+    Q := Db.Query('SELECT value FROM ' + SchemaPrefix + 'meta WHERE key=?');
+    try
+      Q.BindText(Key);
+      if Q.Step then
+        Result := Q.ColText(0);
+    finally
+      Q.Free;
+    end;
+  except
+    Result := '';
+  end;
+end;
+
+function CountTable(Db: TZStudioDb; const TableName: string): Integer;
+var
+  Q: TZStudioQuery;
+begin
+  Result := 0;
+  try
+    Q := Db.Query('SELECT COUNT(*) FROM ' + TableName);
+    try
+      if Q.Step then
+        Result := Q.ColInt(0);
+    finally
+      Q.Free;
+    end;
+  except
+    Result := 0;
+  end;
+end;
+
+function SyncSeedDatabaseImages(const TargetDbFile, SeedDbFile: string; out Imported: Integer): Boolean;
+const
+  IMAGE_DDL =
+    'CREATE TABLE IF NOT EXISTS images (' +
+    'id TEXT PRIMARY KEY, repo_id TEXT DEFAULT '''', source_path TEXT DEFAULT '''', ' +
+    'source_url TEXT DEFAULT '''', caption TEXT DEFAULT '''', mime TEXT DEFAULT ''image/jpeg'', ' +
+    'width INTEGER DEFAULT 0, height INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0, ' +
+    'sha256 TEXT DEFAULT '''', data BLOB NOT NULL);' +
+    'CREATE TABLE IF NOT EXISTS demo_images (' +
+    'demo_id TEXT NOT NULL, image_id TEXT NOT NULL, sort_order INTEGER DEFAULT 0, ' +
+    'caption TEXT DEFAULT '''', PRIMARY KEY (demo_id, image_id));' +
+    'CREATE INDEX IF NOT EXISTS idx_demo_images_demo ON demo_images(demo_id, sort_order);';
+var
+  Db: TZStudioDb;
+  SeedVersion, LocalVersion: string;
+  LocalCount, Rows: Integer;
+begin
+  Result := False;
+  Imported := 0;
+  if (Trim(TargetDbFile) = '') or (Trim(SeedDbFile) = '') then
+    Exit;
+  if not FileExists(TargetDbFile) then
+    Exit;
+  if not FileExists(SeedDbFile) then
+    Exit;
+  if SameText(ExpandFileName(TargetDbFile), ExpandFileName(SeedDbFile)) then
+    Exit;
+  Db := TZStudioDb.Create;
+  try
+    Db.Open(TargetDbFile);
+    try
+      try
+        Db.Exec(IMAGE_DDL);
+      except
+      end;
+      try
+        Db.Exec('ATTACH DATABASE ''' + SqlQuotePath(ExpandFileName(SeedDbFile)) + ''' AS seeddb');
+        try
+          SeedVersion := Trim(ReadMetaValue(Db, 'seeddb.', 'demo_images_version'));
+          if SeedVersion = '' then
+            Exit;
+          LocalVersion := Trim(ReadMetaValue(Db, '', 'demo_images_version'));
+          LocalCount := CountTable(Db, 'images');
+          if (LocalVersion = SeedVersion) and (LocalCount > 0) then
+            Exit;
+          Rows := CountTable(Db, 'seeddb.demo_images');
+          if Rows <= 0 then
+            Exit;
+          Db.Exec('BEGIN IMMEDIATE');
+          try
+            Db.Exec('DELETE FROM demo_images');
+            Db.Exec('DELETE FROM images');
+            Db.Exec('INSERT INTO images(id,repo_id,source_path,source_url,caption,mime,width,height,bytes,sha256,data) ' +
+              'SELECT id,repo_id,source_path,source_url,caption,mime,width,height,bytes,sha256,data FROM seeddb.images');
+            Db.Exec('INSERT INTO demo_images(demo_id,image_id,sort_order,caption) ' +
+              'SELECT demo_id,image_id,sort_order,caption FROM seeddb.demo_images');
+            Db.Exec('INSERT OR REPLACE INTO meta(key,value) SELECT key,value FROM seeddb.meta ' +
+              'WHERE key IN (''schema_version'',''app_version'',''demo_images_version'',''image_count'',''demo_image_rows'',''demos_with_images'',''demo_images_built_at'')');
+            Db.Exec('COMMIT');
+            Imported := Rows;
+            Result := True;
+          except
+            try
+              Db.Exec('ROLLBACK');
+            except
+            end;
+            raise;
+          end;
+        finally
+          try
+            Db.Exec('DETACH DATABASE seeddb');
+          except
+          end;
+        end;
+      except
+        Result := False;
+      end;
+    finally
+    end;
+  finally
+    Db.Free;
+  end;
 end;
 
 end.

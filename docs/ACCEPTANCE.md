@@ -1,3 +1,20 @@
+# Z-Studio 2.10 验收记录
+
+日期：2026-12-25
+
+## 2.10 Demo 内置预览图库与界面美化验收
+
+- **构建**：`pmmake pmmake.pms --build --mode=Release --rebuild` 退出码 0；产物 `bin/zstudio.exe`（3,826,176 字节，2.10.0，LCL `.lfm` + `.pas`）。
+- **数据库**：`data/zstudio.db` 48,451,584 字节（Schema 5，`demo_images_version=20261225-v1`）：`images=1588`、`demo_images=3808`、`demos=935`、`demos_without_images=0`、`card_images=41`、`image_bytes=42,402,552`；新增 `images`/`demo_images` 表与 `TZStudioStore.GetDemoImages` 按 `sort_order` 联表读取 BLOB。`tools/build_db.py` 已集成自动调用 `tools/build_demo_images.py`，临时库实测自动生成 1588 张图片/3808 条关联，避免后续目录同步覆盖后丢失图库。
+- **旧库升级**：用 2.9 旧库样本（无 `images`/`demo_images`）以 2.10 exe 打开，自动创建图片表并从种子库同步 BLOB，`--check` 返回 `ok=true`，新库 `images=1588`、`schema_version=5`、`app_version=2.10.0`。
+- **界面**：新增 `src/zstudio.imageviewer.lfm/.pas`（1000×720 放大查看器，上一张/下一张/保存图片/关闭，支持 ←/→ 与 Esc）；重写 `src/zstudio.main.lfm/.pas`：主窗 1340×880，基础字号 `Font.Height=-13`（约 9.75pt），头部 5 按钮统一 104×32，底部 4 按钮统一 148×34 等间距，表格行高 30；右侧新增 `PanelGallery`（6 个 `TImage`，`Transparent=True`），≤3 张单行、4–6 张三列两行、末行不足三张居中；点击缩略图打开放大查看器。次级窗体字号同步下调（基础 `-13`、标题 `-19`）。
+- **GUI 全量冒烟（源码版，最终 3:09 构建 + 3:01 恢复后的 48 MB 图库库）**：`smoke.json` 输出 `ok=true, errors=[]`，`demo_gallery_ok=true`、`demo_gallery_count=3`、`image_viewer_ok=true`、`integrate_ok=true`、`share_ok=true`、`share_remote=true`；计数 81 仓库 / 935 Demo / 114 模型 / 110 知识 / 21 站点项目 / 43 更新动态。结果保存在 `docs/smoke210.json`。
+- **截图目检**：`docs/screenshots/` 更新为 18 张 2.10 PNG；主界面/深色界面检查字号清晰、按钮等宽对齐、无文字截断，`Z-Chart Overview` 4 张图按 3+1 居中且无白色留边；`zstudio_image_viewer.png` 检查放大图、`1 / 4` 计数与四个操作按钮正常。浅色/深色预览图墙均与面板同色。
+- **安装包**：`tools/build_installer.ps1` 使用 Inno Setup 6.7.4 构建 `dist/ZStudio-Setup-2.10.0.exe`，**84,102,497 字节**，SHA-256 `b8116e4e435e387665bf2386ca3c5db5b5c827cb7509e19a309cdd2da327f6a3`；静默安装退出码 0，安装目录 `data/zstudio.db` 为 48,451,584 字节；以独立 `--db` 使用安装包种子库执行 `--check` 返回 `ok=true, version=2.10.0, schema_version=5`，计数 81/935/114/110/21/43，git/curl/7zip/python/pmmake 五项内嵌工具均为 true。
+- **仓库清理**：`.gitignore` 增加 `/data/zstudio.db`，从 Git 跟踪中移除该 48 MB 构建产物（仍保留在工作区并打入安装包）；仓库无任何跟踪的 exe/dll/zip/ppu。源码、文档与安装包发布至 GitHub/Gitee（v2.10.0 tag 与 Release）及 zpascal.net 下载目录。
+
+---
+
 # Z-Studio 2.9 验收记录
 
 日期：2026-12-24

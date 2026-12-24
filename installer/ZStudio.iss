@@ -1,4 +1,4 @@
-; Z-Studio 安装器脚本（Inno Setup 6）
+﻿; Z-Studio 安装器脚本（Inno Setup 6）
 ; 用法：ISCC.exe /DStageDir=<staging目录> /DOutputDir=<输出目录> installer\ZStudio.iss
 #ifndef StageDir
   #define StageDir "..\dist\stage"
@@ -8,7 +8,7 @@
 #endif
 
 #define MyAppName "Z-Studio"
-#define MyAppVersion "2.9.0"
+#define MyAppVersion "2.10.0"
 #define MyAppPublisher "PassByYou888"
 #define MyAppURL "https://zpascal.net/zstudio.html"
 #define MyAppExeName "ZStudio.exe"

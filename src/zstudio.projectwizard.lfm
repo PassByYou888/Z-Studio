@@ -7,7 +7,7 @@ object ZProjectWizardForm: TZProjectWizardForm
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
-  Font.Height = -16
+  Font.Height = -13
   Font.Name = 'Microsoft YaHei UI'
   Font.Style = []
   Position = poOwnerFormCenter
@@ -30,7 +30,7 @@ object ZProjectWizardForm: TZProjectWizardForm
       Width = 360
       Height = 30
       Caption = '把你的 Pascal 工程接入已下载仓库'
-      Font.Height = -24
+      Font.Height = -19
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = [fsBold]
       ParentFont = False
@@ -43,7 +43,7 @@ object ZProjectWizardForm: TZProjectWizardForm
       Anchors = [akLeft, akTop, akRight]
       AutoSize = False
       Caption = '填写工程名和工程路径，选择已下载仓库，一键调用 pmmake 生成引用与工程文件。'
-      Font.Height = -16
+      Font.Height = -13
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = []
       ParentFont = False

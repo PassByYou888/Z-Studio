@@ -296,7 +296,7 @@ def main() -> int:
     ap.add_argument("--audit-json", default="data/download_audit.json")
     ap.add_argument("--out-dir", required=True)
     ap.add_argument("--log-json", default="")
-    ap.add_argument("--roots", default=r"G:\;R:\;R:\Zstudio_Temp_20261224\remote_repos")
+    ap.add_argument("--roots", default=os.environ.get("ZSTUDIO_REPO_ROOTS", ""))
     ap.add_argument("--only", default="")
     ap.add_argument("--limit", type=int, default=0)
     ap.add_argument("--build-only", action="store_true")
@@ -436,7 +436,7 @@ def main() -> int:
 
 def pick_fallback_tag(repo: dict) -> str:
     name = repo.get("name") or repo.get("slug") or ""
-    for root in (Path("G:/"), Path("R:/")):
+    for root in (Path(x) for x in (os.environ.get("ZSTUDIO_REPO_ROOTS") or "").split(os.pathsep) if x):
         p = root / name
         if (p / ".git").exists():
             try:

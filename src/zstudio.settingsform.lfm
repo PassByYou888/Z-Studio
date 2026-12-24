@@ -7,7 +7,7 @@ object ZSettingsForm: TZSettingsForm
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
-  Font.Height = -16
+  Font.Height = -13
   Font.Name = 'Microsoft YaHei UI'
   Font.Style = []
   Position = poOwnerFormCenter
@@ -30,7 +30,7 @@ object ZSettingsForm: TZSettingsForm
       Width = 300
       Height = 30
       Caption = '本机路径与环境设置'
-      Font.Height = -24
+      Font.Height = -19
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = [fsBold]
       ParentFont = False
@@ -41,7 +41,7 @@ object ZSettingsForm: TZSettingsForm
       Width = 650
       Height = 20
       Caption = '留空使用自动探测；保存后立即生效。可直接粘贴路径。'
-      Font.Height = -16
+      Font.Height = -13
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = []
       ParentFont = False

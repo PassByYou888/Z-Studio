@@ -69,6 +69,17 @@ type
     constructor Create;
   end;
 
+  TZDemoImage = class
+  public
+    Id: string;
+    Caption: string;
+    Mime: string;
+    Width: Integer;
+    Height: Integer;
+    Bytes: Integer;
+    Data: RawByteString;
+  end;
+
   TZStudioCounts = record
     Repos: Integer;
     Demos: Integer;
@@ -91,6 +102,7 @@ type
     function GetMeta(const Key: string): string;
     function Search(const Query, Kind, Category: string; Limit: Integer; out Total: Integer): TList;
     function GetItem(const Kind, Id: string): TSearchItem;
+    function GetDemoImages(const DemoId: string): TList;
     function GetCategories(const Kind: string): TStringList;
     function ImportKnowledgeDir(const Dir: string; out Imported, Skipped: Integer; out Error: string): Boolean;
     function ReplaceSiteContent(const SiteBase, ProjectsJson, UpdatesJson: string;
@@ -162,6 +174,15 @@ begin
   FDb.Exec('CREATE INDEX IF NOT EXISTS idx_user_projects_updated ON user_projects(updated_at DESC)');
   FDb.Exec('CREATE INDEX IF NOT EXISTS idx_site_projects_category ON site_projects(category)');
   FDb.Exec('CREATE INDEX IF NOT EXISTS idx_site_updates_date ON site_updates(date DESC)');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS images (' +
+    'id TEXT PRIMARY KEY, repo_id TEXT DEFAULT '''', source_path TEXT DEFAULT '''', ' +
+    'source_url TEXT DEFAULT '''', caption TEXT DEFAULT '''', mime TEXT DEFAULT ''image/jpeg'', ' +
+    'width INTEGER DEFAULT 0, height INTEGER DEFAULT 0, bytes INTEGER DEFAULT 0, ' +
+    'sha256 TEXT DEFAULT '''', data BLOB NOT NULL)');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS demo_images (' +
+    'demo_id TEXT NOT NULL, image_id TEXT NOT NULL, sort_order INTEGER DEFAULT 0, ' +
+    'caption TEXT DEFAULT '''', PRIMARY KEY (demo_id, image_id))');
+  FDb.Exec('CREATE INDEX IF NOT EXISTS idx_demo_images_demo ON demo_images(demo_id, sort_order)');
   FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT url FROM repos WHERE repos.id=search_index.entity_id),'''') ' +
     'WHERE kind=''repo'' AND COALESCE(url,'''')=''''');
   FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT url FROM repos WHERE repos.id=search_index.repo_id),'''') ' +
@@ -170,8 +191,8 @@ begin
     'WHERE kind=''model'' AND COALESCE(url,'''')=''''');
   FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT source FROM knowledge WHERE knowledge.slug=search_index.entity_id),'''') ' +
     'WHERE kind=''knowledge'' AND COALESCE(url,'''')=''''');
-  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''4'')');
-  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.9.0'')');
+  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''5'')');
+  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.10.0'')');
 end;
 
 destructor TZStudioStore.Destroy;
@@ -651,6 +672,45 @@ begin
     end;
   except
     Result := nil;
+  end;
+end;
+
+function TZStudioStore.GetDemoImages(const DemoId: string): TList;
+var
+  Q: TZStudioQuery;
+  Img: TZDemoImage;
+begin
+  Result := TList.Create;
+  if (Trim(DemoId) = '') or (FDb = nil) then
+    Exit;
+  try
+    Q := FDb.Query(
+      'SELECT i.id,COALESCE(NULLIF(di.caption,''''),i.caption),i.mime,i.width,i.height,i.bytes,i.data ' +
+      'FROM demo_images di JOIN images i ON i.id=di.image_id ' +
+      'WHERE di.demo_id=? ORDER BY di.sort_order,i.id');
+    try
+      Q.BindText(DemoId);
+      while Q.Step do
+      begin
+        Img := TZDemoImage.Create;
+        Img.Id := Q.ColText(0);
+        Img.Caption := Q.ColText(1);
+        Img.Mime := Q.ColText(2);
+        Img.Width := Q.ColInt(3);
+        Img.Height := Q.ColInt(4);
+        Img.Bytes := Q.ColInt(5);
+        Img.Data := Q.ColBlob(6);
+        Result.Add(Img);
+      end;
+    finally
+      Q.Free;
+    end;
+  except
+    while Result.Count > 0 do
+    begin
+      TObject(Result[0]).Free;
+      Result.Delete(0);
+    end;
   end;
 end;
 

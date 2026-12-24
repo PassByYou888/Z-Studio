@@ -1,6 +1,6 @@
 unit ZStudio.Theme;
 
-{ Z-Studio 2.9 theme palette shared by all LCL forms.
+{ Z-Studio 2.10 theme palette shared by all LCL forms.
   All visible interfaces are standard LCL controls defined in .lfm files;
   this unit only assigns colors and fonts for the light / dark skin. }
 
@@ -99,8 +99,8 @@ begin
   if AControl = nil then
     Exit;
   AControl.Font.Name := 'Microsoft YaHei UI';
-  if AControl.Font.Size < 12 then
-    AControl.Font.Size := 12;
+  if AControl.Font.Size < 9 then
+    AControl.Font.Size := 9;
 end;
 
 procedure SetLabelTone(ALabel: TLabel; AColor: TColor);
@@ -108,8 +108,6 @@ begin
   if ALabel <> nil then
   begin
     ALabel.Font.Color := AColor;
-    if ALabel.Font.Size < 12 then
-      ALabel.Font.Size := 12;
   end;
 end;
 
@@ -120,8 +118,8 @@ begin
   AMemo.Color := AReadOnlyBg;
   AMemo.Font.Color := GZPalette.Text;
   AMemo.Font.Name := 'Microsoft YaHei UI';
-  if AMemo.Font.Size < 12 then
-    AMemo.Font.Size := 12;
+  if AMemo.Font.Size < 9 then
+    AMemo.Font.Size := 9;
   AMemo.BorderStyle := bsNone;
 end;
 
@@ -132,8 +130,8 @@ begin
   AEdit.Color := GZPalette.InputBg;
   AEdit.Font.Color := GZPalette.Text;
   AEdit.Font.Name := 'Microsoft YaHei UI';
-  if AEdit.Font.Size < 12 then
-    AEdit.Font.Size := 12;
+  if AEdit.Font.Size < 9 then
+    AEdit.Font.Size := 9;
 end;
 
 procedure StyleGrid(AGrid: TStringGrid; AFixedRows: Integer);
@@ -144,8 +142,8 @@ begin
   AGrid.FixedColor := GZPalette.SurfaceAlt;
   AGrid.Font.Color := GZPalette.Text;
   AGrid.Font.Name := 'Microsoft YaHei UI';
-  if AGrid.Font.Size < 12 then
-    AGrid.Font.Size := 12;
+  if AGrid.Font.Size < 9 then
+    AGrid.Font.Size := 9;
   AGrid.FixedRows := AFixedRows;
   AGrid.FixedCols := 0;
 end;
@@ -157,8 +155,8 @@ begin
   ABar.Color := GZPalette.StatusBg;
   ABar.Font.Color := GZPalette.StatusText;
   ABar.Font.Name := 'Microsoft YaHei UI';
-  if ABar.Font.Size < 12 then
-    ABar.Font.Size := 12;
+  if ABar.Font.Size < 9 then
+    ABar.Font.Size := 9;
 end;
 
 initialization

@@ -13,10 +13,12 @@ from __future__ import annotations
 import argparse
 import json
 import sqlite3
+import subprocess
+import sys
 from pathlib import Path
 
-SCHEMA_VERSION = "4"
-APP_VERSION = "2.7.0"
+SCHEMA_VERSION = "5"
+APP_VERSION = "2.10.0"
 
 DDL = """
 PRAGMA foreign_keys = ON;
@@ -184,6 +186,28 @@ CREATE TABLE site_updates (
   search_text TEXT DEFAULT ''
 );
 
+CREATE TABLE images (
+  id TEXT PRIMARY KEY,
+  repo_id TEXT DEFAULT '',
+  source_path TEXT DEFAULT '',
+  source_url TEXT DEFAULT '',
+  caption TEXT DEFAULT '',
+  mime TEXT DEFAULT 'image/jpeg',
+  width INTEGER DEFAULT 0,
+  height INTEGER DEFAULT 0,
+  bytes INTEGER DEFAULT 0,
+  sha256 TEXT DEFAULT '',
+  data BLOB NOT NULL
+);
+
+CREATE TABLE demo_images (
+  demo_id TEXT NOT NULL,
+  image_id TEXT NOT NULL,
+  sort_order INTEGER DEFAULT 0,
+  caption TEXT DEFAULT '',
+  PRIMARY KEY (demo_id, image_id)
+);
+
 CREATE TABLE user_projects (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
@@ -213,6 +237,7 @@ CREATE INDEX idx_search_featured ON search_index(featured DESC);
 CREATE INDEX idx_jobs_created ON jobs(created_at DESC);
 CREATE INDEX idx_site_projects_category ON site_projects(category);
 CREATE INDEX idx_site_updates_date ON site_updates(date DESC);
+CREATE INDEX idx_demo_images_demo ON demo_images(demo_id, sort_order);
 """
 
 
@@ -240,6 +265,11 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seed-dir", required=True)
     ap.add_argument("--out", required=True)
+    ap.add_argument("--skip-demo-images", action="store_true",
+                    help="Do not rebuild the embedded Demo preview image catalog.")
+    ap.add_argument("--demo-repos-root", default=str(Path(__file__).resolve().parents[2]))
+    ap.add_argument("--site-base", default="https://zpascal.net")
+    ap.add_argument("--image-cache", default="")
     args = ap.parse_args()
 
     seed_dir = Path(args.seed_dir)
@@ -342,10 +372,11 @@ def main() -> int:
 
         meta = {
             "schema_version": SCHEMA_VERSION,
+            "demo_images_version": "pending",
             "app_version": APP_VERSION,
             "title": "Z-Studio",
             "site_url": site_meta.get("base_url", "https://zpascal.net") if isinstance(site_meta, dict) else "https://zpascal.net",
-            "updated_at": "2026-12-24",
+            "updated_at": "2026-12-25",
             "site_synced_at": str(site_meta.get("synced_at", "")) if isinstance(site_meta, dict) else "",
             "repo_count": str(len(repos)),
             "demo_count": str(len(demos)),
@@ -364,6 +395,23 @@ def main() -> int:
     print(f"built {out} ({size:,} bytes)")
     print(f"repos={len(repos)} demos={len(demos)} models={len(models)} knowledge={len(knowledge)} "
           f"projects={len(site_projects)} updates={len(site_updates)}")
+
+    if not args.skip_demo_images:
+        helper = Path(__file__).resolve().with_name("build_demo_images.py")
+        cmd = [
+            sys.executable, str(helper),
+            "--db", str(out),
+            "--seed-dir", str(seed_dir),
+            "--repos-root", args.demo_repos_root,
+            "--site-base", args.site_base,
+        ]
+        if args.image_cache:
+            cmd += ["--cache", args.image_cache]
+        print("rebuilding embedded demo preview image catalog ...")
+        result = subprocess.run(cmd)
+        if result.returncode != 0:
+            print("ERROR: embedded demo preview image catalog build failed", file=sys.stderr)
+            return result.returncode
     return 0
 
 

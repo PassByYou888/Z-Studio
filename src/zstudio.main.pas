@@ -1,6 +1,6 @@
-unit ZStudio.Main;
+﻿unit ZStudio.Main;
 
-{ Z-Studio 2.9 main window — standard LCL controls defined in zstudio.main.lfm.
+{ Z-Studio 2.10 main window — standard LCL controls defined in zstudio.main.lfm.
 
   All visible widgets live in the .lfm form (panels, labels, edits, grid,
   buttons, status bar). The .pas unit contains only event handlers, data
@@ -16,7 +16,7 @@ uses
   StdCtrls, Grids, ComCtrls, Menus, Clipbrd, LazUTF8, LCLType, fpjson,
   ZStudio.Config, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Online,
   ZStudio.Util, ZStudio.Projects, ZStudio.Share, ZStudio.Theme,
-  ZStudio.SettingsForm, ZStudio.ProjectWizard, ZStudio.DepsForm;
+  ZStudio.SettingsForm, ZStudio.ProjectWizard, ZStudio.DepsForm, ZStudio.ImageViewer;
 
 type
   TZStudioMainForm = class(TForm)
@@ -62,6 +62,15 @@ type
     LblDetailTitle: TLabel;
     LblDetailSubtitle: TLabel;
     PanelActions: TPanel;
+    PanelGallery: TPanel;
+    LblGalleryTitle: TLabel;
+    LblGalleryHint: TLabel;
+    GalleryImage0: TImage;
+    GalleryImage1: TImage;
+    GalleryImage2: TImage;
+    GalleryImage3: TImage;
+    GalleryImage4: TImage;
+    GalleryImage5: TImage;
     LblRunNotice: TLabel;
     BtnPrimary: TButton;
     BtnSecondary: TButton;
@@ -79,6 +88,8 @@ type
     procedure FormShow(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
+    procedure FormResize(Sender: TObject);
+    procedure GalleryImageClick(Sender: TObject);
     procedure EditSearchChange(Sender: TObject);
     procedure EditSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure ComboKindChange(Sender: TObject);
@@ -161,6 +172,10 @@ type
     FLastShareOk, FLastShareRemote: Boolean;
     FLastShareFile, FLastSharePage, FLastShareMessage, FLastShareError: string;
 
+    { embedded demo preview gallery (2.10) }
+    FImages: TList;
+    FViewer: TZImageViewerForm;
+
     { smoke state }
     FSmokeMode: Boolean;
     FSmokeFinished: Boolean;
@@ -174,11 +189,19 @@ type
     FSmokeDetailOpened, FSmokeModelOpened, FSmokeKnowledgeOpened, FSmokeProjectOpened, FSmokeUpdateOpened: Boolean;
     FSmokeSettingsOpened, FSmokeThemeToggled, FSmokeRunHintOk, FSmokeSourceToggled, FSmokeBundleHintOk: Boolean;
     FSmokeWizardOpened, FSmokeIntegrateOk, FSmokeDepsOk: Boolean;
+    FSmokeGalleryOk, FSmokeViewerOk: Boolean;
     FSmokeRepoDir, FSmokeProjDir, FSmokeShareChecked: string;
     FSmokeTaskShotTaken: Boolean;
 
     procedure ApplyTheme;
     procedure UpdateStatusText;
+    function GalleryTile(Index: Integer): TImage;
+    procedure ClearGallery;
+    procedure LoadImageInto(AImage: TImage; const AData: RawByteString);
+    procedure LoadGalleryForSelected;
+    procedure LayoutGallery;
+    procedure LayoutDetail;
+    procedure OpenViewer(AIndex: Integer; AModal: Boolean = True);
     procedure RebuildCategories(const Kind: string);
     function CurrentCategory: string;
     function KindCodeForIndex(Idx: Integer): string;
@@ -256,7 +279,7 @@ implementation
 {$R *.lfm}
 
 const
-  ZSTUDIO_UI_VERSION = '2.9.0';
+  ZSTUDIO_UI_VERSION = '2.10.0';
 
 function KindCodeForIndexImpl(Idx: Integer): string;
 begin
@@ -388,6 +411,7 @@ begin
   PanelListTop.Color := GZPalette.Bg;
   PanelDetail.Color := GZPalette.Bg;
   PanelDetailHeader.Color := GZPalette.Bg;
+  PanelGallery.Color := GZPalette.SurfaceAlt;
   PanelActions.Color := GZPalette.Bg;
   PanelTask.Color := GZPalette.SurfaceAlt;
   StyleStatusBar(StatusBar);
@@ -400,6 +424,8 @@ begin
   LblDetailKind.Font.Color := GZPalette.Accent;
   LblDetailTitle.Font.Color := GZPalette.Text;
   LblDetailSubtitle.Font.Color := GZPalette.Muted;
+  LblGalleryTitle.Font.Color := GZPalette.Text;
+  LblGalleryHint.Font.Color := GZPalette.Muted;
   LblTaskTitle.Font.Color := GZPalette.Text;
   LblTaskStage.Font.Color := GZPalette.Muted;
   LblTaskPercent.Font.Color := GZPalette.Text;
@@ -407,13 +433,13 @@ begin
   ComboKind.Color := GZPalette.InputBg;
   ComboKind.Font.Color := GZPalette.Text;
   ComboKind.Font.Name := 'Microsoft YaHei UI';
-  if ComboKind.Font.Size < 12 then
-    ComboKind.Font.Size := 12;
+  if ComboKind.Font.Size < 10 then
+    ComboKind.Font.Size := 10;
   ComboCategory.Color := GZPalette.InputBg;
   ComboCategory.Font.Color := GZPalette.Text;
   ComboCategory.Font.Name := 'Microsoft YaHei UI';
-  if ComboCategory.Font.Size < 12 then
-    ComboCategory.Font.Size := 12;
+  if ComboCategory.Font.Size < 10 then
+    ComboCategory.Font.Size := 10;
   StyleMemo(MemoDetail, GZPalette.SurfaceAlt);
   StyleGrid(GridResults, 1);
   GridResults.Color := GZPalette.Surface;
@@ -479,6 +505,10 @@ begin
   FLastIntegrationOk := False;
   FLastShareOk := False;
   FLastShareRemote := False;
+  FImages := TList.Create;
+  FViewer := nil;
+  FSmokeGalleryOk := False;
+  FSmokeViewerOk := False;
   FCategories := TStringList.Create;
   FReadyCache := TStringList.Create;
   FSmokeErrors := TStringList.Create;
@@ -533,9 +563,10 @@ begin
   GridResults.Cells[0, 0] := '名称 / 项目';
   GridResults.Cells[1, 0] := '类型';
   GridResults.Cells[2, 0] := '本机状态';
-  GridResults.ColWidths[0] := 330;
-  GridResults.ColWidths[1] := 110;
-  GridResults.ColWidths[2] := 130;
+  GridResults.DefaultRowHeight := 30;
+  GridResults.ColWidths[0] := 322;
+  GridResults.ColWidths[1] := 104;
+  GridResults.ColWidths[2] := 126;
   ComboKind.ItemIndex := 0;
   ComboCategory.Items.Clear;
   ComboCategory.Items.Add('全部分类');
@@ -568,6 +599,7 @@ end;
 procedure TZStudioMainForm.FormShow(Sender: TObject);
 begin
   ApplyTheme;
+  LayoutDetail;
   if FStore <> nil then
   begin
     RefreshStats;
@@ -575,7 +607,7 @@ begin
   end;
   if FSmokeMode then
   begin
-    SetBounds(50, 40, 1280, 860);
+    SetBounds(30, 24, 1340, 880);
     StartSmoke;
   end;
 end;
@@ -594,6 +626,10 @@ begin
     FreeAndNil(FWorker);
   end;
   FreeAndNil(FSelected);
+  if FViewer <> nil then
+    FreeAndNil(FViewer);
+  ClearGallery;
+  FreeAndNil(FImages);
   if FResults <> nil then
   begin
     while FResults.Count > 0 do
@@ -790,6 +826,247 @@ begin
   GridResults.Invalidate;
 end;
 
+function TZStudioMainForm.GalleryTile(Index: Integer): TImage;
+begin
+  case Index of
+    0: Result := GalleryImage0;
+    1: Result := GalleryImage1;
+    2: Result := GalleryImage2;
+    3: Result := GalleryImage3;
+    4: Result := GalleryImage4;
+    5: Result := GalleryImage5;
+  else
+    Result := nil;
+  end;
+end;
+
+procedure TZStudioMainForm.ClearGallery;
+var
+  I: Integer;
+  Img: TImage;
+begin
+  if FImages <> nil then
+  begin
+    while FImages.Count > 0 do
+    begin
+      TObject(FImages[0]).Free;
+      FImages.Delete(0);
+    end;
+  end;
+  for I := 0 to 5 do
+  begin
+    Img := GalleryTile(I);
+    if Img <> nil then
+    begin
+      Img.Picture.Graphic := nil;
+      Img.Tag := I;
+      Img.Visible := False;
+    end;
+  end;
+  if PanelGallery <> nil then
+  begin
+    PanelGallery.Visible := False;
+    LblGalleryHint.Caption := '';
+  end;
+end;
+
+procedure TZStudioMainForm.LoadImageInto(AImage: TImage; const AData: RawByteString);
+var
+  MS: TMemoryStream;
+begin
+  if AImage = nil then
+    Exit;
+  AImage.Picture.Graphic := nil;
+  if Length(AData) = 0 then
+    Exit;
+  MS := TMemoryStream.Create;
+  try
+    MS.WriteBuffer(AData[1], Length(AData));
+    MS.Position := 0;
+    try
+      AImage.Picture.LoadFromStream(MS);
+    except
+      AImage.Picture.Graphic := nil;
+    end;
+  finally
+    MS.Free;
+  end;
+end;
+
+procedure TZStudioMainForm.LoadGalleryForSelected;
+var
+  Tmp: TList;
+  I, Count: Integer;
+begin
+  ClearGallery;
+  if (FSelected = nil) or (FSelected.Kind <> 'demo') or (FStore = nil) or (FImages = nil) then
+  begin
+    LayoutDetail;
+    Exit;
+  end;
+  Tmp := FStore.GetDemoImages(FSelected.Id);
+  if Tmp <> nil then
+  begin
+    try
+      while Tmp.Count > 0 do
+      begin
+        FImages.Add(Tmp[0]);
+        Tmp.Delete(0);
+      end;
+    finally
+      Tmp.Free;
+    end;
+  end;
+  if FImages.Count = 0 then
+  begin
+    PanelGallery.Visible := False;
+    LayoutDetail;
+    Exit;
+  end;
+  Count := FImages.Count;
+  if Count > 6 then
+    Count := 6;
+  for I := 0 to Count - 1 do
+    LoadImageInto(GalleryTile(I), TZDemoImage(FImages[I]).Data);
+  PanelGallery.Visible := True;
+  if FImages.Count > 6 then
+    LblGalleryHint.Caption := Format('共 %d 张 · 当前显示前 6 张，点击任意图片查看全部', [FImages.Count])
+  else
+    LblGalleryHint.Caption := Format('共 %d 张 · 点击任意图片放大查看', [FImages.Count]);
+  LayoutGallery;
+  LayoutDetail;
+end;
+
+procedure TZStudioMainForm.LayoutGallery;
+var
+  I, Count, Cols, Rows, Gap, Left0, Top0, AvailW, TileW, TileH, Col, Row, RowCount, RowOffset, X, Y: Integer;
+  Img: TImage;
+begin
+  if (PanelGallery = nil) or (not PanelGallery.Visible) then
+    Exit;
+  Count := 0;
+  if FImages <> nil then
+  begin
+    Count := FImages.Count;
+    if Count > 6 then
+      Count := 6;
+  end;
+  if Count <= 0 then
+    Exit;
+  Left0 := 18;
+  Top0 := 32;
+  Gap := 8;
+  AvailW := PanelGallery.ClientWidth - Left0 * 2;
+  if Count <= 3 then
+  begin
+    Cols := Count;
+    Rows := 1;
+  end
+  else
+  begin
+    Cols := 3;
+    Rows := 2;
+  end;
+  TileW := (AvailW - Gap * (Cols - 1)) div Cols;
+  TileH := (PanelGallery.ClientHeight - Top0 - 16 - Gap * (Rows - 1)) div Rows;
+  if TileW < 80 then
+    TileW := 80;
+  if TileH < 70 then
+    TileH := 70;
+  for I := 0 to 5 do
+  begin
+    Img := GalleryTile(I);
+    if Img = nil then
+      Continue;
+    if I < Count then
+    begin
+      Col := I mod Cols;
+      Row := I div Cols;
+      RowCount := Count - Row * Cols;
+      if RowCount > Cols then
+        RowCount := Cols;
+      RowOffset := Left0;
+      if RowCount < Cols then
+        RowOffset := Left0 + ((Cols - RowCount) * (TileW + Gap)) div 2;
+      X := RowOffset + Col * (TileW + Gap);
+      Y := Top0 + Row * (TileH + Gap);
+      Img.SetBounds(X, Y, TileW, TileH);
+      Img.Tag := I;
+      Img.Visible := True;
+    end
+    else
+    begin
+      Img.Visible := False;
+      Img.Picture.Graphic := nil;
+    end;
+  end;
+end;
+
+procedure TZStudioMainForm.LayoutDetail;
+var
+  TopPos, H: Integer;
+begin
+  if (MemoDetail = nil) or (PanelDetail = nil) or (PanelActions = nil) then
+    Exit;
+  if PanelGallery.Visible then
+    TopPos := PanelGallery.Top + PanelGallery.Height + 4
+  else
+    TopPos := PanelDetailHeader.Top + PanelDetailHeader.Height + 4;
+  MemoDetail.Left := 16;
+  MemoDetail.Width := PanelDetail.ClientWidth - 32;
+  MemoDetail.Top := TopPos;
+  H := PanelActions.Top - TopPos - 6;
+  if H < 80 then
+    H := 80;
+  MemoDetail.Height := H;
+end;
+
+procedure TZStudioMainForm.FormResize(Sender: TObject);
+begin
+  if FLoading then
+    Exit;
+  if PanelGallery <> nil then
+    LayoutGallery;
+  if MemoDetail <> nil then
+    LayoutDetail;
+end;
+
+procedure TZStudioMainForm.GalleryImageClick(Sender: TObject);
+var
+  Idx: Integer;
+begin
+  if not (Sender is TImage) then
+    Exit;
+  Idx := TImage(Sender).Tag;
+  if (FImages <> nil) and (Idx >= 0) and (Idx < FImages.Count) then
+    OpenViewer(Idx, True);
+end;
+
+procedure TZStudioMainForm.OpenViewer(AIndex: Integer; AModal: Boolean);
+begin
+  if (FImages = nil) or (FImages.Count = 0) then
+    Exit;
+  if AIndex < 0 then
+    AIndex := 0;
+  if AIndex >= FImages.Count then
+    AIndex := FImages.Count - 1;
+  if FViewer = nil then
+    FViewer := TZImageViewerForm.Create(Self);
+  if AModal then
+  begin
+    try
+      FViewer.ShowFor(FDetailTitle, FImages, AIndex, True);
+    finally
+      FreeAndNil(FViewer);
+    end;
+  end
+  else
+  begin
+    FViewer.ShowFor(FDetailTitle, FImages, AIndex, False);
+    FViewer.BringToFront;
+  end;
+end;
+
 procedure TZStudioMainForm.ShowEmptyDetail;
 begin
   FreeAndNil(FSelected);
@@ -805,6 +1082,8 @@ begin
   LblDetailKind.Caption := FDetailKind;
   LblDetailTitle.Caption := FDetailTitle;
   LblDetailSubtitle.Caption := FDetailSubtitle;
+  ClearGallery;
+  LayoutDetail;
   MemoDetail.Text := '没有找到符合当前筛选条件的条目。' + sLineBreak + sLineBreak +
     '可以清空搜索框、切换类型或选择“全部分类”。';
   BtnPrimary.Enabled := False;
@@ -1211,6 +1490,7 @@ begin
   LblDetailKind.Caption := FDetailKind;
   LblDetailTitle.Caption := FDetailTitle;
   LblDetailSubtitle.Caption := FDetailSubtitle;
+  LoadGalleryForSelected;
   MemoDetail.Text := BuildDetailText(FSelected);
   MemoDetail.SelStart := 0;
   MemoDetail.SelLength := 0;
@@ -2642,8 +2922,8 @@ begin
   end;
   GridResults.Canvas.Font.Color := Fg;
   GridResults.Canvas.Font.Name := 'Microsoft YaHei UI';
-  if GridResults.Canvas.Font.Size < 12 then
-    GridResults.Canvas.Font.Size := 12;
+  if GridResults.Canvas.Font.Size < 10 then
+    GridResults.Canvas.Font.Size := 10;
   if Selected or Ready then
     GridResults.Canvas.Font.Style := [fsBold]
   else
@@ -2888,6 +3168,8 @@ var
   SmokeBase, PmmakeFile: string;
   SmokeSaved: TZUserProject;
   FilesOk, DbOk: Boolean;
+  ImgsTmp: TList;
+  BestIdx, BestCount, ImgCnt: Integer;
 begin
   if FSmokeInTick then
     Exit;
@@ -2931,10 +3213,71 @@ begin
           RebuildCategories(KindCodeForIndex(1));
           FUpdatingFilters := False;
           ApplySearch;
-          FSmokeDetailOpened := FResults <> nil;
-          if (FResults <> nil) and (FResults.Count > 0) then
+          BestIdx := -1;
+          BestCount := 0;
+          if FResults <> nil then
+          begin
+            for FIdx := 0 to FResults.Count - 1 do
+            begin
+              ItTmp := TSearchItem(FResults[FIdx]);
+              if ItTmp.Kind <> 'demo' then
+                Continue;
+              if ItTmp.Id = 'chart-overview' then
+              begin
+                BestIdx := FIdx;
+                Break;
+              end;
+              ImgsTmp := FStore.GetDemoImages(ItTmp.Id);
+              ImgCnt := 0;
+              if ImgsTmp <> nil then
+              begin
+                ImgCnt := ImgsTmp.Count;
+                while ImgsTmp.Count > 0 do
+                begin
+                  TObject(ImgsTmp[0]).Free;
+                  ImgsTmp.Delete(0);
+                end;
+                ImgsTmp.Free;
+              end;
+              if (ImgCnt >= 4) and (ImgCnt <= 6) and (BestIdx < 0) then
+              begin
+                BestIdx := FIdx;
+                BestCount := ImgCnt;
+                Break;
+              end;
+              if BestIdx < 0 then
+              begin
+                BestIdx := FIdx;
+                BestCount := ImgCnt;
+              end;
+            end;
+          end;
+          FSmokeDetailOpened := (FResults <> nil) and (FResults.Count > 0);
+          if BestIdx >= 0 then
+          begin
+            FSelectedIndex := BestIdx;
+            GridResults.Row := BestIdx + 1;
             ShowSelected;
+          end;
+          FSmokeGalleryOk := PanelGallery.Visible and (FImages <> nil) and (FImages.Count >= 2);
+          if not FSmokeGalleryOk then
+            SmokeFail('demo preview gallery not displayed');
           Shot('zstudio_demos.png');
+          if FSmokeGalleryOk then
+          begin
+            OpenViewer(0, False);
+            SettleUI(320);
+            FSmokeViewerOk := (FViewer <> nil) and FViewer.Visible;
+            if FSmokeViewerOk then
+              ShotWindow(FViewer.Handle, 'zstudio_image_viewer.png')
+            else
+              SmokeFail('demo image viewer not displayed');
+            if FViewer <> nil then
+            begin
+              FViewer.Close;
+              FreeAndNil(FViewer);
+            end;
+          end;
           { Also verify repository list and the "project + model" bundle state }
           FUpdatingFilters := True;
           ComboKind.ItemIndex := 2;
@@ -3216,6 +3559,9 @@ begin
     Obj.Add('search_voice_total', FSmokeSearchTotal);
     Obj.Add('search_voice_visible', FSmokeSearchVisible);
     Obj.Add('detail_opened', FSmokeDetailOpened);
+    Obj.Add('demo_gallery_ok', FSmokeGalleryOk);
+    Obj.Add('demo_gallery_count', FImages.Count);
+    Obj.Add('image_viewer_ok', FSmokeViewerOk);
     Obj.Add('model_opened', FSmokeModelOpened);
     Obj.Add('knowledge_opened', FSmokeKnowledgeOpened);
     Obj.Add('site_project_opened', FSmokeProjectOpened);

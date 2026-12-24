@@ -1,23 +1,24 @@
 object ZStudioMainForm: TZStudioMainForm
   Left = 80
   Top = 50
-  ClientHeight = 860
-  ClientWidth = 1280
-  Caption = 'Z-Studio 2.9 · Z 系本地体验启动器'
+  ClientHeight = 880
+  ClientWidth = 1340
+  Caption = 'Z-Studio 2.10 · Z 系本地体验启动器'
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
-  Font.Height = -16
+  Font.Height = -13
   Font.Name = 'Microsoft YaHei UI'
   Font.Style = []
   Position = poScreenCenter
   OnCloseQuery = FormCloseQuery
   OnCreate = FormCreate
   OnDestroy = FormDestroy
+  OnResize = FormResize
   OnShow = FormShow
-  TextHeight = 21
+  TextHeight = 17
   Constraints.MinHeight = 720
-  Constraints.MinWidth = 1120
+  Constraints.MinWidth = 1180
   object MainMenu: TMainMenu
     Left = 0
     Top = 0
@@ -69,78 +70,78 @@ object ZStudioMainForm: TZStudioMainForm
   object PanelHeader: TPanel
     Left = 0
     Top = 0
-    Width = 1280
-    Height = 76
+    Width = 1340
+    Height = 64
     Align = alTop
     BevelOuter = bvNone
     TabOrder = 0
     object LblBrand: TLabel
       Left = 20
-      Top = 8
-      Width = 260
-      Height = 36
+      Top = 5
+      Width = 220
+      Height = 32
       Caption = 'Z-Studio'
-      Font.Height = -27
+      Font.Height = -23
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = [fsBold]
       ParentFont = False
     end
     object LblBrandSub: TLabel
       Left = 20
-      Top = 46
-      Width = 460
-      Height = 22
-      Caption = 'Z 系开源项目本地体验启动器 · 2.9.0'
-      Font.Height = -16
+      Top = 38
+      Width = 500
+      Height = 20
+      Caption = 'Z 系开源项目本地体验启动器 · 2.10.0 · 内置 Demo 预览图库'
+      Font.Height = -13
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = []
       ParentFont = False
     end
     object BtnDeps: TButton
-      Left = 688
-      Top = 18
-      Width = 108
-      Height = 40
+      Left = 770
+      Top = 16
+      Width = 104
+      Height = 32
       Anchors = [akTop, akRight]
       Caption = '依赖库'
       TabOrder = 0
       OnClick = BtnDepsClick
     end
     object BtnWizard: TButton
-      Left = 804
-      Top = 18
-      Width = 108
-      Height = 40
+      Left = 882
+      Top = 16
+      Width = 104
+      Height = 32
       Anchors = [akTop, akRight]
       Caption = '项目接入'
       TabOrder = 1
       OnClick = BtnWizardClick
     end
     object BtnShare: TButton
-      Left = 920
-      Top = 18
-      Width = 108
-      Height = 40
+      Left = 994
+      Top = 16
+      Width = 104
+      Height = 32
       Anchors = [akTop, akRight]
       Caption = '一键传播'
       TabOrder = 2
       OnClick = BtnShareClick
     end
     object BtnSettings: TButton
-      Left = 1036
-      Top = 18
-      Width = 108
-      Height = 40
+      Left = 1106
+      Top = 16
+      Width = 104
+      Height = 32
       Anchors = [akTop, akRight]
       Caption = '设置'
       TabOrder = 3
       OnClick = BtnSettingsClick
     end
     object BtnTheme: TButton
-      Left = 1152
-      Top = 18
-      Width = 108
-      Height = 40
+      Left = 1218
+      Top = 16
+      Width = 104
+      Height = 32
       Anchors = [akTop, akRight]
       Caption = '深色 / 浅色'
       TabOrder = 4
@@ -149,34 +150,34 @@ object ZStudioMainForm: TZStudioMainForm
   end
   object PanelToolbar: TPanel
     Left = 0
-    Top = 76
-    Width = 1280
-    Height = 58
+    Top = 64
+    Width = 1340
+    Height = 46
     Align = alTop
     BevelOuter = bvNone
     TabOrder = 1
     object LblSearch: TLabel
       Left = 20
-      Top = 18
-      Width = 48
-      Height = 22
+      Top = 14
+      Width = 36
+      Height = 18
       Caption = '搜索'
       AutoSize = False
     end
     object EditSearch: TEdit
-      Left = 72
-      Top = 12
-      Width = 280
-      Height = 32
+      Left = 60
+      Top = 8
+      Width = 260
+      Height = 28
       TabOrder = 0
       OnChange = EditSearchChange
       OnKeyDown = EditSearchKeyDown
     end
     object ComboKind: TComboBox
-      Left = 366
-      Top = 12
-      Width = 150
-      Height = 32
+      Left = 330
+      Top = 8
+      Width = 140
+      Height = 28
       Style = csDropDownList
       TabOrder = 1
       OnChange = ComboKindChange
@@ -190,28 +191,28 @@ object ZStudioMainForm: TZStudioMainForm
         '运营动态')
     end
     object ComboCategory: TComboBox
-      Left = 528
-      Top = 12
-      Width = 190
-      Height = 32
+      Left = 480
+      Top = 8
+      Width = 180
+      Height = 28
       Style = csDropDownList
       TabOrder = 2
       OnChange = ComboCategoryChange
     end
     object BtnSync: TButton
-      Left = 734
-      Top = 11
-      Width = 112
-      Height = 34
+      Left = 670
+      Top = 8
+      Width = 96
+      Height = 28
       Caption = '同步站点'
       TabOrder = 3
       OnClick = BtnSyncClick
     end
     object BtnSource: TButton
-      Left = 854
-      Top = 11
-      Width = 180
-      Height = 34
+      Left = 774
+      Top = 8
+      Width = 168
+      Height = 28
       Caption = '下载源：GitHub'
       TabOrder = 4
       OnClick = BtnSourceClick
@@ -219,9 +220,9 @@ object ZStudioMainForm: TZStudioMainForm
   end
   object StatusBar: TStatusBar
     Left = 0
-    Top = 830
-    Width = 1280
-    Height = 30
+    Top = 852
+    Width = 1340
+    Height = 28
     Align = alBottom
     Panels = <>
     SimplePanel = True
@@ -229,63 +230,63 @@ object ZStudioMainForm: TZStudioMainForm
   end
   object PanelContent: TPanel
     Left = 0
-    Top = 134
-    Width = 1280
-    Height = 696
+    Top = 110
+    Width = 1340
+    Height = 742
     Align = alClient
     BevelOuter = bvNone
     TabOrder = 2
     object PanelTask: TPanel
       Left = 0
-      Top = 606
-      Width = 1280
-      Height = 90
+      Top = 656
+      Width = 1340
+      Height = 86
       Align = alBottom
       BevelOuter = bvNone
       TabOrder = 0
       Visible = False
       object LblTaskTitle: TLabel
         Left = 20
-        Top = 8
+        Top = 7
         Width = 700
-        Height = 24
+        Height = 20
         Caption = '后台任务'
-        Font.Height = -16
+        Font.Height = -14
         Font.Name = 'Microsoft YaHei UI'
         Font.Style = [fsBold]
         ParentFont = False
       end
       object LblTaskStage: TLabel
         Left = 20
-        Top = 35
-        Width = 900
-        Height = 22
+        Top = 30
+        Width = 980
+        Height = 20
         Anchors = [akLeft, akTop, akRight]
         AutoSize = False
         Caption = '准备中…'
       end
       object ProgressTask: TProgressBar
         Left = 20
-        Top = 63
-        Width = 880
-        Height = 16
+        Top = 56
+        Width = 980
+        Height = 14
         Anchors = [akLeft, akTop, akRight]
         Max = 100
         TabOrder = 0
       end
       object LblTaskPercent: TLabel
-        Left = 910
-        Top = 60
+        Left = 1010
+        Top = 53
         Width = 70
-        Height = 22
+        Height = 20
         Caption = '0%'
         AutoSize = False
       end
       object BtnCancelTask: TButton
-        Left = 1160
-        Top = 44
-        Width = 100
-        Height = 34
+        Left = 1198
+        Top = 36
+        Width = 104
+        Height = 32
         Anchors = [akTop, akRight]
         Caption = '取消任务'
         TabOrder = 1
@@ -295,41 +296,41 @@ object ZStudioMainForm: TZStudioMainForm
     object PanelDetail: TPanel
       Left = 690
       Top = 0
-      Width = 590
-      Height = 696
+      Width = 650
+      Height = 742
       Align = alRight
       BevelOuter = bvNone
       TabOrder = 1
       object PanelDetailHeader: TPanel
         Left = 0
         Top = 0
-        Width = 590
-        Height = 120
+        Width = 650
+        Height = 92
         Align = alTop
         BevelOuter = bvNone
         TabOrder = 0
         object LblDetailKind: TLabel
           Left = 18
           Top = 8
-          Width = 540
-          Height = 22
+          Width = 614
+          Height = 18
           Anchors = [akLeft, akTop, akRight]
           AutoSize = False
           Caption = '条目详情'
-          Font.Height = -16
+          Font.Height = -13
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = [fsBold]
           ParentFont = False
         end
         object LblDetailTitle: TLabel
           Left = 18
-          Top = 32
-          Width = 550
-          Height = 50
+          Top = 25
+          Width = 614
+          Height = 42
           Anchors = [akLeft, akTop, akRight]
           AutoSize = False
           Caption = '请选择一个条目'
-          Font.Height = -21
+          Font.Height = -18
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = [fsBold]
           ParentFont = False
@@ -337,79 +338,193 @@ object ZStudioMainForm: TZStudioMainForm
         end
         object LblDetailSubtitle: TLabel
           Left = 18
-          Top = 86
-          Width = 550
-          Height = 24
+          Top = 68
+          Width = 614
+          Height = 20
           Anchors = [akLeft, akTop, akRight]
           AutoSize = False
           Caption = ''
-          Font.Height = -16
+          Font.Height = -13
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = []
           ParentFont = False
         end
       end
+      object PanelGallery: TPanel
+        Left = 0
+        Top = 92
+        Width = 650
+        Height = 256
+        Align = alTop
+        BevelOuter = bvNone
+        TabOrder = 3
+        Visible = False
+        object LblGalleryTitle: TLabel
+          Left = 18
+          Top = 7
+          Width = 180
+          Height = 20
+          Caption = '项目预览图'
+          Font.Height = -14
+          Font.Name = 'Microsoft YaHei UI'
+          Font.Style = [fsBold]
+          ParentFont = False
+        end
+        object LblGalleryHint: TLabel
+          Left = 200
+          Top = 9
+          Width = 432
+          Height = 18
+          Anchors = [akLeft, akTop, akRight]
+          AutoSize = False
+          Alignment = taRightJustify
+          Caption = ''
+        end
+        object GalleryImage0: TImage
+          Left = 18
+          Top = 32
+          Width = 196
+          Height = 101
+          Center = True
+          Transparent = True
+          Cursor = crHandPoint
+          Proportional = True
+          Stretch = True
+          Visible = False
+          OnClick = GalleryImageClick
+        end
+        object GalleryImage1: TImage
+          Left = 226
+          Top = 32
+          Width = 196
+          Height = 101
+          Center = True
+          Transparent = True
+          Cursor = crHandPoint
+          Proportional = True
+          Stretch = True
+          Visible = False
+          Tag = 1
+          OnClick = GalleryImageClick
+        end
+        object GalleryImage2: TImage
+          Left = 434
+          Top = 32
+          Width = 196
+          Height = 101
+          Center = True
+          Transparent = True
+          Cursor = crHandPoint
+          Proportional = True
+          Stretch = True
+          Visible = False
+          Tag = 2
+          OnClick = GalleryImageClick
+        end
+        object GalleryImage3: TImage
+          Left = 18
+          Top = 141
+          Width = 196
+          Height = 101
+          Center = True
+          Transparent = True
+          Cursor = crHandPoint
+          Proportional = True
+          Stretch = True
+          Visible = False
+          Tag = 3
+          OnClick = GalleryImageClick
+        end
+        object GalleryImage4: TImage
+          Left = 226
+          Top = 141
+          Width = 196
+          Height = 101
+          Center = True
+          Transparent = True
+          Cursor = crHandPoint
+          Proportional = True
+          Stretch = True
+          Visible = False
+          Tag = 4
+          OnClick = GalleryImageClick
+        end
+        object GalleryImage5: TImage
+          Left = 434
+          Top = 141
+          Width = 196
+          Height = 101
+          Center = True
+          Transparent = True
+          Cursor = crHandPoint
+          Proportional = True
+          Stretch = True
+          Visible = False
+          Tag = 5
+          OnClick = GalleryImageClick
+        end
+      end
       object PanelActions: TPanel
         Left = 0
-        Top = 580
-        Width = 590
-        Height = 116
+        Top = 650
+        Width = 650
+        Height = 92
         Align = alBottom
         BevelOuter = bvNone
         TabOrder = 1
         object LblRunNotice: TLabel
           Left = 18
-          Top = 6
-          Width = 554
-          Height = 42
+          Top = 4
+          Width = 614
+          Height = 36
           Anchors = [akLeft, akTop, akRight]
           AutoSize = False
           Caption = '请选择左侧条目查看详情。'
           WordWrap = True
         end
         object BtnPrimary: TButton
-          Left = 18
-          Top = 56
-          Width = 150
-          Height = 42
+          Left = 16
+          Top = 46
+          Width = 148
+          Height = 34
           Caption = '一键运行'
           Default = True
           TabOrder = 0
           OnClick = BtnPrimaryClick
         end
         object BtnSecondary: TButton
-          Left = 176
-          Top = 56
-          Width = 120
-          Height = 42
+          Left = 172
+          Top = 46
+          Width = 148
+          Height = 34
           Caption = '下载仓库'
           TabOrder = 1
           OnClick = BtnSecondaryClick
         end
         object BtnOpenFolder: TButton
-          Left = 304
-          Top = 56
-          Width = 110
-          Height = 42
+          Left = 328
+          Top = 46
+          Width = 148
+          Height = 34
           Caption = '打开目录'
           TabOrder = 2
           OnClick = BtnOpenFolderClick
         end
         object BtnOpenUrl: TButton
-          Left = 422
-          Top = 56
-          Width = 110
-          Height = 42
+          Left = 484
+          Top = 46
+          Width = 148
+          Height = 34
           Caption = '打开链接'
           TabOrder = 3
           OnClick = BtnOpenUrlClick
         end
       end
       object MemoDetail: TMemo
-        Left = 12
-        Top = 124
-        Width = 566
-        Height = 448
+        Left = 16
+        Top = 352
+        Width = 618
+        Height = 292
         Anchors = [akLeft, akTop, akRight, akBottom]
         BorderStyle = bsNone
         ReadOnly = True
@@ -421,7 +536,7 @@ object ZStudioMainForm: TZStudioMainForm
       Left = 0
       Top = 0
       Width = 690
-      Height = 696
+      Height = 742
       Align = alClient
       BevelOuter = bvNone
       TabOrder = 2
@@ -434,21 +549,21 @@ object ZStudioMainForm: TZStudioMainForm
         BevelOuter = bvNone
         TabOrder = 0
         object LblListTitle: TLabel
-          Left = 14
-          Top = 5
-          Width = 100
-          Height = 22
+          Left = 16
+          Top = 7
+          Width = 88
+          Height = 20
           Caption = '结果列表'
-          Font.Height = -16
+          Font.Height = -14
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = [fsBold]
           ParentFont = False
         end
         object LblListHint: TLabel
-          Left = 120
-          Top = 6
-          Width = 540
-          Height = 22
+          Left = 108
+          Top = 8
+          Width = 564
+          Height = 18
           Anchors = [akLeft, akTop, akRight]
           AutoSize = False
           Caption = '蓝色高亮 = 已就绪，可直接一键运行；灰色 = 需下载后运行'
@@ -458,12 +573,12 @@ object ZStudioMainForm: TZStudioMainForm
         Left = 12
         Top = 36
         Width = 666
-        Height = 648
+        Height = 696
         Anchors = [akLeft, akTop, akRight, akBottom]
         AutoFillColumns = True
         ColCount = 3
         DefaultColWidth = 200
-        DefaultRowHeight = 34
+        DefaultRowHeight = 30
         FixedCols = 0
         FixedRows = 1
         RowCount = 2

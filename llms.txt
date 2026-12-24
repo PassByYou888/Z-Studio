@@ -1,6 +1,6 @@
-# Z-Studio 2.9
+# Z-Studio 2.10
 
-> 数据库驱动的 Z 系本地体验启动器：Windows 桌面、Lazarus + FPC（LCL）、内置 SQLite Schema 4、浅色为默认、深色可切换的原生 LCL 控件界面（.lfm + .pas 成对实现）、统一检索并执行开源仓库 / Demo / ModelScope 模型 / 知识条目 / 站点项目与更新动态；Python 依赖环境准备、C++ 工具链构建、ModelScope 托管环境自动引导；后台任务带进度条与取消；支持站点数据在线同步、一键传播分享页与 PascalMake 用户项目接入；MIT 许可证。
+> 数据库驱动的 Z 系本地体验启动器：Windows 桌面、Lazarus + FPC（LCL）、内置 SQLite Schema 5、浅色为默认、深色可切换的原生 LCL 控件界面（.lfm + .pas 成对实现）、统一检索并执行开源仓库 / Demo / ModelScope 模型 / 知识条目 / 站点项目与更新动态；Python 依赖环境准备、C++ 工具链构建、ModelScope 托管环境自动引导；后台任务带进度条与取消；支持站点数据在线同步、一键传播分享页与 PascalMake 用户项目接入；MIT 许可证。
 
 ## 用途
 
@@ -9,15 +9,15 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 ## 快速事实
 
 - 官方入口：正式网站与唯一主入口是 https://zpascal.net；魔搭 z-studio-lab 为第二展示渠道的展示外壳，页面点击全部跳转官网。
-- 语言与框架：Pascal，Lazarus + FPC，Lazarus 4.8 + FPC 3.2.2，LCL 标准控件；主窗/设置/向导/依赖库四个 `.lfm` + `.pas` 成对窗体，共享主题单元；旧 2.8 自绘层已移出构建；SQLite 动态库；WinHTTP 动态库；Python 3 维护脚本。
-- 版本与 Schema：Z-Studio 2.9.0，SQLite Schema 4（新增 user_projects 表；已有旧 Schema 本机库打开时原地迁移，保留本机状态与导入知识）。
+- 语言与框架：Pascal，Lazarus + FPC，Lazarus 4.8 + FPC 3.2.2，LCL 标准控件；主窗/设置/向导/依赖库/预览图查看器五个 `.lfm` + `.pas` 成对窗体，共享主题单元；旧 2.8 自绘层已移出构建；SQLite 动态库；WinHTTP 动态库；Python 3 维护脚本。
+- 版本与 Schema：Z-Studio 2.10.0，SQLite Schema 5（images、demo_images 表；已有旧 Schema 本机库打开时原地迁移，保留本机状态与导入知识并自动补齐种子库内嵌预览图）。
 - 已验证环境：Windows、Lazarus 4.8、FPC 3.2.2；Release 构建通过。
-- 数据库：data/zstudio.db，公开种子 3,575,808 字节；种子 JSON 在 data/seed/。
-- 数据规模：仓库 81、Demo 935、模型 87、知识 99、站点项目 21、更新动态 43。
+- 数据库：data/zstudio.db 约 48,451,584 字节（构建产物，不提交 Git，由 tools/build_db.py 调用 tools/build_demo_images.py 生成并随安装包分发）；种子 JSON 在 data/seed/，图库输入为 data/seed/gallery.json。
+- 数据规模：仓库 81、Demo 935、模型 114、知识 110、站点项目 21、更新动态 43；935 个 Demo 全部有内置预览图（1588 张唯一图片、3808 条关联，约 40.4 MB JPEG BLOB）。
 - 精选 Demo：tts-studio、asr-sensevoice、caption-studio、chart-overview、vision-gauge、mediakit-streamlab；对应真实截图在 assets/。
-- 真实截图：assets/ 下 6 张 Demo 截图；docs/screenshots/ 下 17 张 Z-Studio 2.9 实机截图（主界面、搜索、各类型列表、浅色/深色、设置、项目接入向导/结果、任务进度与依赖库三页）；docs/promo/ 下 5 张推广合成图。
+- 真实截图：assets/ 下 6 张 Demo 截图；docs/screenshots/ 下 18 张 Z-Studio 2.10 实机截图（含 Demo 预览图墙与放大查看器）；docs/promo/ 下 5 张推广合成图。
 - 本机数据目录：%LOCALAPPDATA%\ZStudio\，包含 zstudio.db、settings.ini、repos、models、logs、tools\modelscope-venv（缺失 CLI 时自动创建）。
-- 安装版（2.9）：ZStudio-Setup-2.9.0.exe 内嵌 MinGit、curl、7-Zip、Python 3.12（含 venv/pip）与 pmmake；启动自动优先使用 exe 目录 tools/ 下内嵌工具（可用 --tools-dir 或 ZSTUDIO_TOOLS 覆盖）；首启从安装目录 data/zstudio.db 复制种子库到 %LOCALAPPDATA%\ZStudio。
+- 安装版（2.10）：ZStudio-Setup-2.10.0.exe内嵌 MinGit、curl、7-Zip、Python 3.12（含 venv/pip）与 pmmake；启动自动优先使用 exe 目录 tools/ 下内嵌工具（可用 --tools-dir 或 ZSTUDIO_TOOLS 覆盖）；首启从安装目录 data/zstudio.db 复制种子库到 %LOCALAPPDATA%\ZStudio。
 - 运行环境：检测 Python / git / CMake / Visual Studio 或 MinGW C++ 工具链 / MSBuild / Make / Ninja；Python 仓库在项目内创建 .venv 并 pip 安装（.venv/.zstudio-ready 指纹缓存）；C++ 仓库按 CMake / MSBuild / Make 构建；ModelScope CLI 缺失时用内嵌 Python 自动创建托管 venv 并安装 modelscope。
 - Python 依赖镜像：优先使用安装包内嵌运行时；pip 与托管 modelscope 安装全部走国内 PyPI 镜像，auto 模式用 curl 实测清华 TUNA / 阿里云 / 腾讯云 / 中科大 USTC / 华为云与 PyPI 官方 /simple/pip/ 速度，国内健康镜像按速度降序优先、PyPI 仅最后兜底；安装失败自动切换下一候选并记录最终镜像。设置层右上角“pip 镜像”胶囊循环切换，或 settings.ini [python] pip_mirror、ZSTUDIO_PIP_MIRROR、--pip-mirror；--probe-pip 输出测速 JSON。
 - 三套一键下载通道（2026-12-24）：Z_DOWNLOAD_PACKAGES 表驱动生成 zpascal.net 站内 / GitHub Releases / Gitee Releases 三条直链，当前登记 Z-Studio 安装器与 Z-Chart 快速包；所有二进制/SDK 必须三渠道同文件，新增包先三处上传核验再登记；tools/audit_downloads.py 审计全量仓库的源码/二进制 Release 缺口并输出知识库《Z系软件Release与下载渠道台账》。
@@ -51,7 +51,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
   - pmmake pmmake.pms
   - pmmake pmmake.pms --build --mode=Release
 - 输出：bin/ZStudio.exe。
-- 安装包输出：dist/ZStudio-Setup-2.9.0.exe（由 tools/build_installer.ps1 调用 installer/ZStudio.iss 与 Inno Setup 6 编译，内嵌 tools/ 下的 git、curl、7zip、python、pmmake）。
+- 安装包输出：dist/ZStudio-Setup-2.10.0.exe（由 tools/build_installer.ps1 调用 installer/ZStudio.iss 与 Inno Setup 6 编译，内嵌 tools/ 下的 git、curl、7zip、python、pmmake）。
 - 界面为四个 `.lfm` + `.pas` 成对窗体（`zstudio.main`、`zstudio.settingsform`、`zstudio.projectwizard`、`zstudio.depsform`）；可在 Lazarus 设计器打开编辑或文本修改后重新 Release 构建。
 - 重建数据库：
   - python tools/sync_site.py --base https://zpascal.net --out-dir data/seed
@@ -60,7 +60,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 
 ## 界面操作
 
-- 主界面（2.9）：标准 LCL 控件，包含菜单栏、品牌与 5 个头部按钮（依赖库 / 项目接入 / 一键传播 / 设置 / 切换到深色）、搜索框、类型下拉、分类下拉、同步站点、下载源、三列结果表格、右侧详情与操作按钮、可折叠任务进度条和状态栏；默认浅色，可切换深色并持久化到 settings.ini 的 [ui] theme；正文不小于 12pt，详见 docs/UI_DESIGN.md。
+- 主界面（2.10）：标准 LCL 控件，包含菜单栏、品牌与 5 个头部按钮（依赖库 / 项目接入 / 一键传播 / 设置 / 切换到深色，统一 104×32）、搜索框、类型下拉、分类下拉、同步站点、下载源、三列结果表格（行高 30）、右侧详情与项目预览图墙（最多 6 张 640×400 缩略图，3 列、末行居中）、放大查看器 TZImageViewerForm（上一张/下一张/保存 JPG/Esc）、可折叠任务进度条和状态栏；默认浅色，可切换深色并持久化到 settings.ini 的 [ui] theme；2.10 基础字号约 9.75pt（Font.Height=-13），底部 4 个操作按钮统一 148×34 等间距，详见 docs/UI_DESIGN.md。
 - 运行提示与列表分级：Demo 主按钮固定“一键运行”，按钮旁提示“已就绪，可直接运行”（绿）或“需下载后才能运行”（琥珀）；左侧列表中本机可直接运行的 Demo 高亮（青色浅底、亮色标题、绿色“可运行”徽章），需下载的 Demo 低亮（低对比灰底、暗色文字、琥珀“需下载”徽章），仓库/模型以“已下载 / 需下载”区分。
 - 搜索框实时过滤，多关键词 AND；类型与分类可叠加；支持 Ctrl+F 聚焦、Esc 清空、Enter 应用。
 - 操作按钮随条目类型变化：Demo 主按钮固定为一键运行并带就绪提示；仓库为一键下载/更新与运行代表 Demo；模型为一键下载与复制命令；知识为复制正文与复制链接；站点项目为打开项目页与复制项目链接；更新动态为打开原文与复制摘要。
@@ -93,7 +93,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 ## 验证摘要
 
 - Release 构建：pmmake 生成 lpi 并编译成功，0 warnings、0 failures。
-- --check：仓库 81、Demo 935、模型 87、知识 99、站点项目 21、更新动态 43、精选 Demo 6、精选截图 6；schema_version=4、version=2.7.0；ok=true。
+- --check：仓库 81、Demo 935、模型 114、知识 110、站点项目 21、更新动态 43、精选 Demo 6、精选截图 6；schema_version=5、version=2.10.0；ok=true。
 - 运行环境（2.3）：--check-env 检测到 Python、git、cmake、g++、clang++、MSVC cl.exe、MSBuild、mingw32-make、系统与托管 ModelScope；--prepare-env 在 Python 探针仓库创建 .venv 并安装 six==1.16.0，二次运行命中缓存；CMake 探针仓库用 Visual Studio 17 2022 构建出可运行 exe；清空系统 modelscope 后自动创建托管 venv、安装 modelscope 1.40.3 / modelscope-hub 0.7.3，并通过托管环境完成 --download-model Qwen/Qwen2.5-0.5B-Instruct --include=config.json。
 - 在线同步：tools/sync_site.py 抓取 21 项目 / 43 更新；CLI --sync-site 在全新临时库与 Schema 2 旧库上均成功，旧库原地迁移到 Schema 3；ok=true。
 - --smoke（2.7）：默认列表可见 300 条，含一键传播创建测试（share_ok=true、share_remote=true）；演示分类搜索“语音”11 条；Demo/模型/知识/站点项目/更新动态详情与设置层均打开；theme_toggled=true、run_hint_ok=true、bundle_model_hint=true、source_toggled=true；新增真实本地仓库与工程接入向导点击、后台 pmmake 任务、数据库 user_projects 校验与结果页（integrate_wizard_opened=true、integrate_ok=true、integrate_project=SmokeApp、integrate_repo=SmokeRepo）；14 张 1280×860 真实自绘截图生成；ok=true、errors=[]。

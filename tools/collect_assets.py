@@ -634,7 +634,16 @@ def map_model(name: str) -> tuple[str, str]:
             project = "zTTS-CosyVoice2"
         else:
             project = "TTS-LF"
-    if low.startswith("frcrn"):
+    if low.startswith("moss-tts") or low.startswith("vibevoice"):
+        task = "文字转语音"
+        project = "TTS-LF"
+    elif low.startswith("dolphin") or low.startswith("tele-speech") or low.startswith("seaco-paraformer") or low.startswith("belle-whisper"):
+        task = "语音转文字"
+        project = "zASR"
+    elif low.startswith("m2m100") or low.startswith("opus-mt"):
+        task = "机器翻译"
+        project = "CTranslate2-LF"
+    elif low.startswith("frcrn"):
         task = "语音增强"
         project = "zASR"
     elif low.startswith("emotion2vec"):

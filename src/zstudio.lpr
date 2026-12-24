@@ -10,8 +10,8 @@ uses
   ZStudio.Projects;
 
 const
-  ZSTUDIO_VERSION = '2.9.0';
-  ZSTUDIO_BUILD = '2026-12-24';
+  ZSTUDIO_VERSION = '2.10.0';
+  ZSTUDIO_BUILD = '2026-12-25';
 
 var
   ParseErrorText: string;
@@ -1858,7 +1858,7 @@ begin
   RequireDerivedFormResource := True;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.9';
+  Application.Title := 'Z-Studio 2.10';
   Application.CreateForm(TZStudioMainForm, MainForm);
   Application.Run;
   if GOptions.Mode = zmSmoke then

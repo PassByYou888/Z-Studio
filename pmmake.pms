@@ -32,5 +32,6 @@ project ZStudio begin
            'src\zstudio.settingsform.pas',
            'src\zstudio.projectwizard.pas',
            'src\zstudio.depsform.pas',
+           'src\zstudio.imageviewer.pas',
            'src\zstudio.main.pas';
 end
