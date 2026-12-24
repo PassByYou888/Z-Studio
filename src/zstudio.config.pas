@@ -30,7 +30,8 @@ const
 
 type
   TZStudioMode = (zmGui, zmCheck, zmCheckEnv, zmPrepareEnv, zmProbePip, zmList, zmSearch, zmLaunch, zmRunRepo,
-    zmDownloadRepo, zmDownloadModel, zmDownloadBundle, zmImportKb, zmSmoke, zmSyncSite, zmIntegrateProject);
+    zmDownloadRepo, zmDownloadModel, zmDownloadBundle, zmImportKb, zmSmoke, zmSyncSite, zmIntegrateProject,
+    zmDeps, zmDownloadDep, zmDownloadUrl, zmProjectEnv);
 
   TZStudioOptions = record
     Mode: TZStudioMode;
@@ -54,12 +55,17 @@ type
     Target: string;
     ProjectName: string;
     ProjectDir: string;
+    DestDir: string;
     RepoName: string;
     IncludePattern: string;
     SiteBase: string;
+    PythonVersion: string;
+    TorchVariant: string;
+    Url: string;
     Limit: Integer;
     AllowBuild: Boolean;
     Force: Boolean;
+    WithTorch: Boolean;
     ResetDb: Boolean;
   end;
 
@@ -78,6 +84,7 @@ var
   GOptions: TZStudioOptions;
   GDownloadSource: string;
   GPipMirrorChoice: string;
+  GTorchVariant: string;
 
 procedure ResetOptions(var Options: TZStudioOptions);
 function LocalAppDir: string;
@@ -105,6 +112,11 @@ function PipMirrorIndexUrl(const Choice: string): string;
 function NextPipMirrorChoice(const Choice: string): string;
 function LoadPipMirrorPreference: string;
 function SavePipMirrorPreference(const Choice: string): Boolean;
+function NormalizeTorchVariant(const Value: string): string;
+function TorchVariantDisplayName(const Variant: string): string;
+function NextTorchVariant(const Variant: string): string;
+function LoadTorchVariantPreference: string;
+function SaveTorchVariantPreference(const Variant: string): Boolean;
 function LaunchDetached(const ExePath, WorkDir: string; out PID: Integer; out ErrMsg: string): Boolean;
 function OpenExternalUrl(const URL: string): Boolean;
 function OpenFolder(const Dir: string): Boolean;
@@ -195,8 +207,10 @@ var
   V: string;
 begin
   V := LowerCase(Trim(Value));
-  if V = 'gitee' then
-    Result := 'gitee'
+  if (V = 'gitee') or (V = 'github') then
+    Result := V
+  else if (V = 'zpascal') or (V = 'site') or (V = 'mirror') then
+    Result := 'zpascal'
   else
     Result := 'github';
 end;
@@ -334,6 +348,89 @@ begin
     Ini := TIniFile.Create(SettingsFilePath);
     try
       Ini.WriteString('python', 'pip_mirror', NormalizePipMirrorChoice(Choice));
+      Result := True;
+    finally
+      Ini.Free;
+    end;
+  except
+    Result := False;
+  end;
+end;
+
+function NormalizeTorchVariant(const Value: string): string;
+var
+  V: string;
+begin
+  V := LowerCase(Trim(Value));
+  if (V = 'cpu') or (V = 'cu121') or (V = 'cu124') or (V = 'cu118') then
+    Result := V
+  else
+    Result := 'auto';
+end;
+
+function TorchVariantDisplayName(const Variant: string): string;
+var
+  V: string;
+begin
+  V := NormalizeTorchVariant(Variant);
+  if V = 'cpu' then
+    Result := 'CPU 轻量'
+  else if V = 'cu118' then
+    Result := 'CUDA 11.8'
+  else if V = 'cu121' then
+    Result := 'CUDA 12.1'
+  else if V = 'cu124' then
+    Result := 'CUDA 12.4'
+  else
+    Result := '自动识别';
+end;
+
+function NextTorchVariant(const Variant: string): string;
+const
+  KEYS: array[0..3] of string = ('auto', 'cpu', 'cu121', 'cu124');
+var
+  V: string;
+  I: Integer;
+begin
+  V := NormalizeTorchVariant(Variant);
+  for I := 0 to High(KEYS) do
+    if V = KEYS[I] then
+      Exit(KEYS[(I + 1) mod Length(KEYS)]);
+  Result := 'auto';
+end;
+
+function LoadTorchVariantPreference: string;
+var
+  Ini: TIniFile;
+  V: string;
+begin
+  V := Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_TORCH_VARIANT'));
+  if V <> '' then
+    Exit(NormalizeTorchVariant(V));
+  if not FileExists(SettingsFilePath) then
+    Exit('auto');
+  try
+    Ini := TIniFile.Create(SettingsFilePath);
+    try
+      Result := NormalizeTorchVariant(Ini.ReadString('python', 'torch_variant', 'auto'));
+    finally
+      Ini.Free;
+    end;
+  except
+    Result := 'auto';
+  end;
+end;
+
+function SaveTorchVariantPreference(const Variant: string): Boolean;
+var
+  Ini: TIniFile;
+begin
+  Result := False;
+  try
+    ForceDirectories(LocalAppDir);
+    Ini := TIniFile.Create(SettingsFilePath);
+    try
+      Ini.WriteString('python', 'torch_variant', NormalizeTorchVariant(Variant));
       Result := True;
     finally
       Ini.Free;

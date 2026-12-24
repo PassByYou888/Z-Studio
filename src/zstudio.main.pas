@@ -104,6 +104,26 @@ type
     FRectWizardRepoPanel: TZRectF;
     FRectResultCard, FRectResultOpen, FRectResultCopy, FRectResultAgain, FRectResultDone: TZRectF;
 
+    { 2.8 dependency center: LingoFuse/C++ assets, Python/Torch isolated env, arbitrary URL }
+    FDepsOpen: Boolean;
+    FDepsTab, FDepsSelAsset, FDepsItemMapCount: Integer;
+    FDepsPreferredSource, FDepsProjectPath, FDepsPythonVersion, FDepsUrl: string;
+    FDepsToProject: Boolean;
+    FDepsResultText: string;
+    FDepsResultOk, FDepsResultIsError: Boolean;
+    FDepsProjectPaths, FDepsProjectNames: TStringList;
+    FDepsProjectIdx: Integer;
+    FRectDeps, FRectDepsCard, FRectDepsClose, FRectDepsGo, FRectDepsCancel: TZRectF;
+    FRectDepsTabs: array[0..3] of TZRectF;
+    FRectDepsItems: array[0..15] of TZRectF;
+    FDepsItemIndex: array[0..15] of Integer;
+    FRectDepsChannels: array[0..3] of TZRectF;
+    FDepsChannelKeys: array[0..3] of string;
+    FRectDepsDestGlobal, FRectDepsDestProject: TZRectF;
+    FRectDepsUrlField, FRectDepsUrlPaste, FRectDepsUrlClear: TZRectF;
+    FRectDepsPyProjField, FRectDepsPyVerField, FRectDepsPyTorch, FRectDepsPyProjCycle,
+      FRectDepsPyProjPaste: TZRectF;
+
     { background worker / task center }
     FWorker: TZStudioWorker;
     FBusy: Boolean;
@@ -214,6 +234,15 @@ type
     procedure CloseResult;
     function WizardProjectHint: string;
     function WizardPmmakeReady: Boolean;
+    procedure OpenDeps;
+    procedure CloseDeps;
+    procedure RefreshDepsProjects;
+    function DepsDestDir: string;
+    procedure DepsSetResult(Ok: Boolean; const Msg: string; IsError: Boolean = False);
+    procedure StartDepsAssetDownload;
+    procedure StartDepsProjectEnv;
+    procedure HandleDepsClick(X, Y: Integer);
+    procedure PaintDeps(W, H: Integer);
 
     { input + painting }
     procedure DoPaint(Sender: TObject);
@@ -631,6 +660,14 @@ begin
     Result := B;
 end;
 
+function IfThenStrUI(const Cond: Boolean; const A, B: string): string;
+begin
+  if Cond then
+    Result := A
+  else
+    Result := B;
+end;
+
 function ZMinF(A, B: Single): Single; inline;
 begin
   if A < B then
@@ -830,7 +867,7 @@ begin
   ClientHeight := 860;
   Constraints.MinWidth := 1080;
   Constraints.MinHeight := 720;
-  Caption := 'Z-Studio 2.7 · Z 系本地体验启动器';
+  Caption := 'Z-Studio 2.8 · Z 系本地体验启动器';
   DoubleBuffered := True;
   KeyPreview := True;
   Font.Name := 'Microsoft YaHei UI';
@@ -855,6 +892,21 @@ begin
   FSettingIndex := -1;
   FBusy := False;
   FWorker := nil;
+  FDepsOpen := False;
+  FDepsTab := 0;
+  FDepsSelAsset := 0;
+  FDepsPreferredSource := 'auto';
+  FDepsProjectPath := '';
+  FDepsPythonVersion := '';
+  FDepsUrl := '';
+  FDepsToProject := False;
+  FDepsResultText := '';
+  FDepsResultOk := False;
+  FDepsResultIsError := False;
+  FDepsProjectIdx := -1;
+  FDepsProjectPaths := TStringList.Create;
+  FDepsProjectNames := TStringList.Create;
+  FDepsItemMapCount := 0;
   FLastActivity := '就绪';
   FToastText := '';
   FToastUntil := 0;
@@ -1035,6 +1087,7 @@ begin
   FRectTheme := R(280, 27, 114, 28);
   FRectThemeDark := R(284, 30, 51, 22);
   FRectThemeLight := R(337, 30, 52, 22);
+  FRectDeps := R(402, 26, 72, 30);
 
   RowY := Round(FRectDetailCard.Y + FRectDetailCard.H) - 66;
   FRectPrimary := R(FRectDetailCard.X + 22, RowY + 12, 122, 40);
@@ -1177,6 +1230,8 @@ begin
   FreeAndNil(FReadyCache);
   FreeAndNil(FWizardRepoIds);
   FreeAndNil(FWizardRepoTitles);
+  FreeAndNil(FDepsProjectPaths);
+  FreeAndNil(FDepsProjectNames);
   FreeAndNil(FSmokeErrors);
   FStore.Free;
   FSurface.Free;
@@ -2128,6 +2183,10 @@ begin
     FTaskTitle := '准备模型运行环境'
   else if JobKind = 'integrate-project' then
     FTaskTitle := '项目接入 · ' + EntityId + ' ← ' + FWizardRepoName
+  else if JobKind = 'asset-download' then
+    FTaskTitle := '下载依赖库 · ' + EntityId
+  else if JobKind = 'project-env' then
+    FTaskTitle := '准备项目独立环境 · ' + EntityId
   else
     FTaskTitle := '准备体验 · ' + EntityId;
   FActiveEdit := 0;
@@ -2590,12 +2649,14 @@ var
   Found: Boolean;
   WasCancelled: Boolean;
   WasIntegrate: Boolean;
+  FinishedKind: string;
   IntRes: TZProjectIntegrationResult;
 begin
   if FWorker = nil then
     Exit;
   FWorker.WaitFor;
   Outcome := FWorker.Outcome;
+  FinishedKind := FWorkerJobKind;
   WasCancelled := FWorker.CancelRequested;
   WasIntegrate := FWorkerJobKind = 'integrate-project';
   if WasIntegrate then
@@ -2604,6 +2665,22 @@ begin
   tmrPoll.Enabled := False;
   FBusy := False;
   FTaskCancelPending := False;
+  if (FinishedKind = 'asset-download') or (FinishedKind = 'project-env') then
+  begin
+    FDepsResultOk := Outcome.Success;
+    FDepsResultIsError := not Outcome.Success;
+    if Outcome.Success then
+    begin
+      if Outcome.Path <> '' then
+        FDepsResultText := Outcome.Message + ' · ' + Outcome.Path
+      else
+        FDepsResultText := Outcome.Message;
+    end
+    else
+      FDepsResultText := Outcome.Message;
+    if (FinishedKind = 'project-env') and Outcome.Success then
+      FDepsProjectPath := ExcludeTrailingPathDelimiter(Trim(FDepsProjectPath));
+  end;
   if Outcome.Success then
     StatusText := 'success'
   else
@@ -3326,6 +3403,897 @@ begin
   Invalidate;
 end;
 
+procedure TZStudioMainForm.RefreshDepsProjects;
+var
+  All: TList;
+  I, Total, J: Integer;
+  Item: TSearchItem;
+  Dir: string;
+  Dup: Boolean;
+begin
+  FDepsProjectPaths.Clear;
+  FDepsProjectNames.Clear;
+  FDepsProjectIdx := -1;
+  if FStore = nil then
+    Exit;
+  All := FStore.Search('', '', '', 500, Total);
+  if All = nil then
+    Exit;
+  try
+    for I := 0 to All.Count - 1 do
+    begin
+      Item := TSearchItem(All[I]);
+      if (Item = nil) or (Item.RepoId = '') then
+        Continue;
+      if (Item.Kind <> 'repo') and (Item.Kind <> 'demo') then
+        Continue;
+      Dir := ExcludeTrailingPathDelimiter(RepoPathFor(Item.RepoId));
+      if (Dir = '') or (not DirectoryExists(Dir)) then
+        Continue;
+      Dup := False;
+      for J := 0 to FDepsProjectPaths.Count - 1 do
+        if SameText(FDepsProjectPaths[J], Dir) then
+        begin
+          Dup := True;
+          Break;
+        end;
+      if not Dup then
+      begin
+        FDepsProjectPaths.Add(Dir);
+        FDepsProjectNames.Add(Item.Title + ' · ' + ExtractFileName(Dir));
+      end;
+    end;
+  finally
+    while All.Count > 0 do
+    begin
+      TObject(All[0]).Free;
+      All.Delete(0);
+    end;
+    All.Free;
+  end;
+end;
+
+procedure TZStudioMainForm.OpenDeps;
+var
+  Dir: string;
+  I: Integer;
+begin
+  FDepsOpen := True;
+  FActiveEdit := 0;
+  FPopupCategory := False;
+  FHoverId := '';
+  FDepsResultText := '';
+  FDepsResultIsError := False;
+  RefreshDepsProjects;
+  if (FDepsProjectPath = '') and (FSelected <> nil) and (FSelected.RepoId <> '') then
+  begin
+    Dir := ExcludeTrailingPathDelimiter(RepoPathFor(FSelected.RepoId));
+    if DirectoryExists(Dir) then
+      FDepsProjectPath := Dir;
+  end;
+  if (FDepsProjectPath = '') and (FDepsProjectPaths.Count > 0) then
+  begin
+    FDepsProjectIdx := 0;
+    FDepsProjectPath := FDepsProjectPaths[0];
+  end
+  else if FDepsProjectPath <> '' then
+    for I := 0 to FDepsProjectPaths.Count - 1 do
+      if SameText(FDepsProjectPaths[I], FDepsProjectPath) then
+      begin
+        FDepsProjectIdx := I;
+        Break;
+      end;
+  if Trim(GOptions.SiteBase) = '' then
+    GOptions.SiteBase := 'https://zpascal.net';
+  if Trim(GTorchVariant) = '' then
+    GTorchVariant := LoadTorchVariantPreference;
+  Invalidate;
+end;
+
+procedure TZStudioMainForm.CloseDeps;
+begin
+  FDepsOpen := False;
+  FActiveEdit := 0;
+  FHoverId := '';
+  Invalidate;
+end;
+
+function TZStudioMainForm.DepsDestDir: string;
+var
+  Spec: TZDependencyAsset;
+begin
+  if FDepsToProject and (Trim(FDepsProjectPath) <> '') then
+    Result := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(FDepsProjectPath)) +
+      '.zstudio' + PathDelim + 'deps'
+  else if FDepsTab = 3 then
+    Result := IncludeTrailingPathDelimiter(LocalAppDir) + 'deps' + PathDelim + 'custom'
+  else
+  begin
+    Spec := DependencyAssetAt(FDepsSelAsset);
+    Result := IncludeTrailingPathDelimiter(LocalAppDir) + 'deps' + PathDelim +
+      SafeFileComponent(Spec.Category) + PathDelim + SafeFileComponent(Spec.Platform);
+  end;
+end;
+
+procedure TZStudioMainForm.DepsSetResult(Ok: Boolean; const Msg: string; IsError: Boolean = False);
+begin
+  FDepsResultOk := Ok;
+  FDepsResultIsError := IsError;
+  FDepsResultText := Msg;
+  Invalidate;
+end;
+
+procedure TZStudioMainForm.StartDepsAssetDownload;
+var
+  Raw, Rest, OneUrl, DestDir, SiteBase: string;
+  P, J, K, N: Integer;
+  Channels, OneChannels: TZDownloadChannels;
+  Dup: Boolean;
+  Spec: TZDependencyAsset;
+  Worker: TZStudioWorker;
+begin
+  if FBusy then
+  begin
+    Notify('已有后台任务正在运行，请等待完成或点击“取消”。', 0);
+    Exit;
+  end;
+  if FDepsTab = 3 then
+  begin
+    Raw := Trim(FDepsUrl);
+    if Raw = '' then
+    begin
+      Notify('请先粘贴要下载的 URL（多个备用直链用 | 分隔）。', 0);
+      FActiveEdit := 30;
+      FSearchCaret := 0;
+      Invalidate;
+      Exit;
+    end;
+    SiteBase := Trim(GOptions.SiteBase);
+    if SiteBase = '' then
+      SiteBase := 'https://zpascal.net';
+    Channels := nil;
+    Rest := Raw;
+    while Trim(Rest) <> '' do
+    begin
+      P := Pos('|', Rest);
+      if P > 0 then
+      begin
+        OneUrl := Trim(Copy(Rest, 1, P - 1));
+        Rest := Copy(Rest, P + 1, MaxInt);
+      end
+      else
+      begin
+        OneUrl := Trim(Rest);
+        Rest := '';
+      end;
+      if OneUrl = '' then
+        Continue;
+      OneChannels := ResolveCustomDownloadChannels(OneUrl, SiteBase);
+      for J := 0 to High(OneChannels) do
+      begin
+        Dup := False;
+        for K := 0 to High(Channels) do
+          if SameText(Channels[K].Url, OneChannels[J].Url) then
+          begin
+            Dup := True;
+            Break;
+          end;
+        if not Dup then
+        begin
+          N := Length(Channels);
+          SetLength(Channels, N + 1);
+          Channels[N] := OneChannels[J];
+          if Channels[N].Key = 'direct' then
+            Channels[N].Caption := '直链 ' + IntToStr(N + 1);
+        end;
+      end;
+    end;
+    if Length(Channels) = 0 then
+    begin
+      Notify('没有可用的 URL。', 0);
+      Exit;
+    end;
+    DestDir := DepsDestDir;
+    FDepsResultText := '';
+    FDepsResultIsError := False;
+    Worker := TZStudioWorker.CreateAssetDownload(Channels, DestDir, 'auto');
+    StartWorker(Worker, 'asset-download', 'custom-url', '');
+    Exit;
+  end;
+
+  if (FDepsSelAsset < 0) or (FDepsSelAsset >= DependencyAssetCount) then
+    FDepsSelAsset := 0;
+  Spec := DependencyAssetAt(FDepsSelAsset);
+  SiteBase := Trim(GOptions.SiteBase);
+  if SiteBase = '' then
+    SiteBase := 'https://zpascal.net';
+  Channels := ResolveDependencyChannels(Spec, SiteBase);
+  if Length(Channels) = 0 then
+  begin
+    Notify('当前依赖没有可用下载通道。', 2);
+    Exit;
+  end;
+  DestDir := DepsDestDir;
+  FDepsResultText := '';
+  FDepsResultIsError := False;
+  Worker := TZStudioWorker.CreateAssetDownload(Channels, DestDir, FDepsPreferredSource);
+  StartWorker(Worker, 'asset-download', Spec.Id, '');
+end;
+
+procedure TZStudioMainForm.StartDepsProjectEnv;
+var
+  Dir: string;
+  Worker: TZStudioWorker;
+  Variant: string;
+begin
+  if FBusy then
+  begin
+    Notify('已有后台任务正在运行，请等待完成或点击“取消”。', 0);
+    Exit;
+  end;
+  Dir := Trim(FDepsProjectPath);
+  if (Dir = '') or (not DirectoryExists(Dir)) then
+  begin
+    Notify('请先选择或粘贴一个已下载到本机的项目目录。', 0);
+    FActiveEdit := 32;
+    FSearchCaret := Length(FDepsProjectPath);
+    Invalidate;
+    Exit;
+  end;
+  Variant := NormalizeTorchVariant(GTorchVariant);
+  if Variant = '' then
+    Variant := 'auto';
+  FDepsResultText := '';
+  FDepsResultIsError := False;
+  Worker := TZStudioWorker.CreateProjectEnv(Dir, Trim(FDepsPythonVersion), Variant, FPaths, True);
+  StartWorker(Worker, 'project-env', ExtractFileName(ExcludeTrailingPathDelimiter(Dir)), '');
+end;
+
+procedure TZStudioMainForm.HandleDepsClick(X, Y: Integer);
+var
+  I: Integer;
+  Spec: TZDependencyAsset;
+  Txt: string;
+begin
+  if not Hit(FRectDepsCard, X, Y) then
+  begin
+    CloseDeps;
+    Exit;
+  end;
+  if Hit(FRectDepsClose, X, Y) then
+  begin
+    CloseDeps;
+    Exit;
+  end;
+  if FBusy and Hit(FRectDepsCancel, X, Y) then
+  begin
+    if FWorker <> nil then
+    begin
+      FWorker.RequestCancel;
+      FTaskCancelPending := True;
+      Invalidate;
+    end;
+    Exit;
+  end;
+  for I := 0 to 3 do
+    if Hit(FRectDepsTabs[I], X, Y) then
+    begin
+      FDepsTab := I;
+      FActiveEdit := 0;
+      FDepsResultText := '';
+      if I <= 1 then
+      begin
+        Spec := DependencyAssetAt(FDepsSelAsset);
+        if (I = 0) and (Pos('LingoFuse', Spec.Category) = 0) then
+          FDepsSelAsset := 0
+        else if (I = 1) and (Pos('C/C++', Spec.Category) = 0) then
+          FDepsSelAsset := 12;
+      end;
+      Invalidate;
+      Exit;
+    end;
+
+  if FDepsTab <= 1 then
+  begin
+    for I := 0 to Min(FDepsItemMapCount, 16) - 1 do
+      if Hit(FRectDepsItems[I], X, Y) then
+      begin
+        FDepsSelAsset := FDepsItemIndex[I];
+        FDepsResultText := '';
+        Invalidate;
+        Exit;
+      end;
+    for I := 0 to 3 do
+      if (FDepsChannelKeys[I] <> '') and Hit(FRectDepsChannels[I], X, Y) then
+      begin
+        FDepsPreferredSource := FDepsChannelKeys[I];
+        Invalidate;
+        Exit;
+      end;
+    if Hit(FRectDepsDestGlobal, X, Y) then
+    begin
+      FDepsToProject := False;
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsDestProject, X, Y) then
+    begin
+      FDepsToProject := True;
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsGo, X, Y) then
+    begin
+      StartDepsAssetDownload;
+      Exit;
+    end;
+  end
+  else if FDepsTab = 3 then
+  begin
+    if Hit(FRectDepsUrlField, X, Y) then
+    begin
+      FActiveEdit := 30;
+      FSearchCaret := Length(FDepsUrl);
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsUrlPaste, X, Y) then
+    begin
+      Txt := Clipboard.AsText;
+      Txt := StringReplace(Txt, #13, '', [rfReplaceAll]);
+      Txt := StringReplace(Txt, #10, '', [rfReplaceAll]);
+      FDepsUrl := Trim(Txt);
+      FActiveEdit := 30;
+      FSearchCaret := Length(FDepsUrl);
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsUrlClear, X, Y) then
+    begin
+      FDepsUrl := '';
+      FActiveEdit := 30;
+      FSearchCaret := 0;
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsDestGlobal, X, Y) then
+    begin
+      FDepsToProject := False;
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsDestProject, X, Y) then
+    begin
+      FDepsToProject := True;
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsGo, X, Y) then
+    begin
+      StartDepsAssetDownload;
+      Exit;
+    end;
+  end
+  else if FDepsTab = 2 then
+  begin
+    if Hit(FRectDepsPyProjField, X, Y) then
+    begin
+      FActiveEdit := 32;
+      FSearchCaret := Length(FDepsProjectPath);
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsPyVerField, X, Y) then
+    begin
+      FActiveEdit := 31;
+      FSearchCaret := Length(FDepsPythonVersion);
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsPyProjCycle, X, Y) then
+    begin
+      if FDepsProjectPaths.Count = 0 then
+        RefreshDepsProjects;
+      if FDepsProjectPaths.Count > 0 then
+      begin
+        FDepsProjectIdx := (FDepsProjectIdx + 1) mod FDepsProjectPaths.Count;
+        FDepsProjectPath := FDepsProjectPaths[FDepsProjectIdx];
+        FActiveEdit := 32;
+        FSearchCaret := Length(FDepsProjectPath);
+        Invalidate;
+      end;
+      Exit;
+    end;
+    if Hit(FRectDepsPyProjPaste, X, Y) then
+    begin
+      FDepsProjectPath := ExcludeTrailingPathDelimiter(Trim(Clipboard.AsText));
+      FActiveEdit := 32;
+      FSearchCaret := Length(FDepsProjectPath);
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsPyTorch, X, Y) then
+    begin
+      GTorchVariant := NextTorchVariant(GTorchVariant);
+      SaveTorchVariantPreference(GTorchVariant);
+      Invalidate;
+      Exit;
+    end;
+    if Hit(FRectDepsGo, X, Y) then
+    begin
+      StartDepsProjectEnv;
+      Exit;
+    end;
+  end;
+  FActiveEdit := 0;
+  Invalidate;
+end;
+
+procedure TZStudioMainForm.PaintDeps(W, H: Integer);
+var
+  CX, CY, CW, CH, TabW, BodyTop, BodyBottom, FooterY, LeftW, RightX, RightW: Single;
+  I, J, MapIdx, Col, Row, X0, Y0: Integer;
+  CardW, RowH, PillsW, Pct: Single;
+  Labels: array[0..3] of string;
+  Sel, Hov, BusyHere, HasProj, Act: Boolean;
+  Spec: TZDependencyAsset;
+  Channels: TZDownloadChannels;
+  PathText, StageLine, StateLine: string;
+begin
+  if not FDepsOpen then
+    Exit;
+  CW := W - 70;
+  if CW > 1000 then
+    CW := 1000;
+  CX := (W - CW) / 2;
+  CH := H - 60;
+  if CH > 710 then
+    CH := 710;
+  CY := (H - CH) / 2;
+  FRectDeps := R(CX, CY, CW, CH);
+  FRectDepsCard := FRectDeps;
+  FSurface.FillRect(0, 0, W, H, P_OVERLAY);
+  FSurface.FillRoundRect(CX + 4, CY + 7, CW, CH, 22, P_SETTINGS_SHADOW);
+  FSurface.FillRoundRectGradient(CX, CY, CW, CH, 22, P_SETTINGS_BG1, P_SETTINGS_BG2, True);
+  FSurface.StrokeRoundRect(CX, CY, CW, CH, 22, P_SETTINGS_BORDER, 1.4);
+
+  FSurface.Text('依赖库下载中心', CX + 28, CY + 20, 200, 21, C_TEXT, True);
+  FSurface.Text('多平台动态库 · C/C++ 运行库 · Python/Torch 独立环境 · 任意链接多源回退',
+    CX + 212, CY + 29, CW - 300, 12.5, C_MUTED, False, zaLeft, True);
+  FRectDepsClose := R(CX + CW - 50, CY + 18, 32, 32);
+  if FHoverId = 'depclose' then
+    FSurface.FillRoundRect(FRectDepsClose.X, FRectDepsClose.Y, 32, 32, 10, P_CLEAR_HOVER)
+  else
+    FSurface.FillRoundRect(FRectDepsClose.X, FRectDepsClose.Y, 32, 32, 10, P_CLEAR_BG);
+  FSurface.Line(FRectDepsClose.X + 11, FRectDepsClose.Y + 11,
+    FRectDepsClose.X + 21, FRectDepsClose.Y + 21, C_MUTED, 1.7);
+  FSurface.Line(FRectDepsClose.X + 21, FRectDepsClose.Y + 11,
+    FRectDepsClose.X + 11, FRectDepsClose.Y + 21, C_MUTED, 1.7);
+
+  Labels[0] := 'LingoFuse 动态库';
+  Labels[1] := 'C/C++ 运行库';
+  Labels[2] := 'Python / Torch';
+  Labels[3] := '任意 URL';
+  TabW := (CW - 56 - 18) / 4;
+  for I := 0 to 3 do
+  begin
+    FRectDepsTabs[I] := R(CX + 28 + I * (TabW + 6), CY + 70, TabW, 36);
+    Sel := FDepsTab = I;
+    Hov := FHoverId = 'deptab:' + IntToStr(I);
+    if Sel then
+    begin
+      FSurface.FillRoundRectGradient(FRectDepsTabs[I].X, FRectDepsTabs[I].Y, TabW, 36, 12,
+        C_GRAD_A, C_GRAD_B, False);
+      FSurface.Text(Labels[I], FRectDepsTabs[I].X, FRectDepsTabs[I].Y + 8, TabW, 14, C_ON_GRAD, True, zaCenter);
+    end
+    else
+    begin
+      if Hov then
+        FSurface.FillRoundRect(FRectDepsTabs[I].X, FRectDepsTabs[I].Y, TabW, 36, 12, P_CHIP_HOVER)
+      else
+        FSurface.FillRoundRect(FRectDepsTabs[I].X, FRectDepsTabs[I].Y, TabW, 36, 12, P_CHIP_BG);
+      FSurface.StrokeRoundRect(FRectDepsTabs[I].X, FRectDepsTabs[I].Y, TabW, 36, 12, P_CHIP_BORDER, 1);
+      FSurface.Text(Labels[I], FRectDepsTabs[I].X, FRectDepsTabs[I].Y + 8, TabW, 14, C_MUTED, False, zaCenter);
+    end;
+  end;
+
+  BodyTop := CY + 120;
+  BodyBottom := CY + CH - 98;
+  FooterY := CY + CH - 84;
+
+  if FDepsTab <= 1 then
+  begin
+    LeftW := 392;
+    FSurface.Text('选择平台 / 库', CX + 28, BodyTop, LeftW, 13, C_LABEL, True);
+    MapIdx := 0;
+    CardW := (LeftW - 10) / 2;
+    RowH := 60;
+    Y0 := Round(BodyTop + 28);
+    for I := 0 to DependencyAssetCount - 1 do
+    begin
+      Spec := DependencyAssetAt(I);
+      if (FDepsTab = 0) and (Pos('LingoFuse', Spec.Category) = 0) then
+        Continue;
+      if (FDepsTab = 1) and (Pos('C/C++', Spec.Category) = 0) then
+        Continue;
+      if MapIdx >= 16 then
+        Break;
+      Col := MapIdx mod 2;
+      Row := MapIdx div 2;
+      X0 := Round(CX + 28 + Col * (CardW + 10));
+      FRectDepsItems[MapIdx] := R(X0, Y0 + Row * (RowH + 8), CardW, RowH);
+      FDepsItemIndex[MapIdx] := I;
+      Sel := FDepsSelAsset = I;
+      Hov := FHoverId = 'depitem:' + IntToStr(MapIdx);
+      if Sel then
+      begin
+        FSurface.FillRoundRect(X0, Y0 + Row * (RowH + 8), CardW, RowH, 12, P_SEL_BG_A);
+        FSurface.StrokeRoundRect(X0, Y0 + Row * (RowH + 8), CardW, RowH, 12, C_CYAN, 1.4);
+      end
+      else
+      begin
+        if Hov then
+          FSurface.FillRoundRect(X0, Y0 + Row * (RowH + 8), CardW, RowH, 12, P_CHIP_HOVER)
+        else
+          FSurface.FillRoundRect(X0, Y0 + Row * (RowH + 8), CardW, RowH, 12, P_TILE_BG);
+        FSurface.StrokeRoundRect(X0, Y0 + Row * (RowH + 8), CardW, RowH, 12, P_TILE_BORDER, 1);
+      end;
+      FSurface.Text(Spec.Platform, X0 + 12, Y0 + Row * (RowH + 8) + 10, CardW - 24, 13.5,
+        IfThenZ(Sel, C_CYAN, C_TEXT), True, zaLeft, True);
+      FSurface.Text(Spec.Title, X0 + 12, Y0 + Row * (RowH + 8) + 33, CardW - 24, 11.5,
+        C_MUTED, False, zaLeft, True);
+      Inc(MapIdx);
+    end;
+    FDepsItemMapCount := MapIdx;
+    if (FDepsSelAsset < 0) or (FDepsSelAsset >= DependencyAssetCount) then
+      FDepsSelAsset := 0;
+    Spec := DependencyAssetAt(FDepsSelAsset);
+    RightX := CX + 28 + LeftW + 16;
+    RightW := CW - 28 - 16 - LeftW - 28;
+    FSurface.FillRoundRect(RightX, BodyTop, RightW, BodyBottom - BodyTop, 14, P_ENV_BG);
+    FSurface.StrokeRoundRect(RightX, BodyTop, RightW, BodyBottom - BodyTop, 14, P_ENV_BORDER, 1);
+    FSurface.Text(Spec.Title, RightX + 18, BodyTop + 16, RightW - 36, 17, C_TEXT, True, zaLeft, True);
+    FSurface.Text(Spec.Category + '  ·  Release ' + Spec.RepoSlug + ' @ ' + Spec.Tag,
+      RightX + 18, BodyTop + 44, RightW - 36, 12, C_CYAN, False, zaLeft, True);
+    FSurface.Paragraph(Spec.Detail, RightX + 18, BodyTop + 68, RightW - 36, 13, C_BODY, False, 1.5);
+    FSurface.Text('文件：' + Spec.Asset, RightX + 18, BodyTop + 124, RightW - 36, 12.5, C_MUTED, False, zaLeft, True);
+
+    FSurface.Text('下载源（首选源失败自动依次回退）', RightX + 18, BodyTop + 158, RightW - 36, 12.5, C_LABEL, True);
+    Channels := ResolveDependencyChannels(Spec, GOptions.SiteBase);
+    FDepsChannelKeys[0] := 'auto'; FRectDepsChannels[0] := R(RightX + 18, BodyTop + 184, 88, 32);
+    FDepsChannelKeys[1] := ''; FRectDepsChannels[1] := R(0, 0, 0, 0);
+    FDepsChannelKeys[2] := ''; FRectDepsChannels[2] := R(0, 0, 0, 0);
+    FDepsChannelKeys[3] := ''; FRectDepsChannels[3] := R(0, 0, 0, 0);
+    for J := 0 to Min(Length(Channels) - 1, 2) do
+    begin
+      FDepsChannelKeys[J + 1] := Channels[J].Key;
+      FRectDepsChannels[J + 1] := R(RightX + 18 + (J + 1) * 96, BodyTop + 184, 88, 32);
+    end;
+    for J := 0 to 3 do
+      if FDepsChannelKeys[J] <> '' then
+      begin
+        Sel := SameText(FDepsPreferredSource, FDepsChannelKeys[J]) or
+          ((FDepsChannelKeys[J] = 'auto') and ((FDepsPreferredSource = '') or SameText(FDepsPreferredSource, 'auto')));
+        if Sel then
+        begin
+          FSurface.FillRoundRect(FRectDepsChannels[J].X, FRectDepsChannels[J].Y, 88, 32, 16, P_SEL_BG_A);
+          FSurface.StrokeRoundRect(FRectDepsChannels[J].X, FRectDepsChannels[J].Y, 88, 32, 16, C_CYAN, 1.3);
+        end
+        else
+        begin
+          FSurface.FillRoundRect(FRectDepsChannels[J].X, FRectDepsChannels[J].Y, 88, 32, 16, P_CHIP_BG);
+          FSurface.StrokeRoundRect(FRectDepsChannels[J].X, FRectDepsChannels[J].Y, 88, 32, 16, P_CHIP_BORDER, 1);
+        end;
+        if FDepsChannelKeys[J] = 'auto' then
+          PathText := '自动回退'
+        else if FDepsChannelKeys[J] = 'zpascal' then
+          PathText := '站内镜像'
+        else if FDepsChannelKeys[J] = 'github' then
+          PathText := 'GitHub'
+        else if FDepsChannelKeys[J] = 'gitee' then
+          PathText := 'Gitee'
+        else
+          PathText := FDepsChannelKeys[J];
+        FSurface.Text(PathText, FRectDepsChannels[J].X, FRectDepsChannels[J].Y + 8, 88, 12.5,
+          IfThenZ(Sel, C_CYAN, C_MUTED), Sel, zaCenter);
+      end;
+
+    FSurface.Text('保存位置', RightX + 18, BodyTop + 234, RightW - 36, 12.5, C_LABEL, True);
+    FRectDepsDestGlobal := R(RightX + 18, BodyTop + 260, 148, 32);
+    FRectDepsDestProject := R(RightX + 174, BodyTop + 260, 178, 32);
+    Sel := not FDepsToProject;
+    if Sel then
+    begin
+      FSurface.FillRoundRect(FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y, 148, 32, 16, P_SEL_BG_A);
+      FSurface.StrokeRoundRect(FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y, 148, 32, 16, C_CYAN, 1.3);
+    end
+    else
+    begin
+      FSurface.FillRoundRect(FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y, 148, 32, 16, P_CHIP_BG);
+      FSurface.StrokeRoundRect(FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y, 148, 32, 16, P_CHIP_BORDER, 1);
+    end;
+    FSurface.Text('全局依赖目录', FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y + 8, 148, 12.5,
+      IfThenZ(Sel, C_CYAN, C_MUTED), Sel, zaCenter);
+    Sel := FDepsToProject;
+    if Sel then
+    begin
+      FSurface.FillRoundRect(FRectDepsDestProject.X, FRectDepsDestProject.Y, 178, 32, 16, P_SEL_BG_A);
+      FSurface.StrokeRoundRect(FRectDepsDestProject.X, FRectDepsDestProject.Y, 178, 32, 16, C_CYAN, 1.3);
+    end
+    else
+    begin
+      FSurface.FillRoundRect(FRectDepsDestProject.X, FRectDepsDestProject.Y, 178, 32, 16, P_CHIP_BG);
+      FSurface.StrokeRoundRect(FRectDepsDestProject.X, FRectDepsDestProject.Y, 178, 32, 16, P_CHIP_BORDER, 1);
+    end;
+    FSurface.Text('当前项目 .zstudio\deps', FRectDepsDestProject.X, FRectDepsDestProject.Y + 8, 178, 12.5,
+      IfThenZ(Sel, C_CYAN, C_MUTED), Sel, zaCenter);
+    FSurface.Text('→ ' + DepsDestDir, RightX + 18, BodyTop + 300, RightW - 36, 11.5, C_MUTED, False, zaLeft, True);
+    FRectDepsGo := R(RightX + 18, BodyBottom - 56, RightW - 36, 42);
+    if FBusy then
+    begin
+      FSurface.FillRoundRect(FRectDepsGo.X, FRectDepsGo.Y, FRectDepsGo.W, 42, 12, P_PRIMARY_DIS_BG);
+      FSurface.Text('后台任务进行中…', FRectDepsGo.X, FRectDepsGo.Y + 11, FRectDepsGo.W, 14, C_DIM, True, zaCenter);
+    end
+    else
+    begin
+      FSurface.FillRoundRectGradient(FRectDepsGo.X, FRectDepsGo.Y, FRectDepsGo.W, 42, 12,
+        IfThenZ(FHoverId = 'depgo', C_GRAD_A_HOVER, C_GRAD_A),
+        IfThenZ(FHoverId = 'depgo', C_GRAD_B_HOVER, C_GRAD_B), False);
+      FSurface.Text('开始下载 · 自动回退多源', FRectDepsGo.X, FRectDepsGo.Y + 11, FRectDepsGo.W, 14, C_ON_GRAD, True, zaCenter);
+    end;
+  end
+  else if FDepsTab = 2 then
+  begin
+    LeftW := (CW - 56 - 16) / 2;
+    RightX := CX + 28 + LeftW + 16;
+    RightW := LeftW;
+    FSurface.FillRoundRect(CX + 28, BodyTop, LeftW, BodyBottom - BodyTop, 14, P_ENV_BG);
+    FSurface.StrokeRoundRect(CX + 28, BodyTop, LeftW, BodyBottom - BodyTop, 14, P_ENV_BORDER, 1);
+    FSurface.Text('当前项目独立环境', CX + 44, BodyTop + 14, LeftW - 32, 16, C_TEXT, True);
+    FSurface.Text('项目目录', CX + 44, BodyTop + 46, 120, 12, C_LABEL, True);
+    FRectDepsPyProjCycle := R(CX + 28 + LeftW - 16 - 118, BodyTop + 68, 66, 34);
+    FRectDepsPyProjPaste := R(CX + 28 + LeftW - 16 - 46, BodyTop + 68, 46, 34);
+    FRectDepsPyProjField := R(CX + 44, BodyTop + 68, LeftW - 32 - 128, 34);
+    if FActiveEdit = 32 then
+      FSurface.FillRoundRect(FRectDepsPyProjField.X, FRectDepsPyProjField.Y, FRectDepsPyProjField.W, 34, 10, P_INPUT_FOCUS_BG)
+    else
+      FSurface.FillRoundRect(FRectDepsPyProjField.X, FRectDepsPyProjField.Y, FRectDepsPyProjField.W, 34, 10, P_INPUT_BG);
+    FSurface.StrokeRoundRect(FRectDepsPyProjField.X, FRectDepsPyProjField.Y, FRectDepsPyProjField.W, 34, 10,
+      IfThenZ(FActiveEdit = 32, P_INPUT_FOCUS_BORDER, P_INPUT_BORDER), 1);
+    if FDepsProjectPath = '' then
+      FSurface.Text('粘贴或切换一个本地项目目录…', FRectDepsPyProjField.X + 10, FRectDepsPyProjField.Y + 9,
+        FRectDepsPyProjField.W - 16, 12.5, C_DIM, False, zaLeft, True)
+    else
+      FSurface.Text(FDepsProjectPath, FRectDepsPyProjField.X + 10, FRectDepsPyProjField.Y + 9,
+        FRectDepsPyProjField.W - 16, 12.5, C_TEXT, False, zaLeft, True);
+    FSurface.FillRoundRect(FRectDepsPyProjCycle.X, FRectDepsPyProjCycle.Y, 66, 34, 9, P_BROWSE_BG);
+    FSurface.StrokeRoundRect(FRectDepsPyProjCycle.X, FRectDepsPyProjCycle.Y, 66, 34, 9, P_BROWSE_BORDER, 1);
+    FSurface.Text('切换', FRectDepsPyProjCycle.X, FRectDepsPyProjCycle.Y + 9, 66, 12.5, C_CYAN, True, zaCenter);
+    FSurface.FillRoundRect(FRectDepsPyProjPaste.X, FRectDepsPyProjPaste.Y, 46, 34, 9, P_BROWSE_BG);
+    FSurface.StrokeRoundRect(FRectDepsPyProjPaste.X, FRectDepsPyProjPaste.Y, 46, 34, 9, P_BROWSE_BORDER, 1);
+    FSurface.Text('粘贴', FRectDepsPyProjPaste.X, FRectDepsPyProjPaste.Y + 9, 46, 12, C_MUTED, False, zaCenter);
+    if FDepsProjectPaths.Count > 0 then
+      FSurface.Text('已发现 ' + IntToStr(FDepsProjectPaths.Count) + ' 个本地项目，可点“切换”轮换',
+        CX + 44, BodyTop + 106, LeftW - 32, 11.5, C_MUTED, False, zaLeft, True);
+
+    FSurface.Text('Python 版本（仅作用于当前项目）', CX + 44, BodyTop + 146, LeftW - 32, 12, C_LABEL, True);
+    FRectDepsPyVerField := R(CX + 44, BodyTop + 170, LeftW - 32, 36);
+    if FActiveEdit = 31 then
+      FSurface.FillRoundRect(FRectDepsPyVerField.X, FRectDepsPyVerField.Y, FRectDepsPyVerField.W, 36, 10, P_INPUT_FOCUS_BG)
+    else
+      FSurface.FillRoundRect(FRectDepsPyVerField.X, FRectDepsPyVerField.Y, FRectDepsPyVerField.W, 36, 10, P_INPUT_BG);
+    FSurface.StrokeRoundRect(FRectDepsPyVerField.X, FRectDepsPyVerField.Y, FRectDepsPyVerField.W, 36, 10,
+      IfThenZ(FActiveEdit = 31, P_INPUT_FOCUS_BORDER, P_INPUT_BORDER), 1);
+    if FDepsPythonVersion = '' then
+      FSurface.Text('留空 = 默认/内嵌 Python 3.12；可填 3.11、3.10 等', FRectDepsPyVerField.X + 12, FRectDepsPyVerField.Y + 10,
+        FRectDepsPyVerField.W - 20, 12.5, C_DIM, False, zaLeft, True)
+    else
+      FSurface.Text(FDepsPythonVersion, FRectDepsPyVerField.X + 12, FRectDepsPyVerField.Y + 10,
+        FRectDepsPyVerField.W - 20, 13, C_TEXT, False);
+    FSurface.Text('按项目独立解析多版本；找不到指定版本会明确报错，不会偷换。',
+      CX + 44, BodyTop + 216, LeftW - 32, 11.5, C_MUTED, False, zaLeft, True);
+
+    FSurface.Text('PyTorch 后端', CX + 44, BodyTop + 256, 150, 12, C_LABEL, True);
+    FRectDepsPyTorch := R(CX + 44, BodyTop + 280, 186, 38);
+    FSurface.FillRoundRect(FRectDepsPyTorch.X, FRectDepsPyTorch.Y, 186, 38, 19, P_SEL_BG_A);
+    FSurface.StrokeRoundRect(FRectDepsPyTorch.X, FRectDepsPyTorch.Y, 186, 38, 19, C_CYAN, 1.3);
+    FSurface.Text(TorchVariantDisplayName(GTorchVariant) + '  ▸', FRectDepsPyTorch.X, FRectDepsPyTorch.Y + 10, 186, 13.5, C_CYAN, True, zaCenter);
+    FSurface.Text('自动识别 GPU；大包走国内 PyTorch 镜像，CUDA 失败自动回退 CPU。',
+      CX + 44, BodyTop + 330, LeftW - 32, 12, C_MUTED, False, zaLeft, True);
+    FSurface.Text('pip 依赖：6 个国内镜像测速，失败自动切换；每项目独立缓存与 .venv。',
+      CX + 44, BodyTop + 356, LeftW - 32, 12, C_MUTED, False, zaLeft, True);
+
+    FRectDepsGo := R(CX + 44, BodyBottom - 58, LeftW - 32, 44);
+    if FBusy then
+    begin
+      FSurface.FillRoundRect(FRectDepsGo.X, FRectDepsGo.Y, FRectDepsGo.W, 44, 12, P_PRIMARY_DIS_BG);
+      FSurface.Text('后台任务进行中…', FRectDepsGo.X, FRectDepsGo.Y + 12, FRectDepsGo.W, 14, C_DIM, True, zaCenter);
+    end
+    else
+    begin
+      FSurface.FillRoundRectGradient(FRectDepsGo.X, FRectDepsGo.Y, FRectDepsGo.W, 44, 12,
+        IfThenZ(FHoverId = 'depgo', C_GRAD_A_HOVER, C_GRAD_A),
+        IfThenZ(FHoverId = 'depgo', C_GRAD_B_HOVER, C_GRAD_B), False);
+      FSurface.Text('一键准备此项目环境（含 PyTorch）', FRectDepsGo.X, FRectDepsGo.Y + 12, FRectDepsGo.W, 14, C_ON_GRAD, True, zaCenter);
+    end;
+
+    FSurface.FillRoundRect(RightX, BodyTop, RightW, BodyBottom - BodyTop, 14, P_ENV_BG);
+    FSurface.StrokeRoundRect(RightX, BodyTop, RightW, BodyBottom - BodyTop, 14, P_ENV_BORDER, 1);
+    FSurface.Text('每个项目分开，互不污染', RightX + 18, BodyTop + 14, RightW - 36, 16, C_TEXT, True);
+    FSurface.Paragraph(
+      '• 每个项目独立的 .venv，可使用不同 Python 版本' + LineEnding +
+      '• .zstudio/env.json 固定记录本项目的 Python、Torch 后端与镜像' + LineEnding +
+      '• run-project.cmd / run-project.sh 自动激活本项目环境执行脚本' + LineEnding +
+      '• 下载的动态库放入本项目 .zstudio/deps，脚本已自动加入 PATH' + LineEnding +
+      '• 切换版本或 CUDA/CPU 只重建当前项目的 .venv，旧环境移走备份' + LineEnding +
+      '• 项目有 requirements.txt 时自动安装；无依赖时也会建好隔离环境',
+      RightX + 18, BodyTop + 46, RightW - 36, 12.5, C_BODY, False, 1.65);
+    HasProj := (FDepsProjectPath <> '') and DirectoryExists(FDepsProjectPath);
+    if HasProj then
+    begin
+      Act := FileExists(IncludeTrailingPathDelimiter(FDepsProjectPath) + '.venv' + PathDelim + '.zstudio-ready');
+      if Act then
+      begin
+        FSurface.FillRoundRect(RightX + 18, BodyBottom - 112, RightW - 36, 92, 12, P_ROW_READY);
+        FSurface.StrokeRoundRect(RightX + 18, BodyBottom - 112, RightW - 36, 92, 12, C_CYAN, 1);
+        FSurface.Text('环境已配置', RightX + 32, BodyBottom - 100, 120, 12.5, C_GREEN, True);
+        FSurface.Text('Python ' + IfThenStrUI(ReadProjectPythonVersion(FDepsProjectPath) <> '', ReadProjectPythonVersion(FDepsProjectPath), '默认') +
+          ' · Torch ' + TorchVariantDisplayName(ReadProjectTorchVariant(FDepsProjectPath, 'auto')),
+          RightX + 32, BodyBottom - 78, RightW - 60, 12.5, C_TEXT, True, zaLeft, True);
+        FSurface.Text('项目脚本：run-project.cmd / run-project.sh（自动激活 .venv）',
+          RightX + 32, BodyBottom - 54, RightW - 60, 11.5, C_MUTED, False, zaLeft, True);
+      end
+      else
+      begin
+        FSurface.FillRoundRect(RightX + 18, BodyBottom - 112, RightW - 36, 92, 12, P_TILE_BG);
+        FSurface.StrokeRoundRect(RightX + 18, BodyBottom - 112, RightW - 36, 92, 12, P_TILE_BORDER, 1);
+        FSurface.Text('尚未配置', RightX + 32, BodyBottom - 100, 120, 12.5, C_AMBER, True);
+        FSurface.Text('点击左侧按钮后自动创建 .venv、env.json 与运行脚本',
+          RightX + 32, BodyBottom - 72, RightW - 60, 12, C_MUTED, False, zaLeft, True);
+      end;
+    end
+    else
+    begin
+      FSurface.FillRoundRect(RightX + 18, BodyBottom - 112, RightW - 36, 92, 12, P_TILE_BG);
+      FSurface.StrokeRoundRect(RightX + 18, BodyBottom - 112, RightW - 36, 92, 12, P_TILE_BORDER, 1);
+      FSurface.Text('等待选择项目', RightX + 32, BodyBottom - 100, 160, 12.5, C_AMBER, True);
+      FSurface.Text('先在左侧粘贴项目目录，或点“切换”选择已下载项目',
+        RightX + 32, BodyBottom - 72, RightW - 60, 12, C_MUTED, False, zaLeft, True);
+    end;
+  end
+  else
+  begin
+    LeftW := CW - 56;
+    FSurface.FillRoundRect(CX + 28, BodyTop, LeftW, BodyBottom - BodyTop, 14, P_ENV_BG);
+    FSurface.StrokeRoundRect(CX + 28, BodyTop, LeftW, BodyBottom - BodyTop, 14, P_ENV_BORDER, 1);
+    FSurface.Text('任意 URL / 直链多源下载', CX + 48, BodyTop + 18, 320, 16, C_TEXT, True);
+    FSurface.Text('支持任意安装包、压缩包、模型、DLL；GitHub/Gitee Release 链接自动展开站点 + GitHub + Gitee 三源；可用 | 分隔多个备用直链。',
+      CX + 48, BodyTop + 48, LeftW - 40, 12.5, C_MUTED, False, zaLeft, True);
+    FSurface.Text('URL（可粘贴多个备用源，用 | 分隔）', CX + 48, BodyTop + 84, LeftW - 40, 12.5, C_LABEL, True);
+    FRectDepsUrlField := R(CX + 48, BodyTop + 108, LeftW - 40 - 176, 44);
+    if FActiveEdit = 30 then
+      FSurface.FillRoundRect(FRectDepsUrlField.X, FRectDepsUrlField.Y, FRectDepsUrlField.W, 44, 11, P_INPUT_FOCUS_BG)
+    else
+      FSurface.FillRoundRect(FRectDepsUrlField.X, FRectDepsUrlField.Y, FRectDepsUrlField.W, 44, 11, P_INPUT_BG);
+    FSurface.StrokeRoundRect(FRectDepsUrlField.X, FRectDepsUrlField.Y, FRectDepsUrlField.W, 44, 11,
+      IfThenZ(FActiveEdit = 30, P_INPUT_FOCUS_BORDER, P_INPUT_BORDER), 1.2);
+    FSurface.PushClipRect(FRectDepsUrlField.X + 10, FRectDepsUrlField.Y + 2, FRectDepsUrlField.W - 18, 40);
+    if FDepsUrl = '' then
+      FSurface.Text('例如 https://github.com/PassByYou888/.../releases/download/.../file.zip',
+        FRectDepsUrlField.X + 12, FRectDepsUrlField.Y + 13, FRectDepsUrlField.W - 24, 13, C_DIM, False, zaLeft, True)
+    else
+    begin
+      FSurface.Text(FDepsUrl, FRectDepsUrlField.X + 12, FRectDepsUrlField.Y + 12, 0, 13, C_TEXT, False);
+      if FActiveEdit = 30 then
+        FSurface.FillRect(FRectDepsUrlField.X + 12 + FSurface.TextWidth(Copy(FDepsUrl, 1, FSearchCaret), 13, False) + 1,
+          FRectDepsUrlField.Y + 11, 1.5, 21, C_CYAN);
+    end;
+    FSurface.ResetClip;
+    FRectDepsUrlPaste := R(CX + 48 + LeftW - 40 - 168, BodyTop + 108, 82, 44);
+    FRectDepsUrlClear := R(CX + 48 + LeftW - 40 - 78, BodyTop + 108, 78, 44);
+    FSurface.FillRoundRect(FRectDepsUrlPaste.X, FRectDepsUrlPaste.Y, 82, 44, 11, P_BROWSE_BG);
+    FSurface.StrokeRoundRect(FRectDepsUrlPaste.X, FRectDepsUrlPaste.Y, 82, 44, 11, P_BROWSE_BORDER, 1);
+    FSurface.Text('粘贴链接', FRectDepsUrlPaste.X, FRectDepsUrlPaste.Y + 13, 82, 13, C_CYAN, True, zaCenter);
+    FSurface.FillRoundRect(FRectDepsUrlClear.X, FRectDepsUrlClear.Y, 78, 44, 11, P_CHIP_BG);
+    FSurface.StrokeRoundRect(FRectDepsUrlClear.X, FRectDepsUrlClear.Y, 78, 44, 11, P_CHIP_BORDER, 1);
+    FSurface.Text('清空', FRectDepsUrlClear.X, FRectDepsUrlClear.Y + 13, 78, 13, C_MUTED, False, zaCenter);
+
+    FSurface.Text('保存位置', CX + 48, BodyTop + 176, 120, 12.5, C_LABEL, True);
+    FRectDepsDestGlobal := R(CX + 48, BodyTop + 202, 148, 34);
+    FRectDepsDestProject := R(CX + 204, BodyTop + 202, 184, 34);
+    Sel := not FDepsToProject;
+    if Sel then
+    begin
+      FSurface.FillRoundRect(FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y, 148, 34, 17, P_SEL_BG_A);
+      FSurface.StrokeRoundRect(FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y, 148, 34, 17, C_CYAN, 1.3);
+    end
+    else
+    begin
+      FSurface.FillRoundRect(FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y, 148, 34, 17, P_CHIP_BG);
+      FSurface.StrokeRoundRect(FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y, 148, 34, 17, P_CHIP_BORDER, 1);
+    end;
+    FSurface.Text('全局 custom 目录', FRectDepsDestGlobal.X, FRectDepsDestGlobal.Y + 9, 148, 12.5,
+      IfThenZ(Sel, C_CYAN, C_MUTED), Sel, zaCenter);
+    Sel := FDepsToProject;
+    if Sel then
+    begin
+      FSurface.FillRoundRect(FRectDepsDestProject.X, FRectDepsDestProject.Y, 184, 34, 17, P_SEL_BG_A);
+      FSurface.StrokeRoundRect(FRectDepsDestProject.X, FRectDepsDestProject.Y, 184, 34, 17, C_CYAN, 1.3);
+    end
+    else
+    begin
+      FSurface.FillRoundRect(FRectDepsDestProject.X, FRectDepsDestProject.Y, 184, 34, 17, P_CHIP_BG);
+      FSurface.StrokeRoundRect(FRectDepsDestProject.X, FRectDepsDestProject.Y, 184, 34, 17, P_CHIP_BORDER, 1);
+    end;
+    FSurface.Text('当前项目 .zstudio\deps', FRectDepsDestProject.X, FRectDepsDestProject.Y + 9, 184, 12.5,
+      IfThenZ(Sel, C_CYAN, C_MUTED), Sel, zaCenter);
+    FSurface.Text('→ ' + DepsDestDir, CX + 48, BodyTop + 246, LeftW - 40, 12, C_MUTED, False, zaLeft, True);
+    FSurface.Text('下载过程实时显示阶段、百分比与当前正在尝试的源；失败自动切换下一个源，全部失败才报错并保留日志。',
+      CX + 48, BodyTop + 280, LeftW - 40, 12.5, C_BODY, False, zaLeft, True);
+    FRectDepsGo := R(CX + 48, BodyBottom - 58, 320, 44);
+    if FBusy then
+    begin
+      FSurface.FillRoundRect(FRectDepsGo.X, FRectDepsGo.Y, FRectDepsGo.W, 44, 12, P_PRIMARY_DIS_BG);
+      FSurface.Text('后台任务进行中…', FRectDepsGo.X, FRectDepsGo.Y + 12, FRectDepsGo.W, 14, C_DIM, True, zaCenter);
+    end
+    else
+    begin
+      FSurface.FillRoundRectGradient(FRectDepsGo.X, FRectDepsGo.Y, FRectDepsGo.W, 44, 12,
+        IfThenZ(FHoverId = 'depgo', C_GRAD_A_HOVER, C_GRAD_A),
+        IfThenZ(FHoverId = 'depgo', C_GRAD_B_HOVER, C_GRAD_B), False);
+      FSurface.Text('多源下载到本机', FRectDepsGo.X, FRectDepsGo.Y + 12, FRectDepsGo.W, 14, C_ON_GRAD, True, zaCenter);
+    end;
+  end;
+
+  { bottom live status / result strip }
+  FSurface.FillRoundRect(CX + 28, FooterY, CW - 56, 68, 13, P_TASK_BG1);
+  FSurface.StrokeRoundRect(CX + 28, FooterY, CW - 56, 68, 13, P_TASK_BORDER, 1);
+  BusyHere := FBusy and ((FWorkerJobKind = 'asset-download') or (FWorkerJobKind = 'project-env'));
+  if BusyHere then
+  begin
+    Pct := FTaskPercent;
+    if Pct < 0 then Pct := 0;
+    if Pct > 100 then Pct := 100;
+    StageLine := FTaskStage + ' · ' + IntToStr(Round(Pct)) + '%';
+    FSurface.Text(StageLine, CX + 44, FooterY + 10, CW - 210, 13, C_TEXT, True, zaLeft, True);
+    FSurface.Text(ShortenForDisplay(FTaskDetail, 110), CX + 44, FooterY + 32, CW - 240, 11.5, C_MUTED, False, zaLeft, True);
+    PillsW := CW - 56 - 32 - 96;
+    FSurface.FillRoundRect(CX + 44, FooterY + 54, PillsW, 6, 3, P_TASK_TRACK);
+    if Pct > 0 then
+      FSurface.FillRoundRectGradient(CX + 44, FooterY + 54, PillsW * Pct / 100, 6, 3, C_GRAD_A, C_GRAD_B, False);
+    FRectDepsCancel := R(CX + CW - 28 - 16 - 82, FooterY + 20, 82, 30);
+    FSurface.FillRoundRect(FRectDepsCancel.X, FRectDepsCancel.Y, 82, 30, 9, P_TASK_CANCEL_BG);
+    FSurface.StrokeRoundRect(FRectDepsCancel.X, FRectDepsCancel.Y, 82, 30, 9, P_TASK_CANCEL_BORDER, 1);
+    FSurface.Text(IfThenStrUI(FTaskCancelPending, '取消中…', '取消任务'),
+      FRectDepsCancel.X, FRectDepsCancel.Y + 7, 82, 12.5, P_TASK_CANCEL_TEXT, True, zaCenter);
+  end
+  else
+  begin
+    FRectDepsCancel := R(0, 0, 0, 0);
+    if FDepsResultText <> '' then
+    begin
+      if FDepsResultOk then
+      begin
+        FSurface.FillCircle(CX + 48, FooterY + 24, 4, C_GREEN);
+        FSurface.Text('已完成', CX + 60, FooterY + 15, 110, 13, C_GREEN, True);
+      end
+      else
+      begin
+        FSurface.FillCircle(CX + 48, FooterY + 24, 4, C_RED);
+        FSurface.Text('未完成', CX + 60, FooterY + 15, 110, 13, C_RED, True);
+      end;
+      FSurface.Text(ShortenForDisplay(FDepsResultText, 150), CX + 44, FooterY + 36, CW - 88, 12, C_BODY, False, zaLeft, True);
+    end
+    else
+    begin
+      FSurface.FillCircle(CX + 48, FooterY + 24, 4, C_CYAN);
+      FSurface.Text('多下载源保障', CX + 60, FooterY + 15, 160, 13, C_CYAN, True);
+      FSurface.Text('站内镜像 → GitHub → Gitee 自动回退；Python 走本地/内嵌 + 国内 pip 镜像；PyTorch 大包走国内 GPU 镜像；每个项目独立环境。',
+        CX + 44, FooterY + 37, CW - 88, 12, C_MUTED, False, zaLeft, True);
+    end;
+  end;
+end;
+
 { ---------------------------------------------------------------------------
   Text editing helpers
   --------------------------------------------------------------------------- }
@@ -3342,6 +4310,12 @@ begin
     Result := FWizardProjectDir
   else if FActiveEdit = 22 then
     Result := FWizardRepoDir
+  else if FActiveEdit = 30 then
+    Result := FDepsUrl
+  else if FActiveEdit = 31 then
+    Result := FDepsPythonVersion
+  else if FActiveEdit = 32 then
+    Result := FDepsProjectPath
   else
     Result := '';
 end;
@@ -3382,6 +4356,24 @@ begin
     FWizardRepoDir := V;
     if FWizardRepoDir <> V then
       Exit;
+  end
+  else if FActiveEdit = 30 then
+  begin
+    if Length(V) > 900 then
+      Delete(V, 901, MaxInt);
+    FDepsUrl := V;
+  end
+  else if FActiveEdit = 31 then
+  begin
+    if Length(V) > 16 then
+      Delete(V, 17, MaxInt);
+    FDepsPythonVersion := V;
+  end
+  else if FActiveEdit = 32 then
+  begin
+    if Length(V) > 260 then
+      Delete(V, 261, MaxInt);
+    FDepsProjectPath := V;
   end;
 end;
 
@@ -3425,6 +4417,39 @@ begin
     end;
     FSearchText := T;
     ApplySearch;
+  end
+  else if (FActiveEdit >= 30) and (FActiveEdit <= 32) then
+  begin
+    if FActiveEdit = 30 then
+    begin
+      if Length(T) > 900 then
+      begin
+        T := Copy(T, 1, 900);
+        if FSearchCaret > 900 then
+          FSearchCaret := 900;
+      end;
+      FDepsUrl := T;
+    end
+    else if FActiveEdit = 31 then
+    begin
+      if Length(T) > 16 then
+      begin
+        T := Copy(T, 1, 16);
+        if FSearchCaret > 16 then
+          FSearchCaret := 16;
+      end;
+      FDepsPythonVersion := T;
+    end
+    else
+    begin
+      if Length(T) > 260 then
+      begin
+        T := Copy(T, 1, 260);
+        if FSearchCaret > 260 then
+          FSearchCaret := 260;
+      end;
+      FDepsProjectPath := T;
+    end;
   end
   else if FActiveEdit >= 20 then
   begin
@@ -3533,6 +4558,40 @@ var
   I, Idx: Integer;
 begin
   Result := '';
+  if FDepsOpen then
+  begin
+    if Hit(FRectDepsClose, X, Y) then
+      Exit('depclose');
+    for I := 0 to 3 do
+      if Hit(FRectDepsTabs[I], X, Y) then
+        Exit('deptab:' + IntToStr(I));
+    if FBusy and Hit(FRectDepsCancel, X, Y) then
+      Exit('depcancel');
+    if FDepsTab <= 1 then
+    begin
+      for I := 0 to Min(FDepsItemMapCount, 16) - 1 do
+        if Hit(FRectDepsItems[I], X, Y) then
+          Exit('depitem:' + IntToStr(I));
+      for I := 0 to 3 do
+        if (FDepsChannelKeys[I] <> '') and Hit(FRectDepsChannels[I], X, Y) then
+          Exit('depchan:' + IntToStr(I));
+    end;
+    if (FDepsTab = 3) and Hit(FRectDepsUrlPaste, X, Y) then
+      Exit('depurlpaste');
+    if (FDepsTab = 3) and Hit(FRectDepsUrlClear, X, Y) then
+      Exit('depurlclear');
+    if Hit(FRectDepsDestGlobal, X, Y) or Hit(FRectDepsDestProject, X, Y) then
+      Exit('depdest');
+    if (FDepsTab = 2) and Hit(FRectDepsPyProjCycle, X, Y) then
+      Exit('depprojcycle');
+    if (FDepsTab = 2) and Hit(FRectDepsPyProjPaste, X, Y) then
+      Exit('depprojpaste');
+    if (FDepsTab = 2) and Hit(FRectDepsPyTorch, X, Y) then
+      Exit('deptorch');
+    if Hit(FRectDepsGo, X, Y) then
+      Exit('depgo');
+    Exit;
+  end;
   if FResultOpen then
   begin
     if not Hit(FRectResultCard, X, Y) then
@@ -3777,6 +4836,11 @@ begin
     HandleSettingsClick(X, Y);
     Exit;
   end;
+  if FDepsOpen then
+  begin
+    HandleDepsClick(X, Y);
+    Exit;
+  end;
   if FPopupCategory then
   begin
     HandlePopupClick(X, Y);
@@ -3961,6 +5025,72 @@ var
   M: Integer;
   WizIdx: Integer;
 begin
+  if FDepsOpen then
+  begin
+    if Key = VK_ESCAPE then
+    begin
+      if FActiveEdit <> 0 then
+      begin
+        FActiveEdit := 0;
+        Invalidate;
+      end
+      else
+        CloseDeps;
+      Key := 0;
+      Exit;
+    end;
+    if Key = VK_RETURN then
+    begin
+      if FDepsTab = 2 then
+        StartDepsProjectEnv
+      else
+        StartDepsAssetDownload;
+      Key := 0;
+      Exit;
+    end;
+    if Key = VK_TAB then
+    begin
+      if FDepsTab = 3 then
+        FActiveEdit := 30
+      else if FDepsTab = 2 then
+      begin
+        if FActiveEdit = 30 then
+          FActiveEdit := 0;
+        if FActiveEdit = 32 then
+          FActiveEdit := 31
+        else
+          FActiveEdit := 32;
+      end;
+      FSearchCaret := Length(ActiveEditText);
+      Invalidate;
+      Key := 0;
+      Exit;
+    end;
+    if (Key = Ord('V')) and (ssCtrl in Shift) and (FActiveEdit <> 0) then
+    begin
+      try
+        InsertIntoActiveEdit(Clipboard.AsText);
+      except
+      end;
+      Key := 0;
+      Exit;
+    end;
+    if FActiveEdit <> 0 then
+    begin
+      case Key of
+        VK_BACK: DeleteActiveEdit(True);
+        VK_DELETE: DeleteActiveEdit(False);
+        VK_LEFT: MoveCaret(-1);
+        VK_RIGHT: MoveCaret(1);
+        VK_HOME: begin FSearchCaret := 0; Invalidate; end;
+        VK_END: begin FSearchCaret := Length(ActiveEditText); Invalidate; end;
+      end;
+      Key := 0;
+      Exit;
+    end;
+    Key := 0;
+    Exit;
+  end;
   if FResultOpen then
   begin
     if (Key = VK_ESCAPE) or (Key = VK_RETURN) then
@@ -4211,6 +5341,8 @@ begin
     PaintWizard(W, H);
   if FResultOpen then
     PaintResult(W, H);
+  if FDepsOpen then
+    PaintDeps(W, H);
   PaintToast(W, H);
   FSurface.EndFrame(Canvas.Handle, 0, 0);
 end;
@@ -4245,8 +5377,8 @@ begin
   FSurface.Text('Z-Studio', 82, 18, 0, 27, C_TEXT, True);
   FSurface.FillRoundRect(214, 27, 52, 26, 13, P_VERSION_BG);
   FSurface.StrokeRoundRect(214, 27, 52, 26, 13, P_VERSION_BORDER, 1);
-  FSurface.Text('v2.7', 214, 32, 52, 13, C_CYAN, True, zaCenter);
-  FSurface.Text('Z 系本地体验启动器 · 真实 Demo · 仓库 · 模型', 82, 53, 314, 13, C_MUTED, False, zaLeft, True);
+  FSurface.Text('v2.8', 214, 32, 52, 13, C_CYAN, True, zaCenter);
+  FSurface.Text('本地体验启动器 · Demo · 仓库 · 模型 · 依赖库', 82, 53, 314, 13, C_MUTED, False, zaLeft, True);
 
   { one-click theme switch }
   if FHoverId = 'theme' then
@@ -4272,6 +5404,15 @@ begin
   else
     FSurface.Text('浅色', FRectThemeLight.X, FRectThemeLight.Y + 3, FRectThemeLight.W, 12.5, C_MUTED, False, zaCenter);
 
+  { dependency center entry: LingoFuse/C++ libs + Python/Torch + arbitrary URL }
+  if FHoverId = 'deps' then
+    FSurface.FillRoundRect(FRectDeps.X, FRectDeps.Y, FRectDeps.W, FRectDeps.H, 11, P_CHIP_HOVER)
+  else
+    FSurface.FillRoundRect(FRectDeps.X, FRectDeps.Y, FRectDeps.W, FRectDeps.H, 11, P_SYNC_BG);
+  FSurface.StrokeRoundRect(FRectDeps.X, FRectDeps.Y, FRectDeps.W, FRectDeps.H, 11,
+    IfThenZ(FDepsOpen, C_CYAN, P_SYNC_BORDER), IfThenF(FDepsOpen, 1.4, 1));
+  FSurface.Text('依赖库', FRectDeps.X, FRectDeps.Y + 7, FRectDeps.W, 13, C_CYAN, True, zaCenter);
+
   Counts[0] := FCountRepos;
   Counts[1] := FCountDemos;
   Counts[2] := FCountModels;
@@ -4291,14 +5432,14 @@ begin
   Cols[4] := C_GREEN;
   Cols[5] := C_PINK;
 
-  X := 420;
+  X := 482;
   if W < 1200 then
-    X := 404;
+    X := 480;
   TileH := 54;
   Y := 19;
   TileW := (W - X - 20 - 5 * 8) div 6;
-  if TileW < 96 then
-    TileW := 96;
+  if TileW < 86 then
+    TileW := 86;
   for I := 0 to 5 do
   begin
     TileX := X + I * (TileW + 8);
@@ -5277,7 +6418,7 @@ begin
   if FLastActivity <> '' then
     LeftText := LeftText + '  ·  ' + ShortenForDisplay(FLastActivity, 70);
   FSurface.Text(LeftText, 32, Y + 7, W - 330, 12, C_MUTED, False, zaLeft, True);
-  RightText := '主入口 zpascal.net  ·  Z-Studio 2.7';
+  RightText := '主入口 zpascal.net  ·  Z-Studio 2.8';
   FSurface.Text(RightText, W - 310, Y + 7, 292, 12, C_DIM, False, zaRight);
 end;
 
@@ -6347,6 +7488,40 @@ begin
       FSmokeStep := 16;
     end
     else if FSmokeStep = 16 then
+    begin
+      CloseResult;
+      CloseWizard;
+      SetThemeLight(False, False);
+      FDepsOpen := True;
+      FDepsTab := 0;
+      FDepsSelAsset := 0;
+      FActiveEdit := 0;
+      FHoverId := '';
+      UpdateLayout;
+      SettleUI;
+      if (not FDepsOpen) or (Length(ResolveDependencyChannels(DependencyAssetAt(0), GOptions.SiteBase)) < 3) then
+        FSmokeErrors.Add('deps center did not open for asset catalog');
+      if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_deps_lingo.png') then
+        FSmokeErrors.Add('deps lingo screenshot failed');
+      FSmokeStep := 17;
+    end
+    else if FSmokeStep = 17 then
+    begin
+      SetThemeLight(True, False);
+      FDepsTab := 2;
+      FDepsProjectPath := FLastIntegration.ProjectDir;
+      FDepsPythonVersion := '';
+      FActiveEdit := 0;
+      FHoverId := '';
+      UpdateLayout;
+      SettleUI;
+      if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_deps_python_light.png') then
+        FSmokeErrors.Add('deps python light screenshot failed');
+      CloseDeps;
+      SetThemeLight(False, False);
+      FSmokeStep := 18;
+    end
+    else if FSmokeStep = 18 then
     begin
       tmrAuto.Enabled := False;
       WriteSmokeResult;

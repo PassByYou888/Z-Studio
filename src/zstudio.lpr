@@ -4,13 +4,13 @@ program zstudio;
 
 uses
   Interfaces, Forms,
-  SysUtils, Classes,
+  SysUtils, Classes, FileUtil,
   fpjson,
   ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Main, ZStudio.Online,
   ZStudio.Projects;
 
 const
-  ZSTUDIO_VERSION = '2.7.0';
+  ZSTUDIO_VERSION = '2.8.0';
   ZSTUDIO_BUILD = '2026-12-24';
 
 var
@@ -27,6 +27,10 @@ begin
   WriteLn('  ZStudio.exe --prepare-env [--target=REPO_OR_DIR] [--out=FILE]');
   WriteLn('                                           准备模型下载环境；指定目录或仓库时同时准备 Python 环境并构建');
   WriteLn('  ZStudio.exe --probe-pip [--pip-mirror=auto|KEY|URL] [--out=FILE]');
+  WriteLn('  ZStudio.exe --deps [--out=FILE]');
+  WriteLn('  ZStudio.exe --download-dep <id> [--dest=DIR] [--source=auto|zpascal|github|gitee] [--out=FILE]');
+  WriteLn('  ZStudio.exe --download-url <URL[|URL2...]> [--dest=DIR] [--out=FILE]');
+  WriteLn('  ZStudio.exe --project-env <DIR> [--python-version=3.12] [--torch-variant=auto|cpu|cu121|cu124] [--with-torch] [--out=FILE]');
   WriteLn('                                           实测国内 PyPI 镜像速度并给出 pip 自动安装优先顺序（JSON）');
   WriteLn('  ZStudio.exe --list [--kind=K] [--category=C] [--limit=N] [--out=FILE]');
   WriteLn('                                           列出数据库条目（JSON）');
@@ -218,6 +222,49 @@ begin
       SetMode(zmPrepareEnv)
     else if Arg = '--probe-pip' then
       SetMode(zmProbePip)
+    else if Arg = '--deps' then
+      SetMode(zmDeps)
+    else if Arg = '--download-dep' then
+    begin
+      SetMode(zmDownloadDep);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
+      begin
+        ParseErrorText := '--download-dep requires a dependency asset id';
+        Exit(False);
+      end;
+      GOptions.Target := Value;
+    end
+    else if Arg = '--download-url' then
+    begin
+      SetMode(zmDownloadUrl);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
+      begin
+        ParseErrorText := '--download-url requires one or more URLs separated by |';
+        Exit(False);
+      end;
+      GOptions.Url := Value;
+    end
+    else if Arg = '--project-env' then
+    begin
+      SetMode(zmProjectEnv);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
+      begin
+        ParseErrorText := '--project-env requires a project directory';
+        Exit(False);
+      end;
+      GOptions.Target := Value;
+    end
+    else if Arg = '--dest' then
+      GOptions.DestDir := NextValue
+    else if Arg = '--python-version' then
+      GOptions.PythonVersion := NextValue
+    else if Arg = '--torch-variant' then
+      GOptions.TorchVariant := NextValue
+    else if Arg = '--with-torch' then
+      GOptions.WithTorch := True
     else if Arg = '--list' then
       SetMode(zmList)
     else if Arg = '--integrate-project' then
@@ -424,6 +471,29 @@ begin
           SetMode(zmIntegrateProject);
           GOptions.Target := Value;
         end
+        else if Key = '--download-dep' then
+        begin
+          SetMode(zmDownloadDep);
+          GOptions.Target := Value;
+        end
+        else if Key = '--download-url' then
+        begin
+          SetMode(zmDownloadUrl);
+          GOptions.Url := Value;
+        end
+        else if Key = '--project-env' then
+        begin
+          SetMode(zmProjectEnv);
+          GOptions.Target := Value;
+        end
+        else if Key = '--dest' then
+          GOptions.DestDir := Value
+        else if Key = '--python-version' then
+          GOptions.PythonVersion := Value
+        else if Key = '--torch-variant' then
+          GOptions.TorchVariant := Value
+        else if Key = '--with-torch' then
+          GOptions.WithTorch := True
         else if Key = '--project-name' then
           GOptions.ProjectName := Value
         else if Key = '--project-dir' then
@@ -1411,6 +1481,255 @@ begin
   end;
 end;
 
+function RunDepsList: Integer;
+var
+  Obj, M: TJSONObject;
+  Arr, ChArr: TJSONArray;
+  Spec: TZDependencyAsset;
+  Channels: TZDownloadChannels;
+  I, C: Integer;
+begin
+  Result := 1;
+  Obj := TJSONObject.Create;
+  try
+    Obj.Add('ok', True);
+    Obj.Add('command', 'deps');
+    Arr := TJSONArray.Create;
+    for I := 0 to DependencyAssetCount - 1 do
+    begin
+      Spec := DependencyAssetAt(I);
+      Channels := ResolveDependencyChannels(Spec, GOptions.SiteBase);
+      M := TJSONObject.Create;
+      M.Add('id', StrToU8(Spec.Id));
+      M.Add('title', StrToU8(Spec.Title));
+      M.Add('category', StrToU8(Spec.Category));
+      M.Add('platform', StrToU8(Spec.Platform));
+      M.Add('detail', StrToU8(Spec.Detail));
+      M.Add('repo', StrToU8(Spec.RepoSlug));
+      M.Add('tag', StrToU8(Spec.Tag));
+      M.Add('asset', StrToU8(Spec.Asset));
+      ChArr := TJSONArray.Create;
+      for C := 0 to High(Channels) do
+        ChArr.Add(StrToU8(Channels[C].Key + '=' + Channels[C].Url));
+      M.Add('channels', ChArr);
+      Arr.Add(M);
+    end;
+    Obj.Add('count', Arr.Count);
+    Obj.Add('items', Arr);
+    EmitJson(Obj, GOptions.OutFile);
+    Result := 0;
+  finally
+    Obj.Free;
+  end;
+end;
+
+function RunDownloadDep: Integer;
+var
+  Spec: TZDependencyAsset;
+  Channels: TZDownloadChannels;
+  DestDir, LogFile, SavedPath, UsedKey, Log: string;
+  Ok: Boolean;
+  Obj, M: TJSONObject;
+  Arr: TJSONArray;
+  I: Integer;
+begin
+  Result := 1;
+  if not FindDependencyAsset(GOptions.Target, Spec) then
+  begin
+    EmitError('download-dep', 'unknown_dependency', 'Unknown dependency asset: ' + GOptions.Target, GOptions.OutFile);
+    Exit;
+  end;
+  Channels := ResolveDependencyChannels(Spec, GOptions.SiteBase);
+  DestDir := Trim(GOptions.DestDir);
+  if DestDir = '' then
+    DestDir := IncludeTrailingPathDelimiter(LocalAppDir) + 'deps' + PathDelim +
+      SafeFileComponent(Spec.Category) + PathDelim + SafeFileComponent(Spec.Platform);
+  LogFile := NewLogFile('download-dep', Spec.Id);
+  AppendLog(LogFile, '=== Z-Studio download-dep ' + Spec.Id + ' ===');
+  Ok := DownloadAssetWithFallback(Channels, DestDir, GOptions.Source, LogFile, 5, 90,
+    SavedPath, UsedKey, Log);
+  Obj := TJSONObject.Create;
+  try
+    Obj.Add('ok', Ok);
+    Obj.Add('command', 'download-dep');
+    Obj.Add('id', StrToU8(Spec.Id));
+    Obj.Add('title', StrToU8(Spec.Title));
+    Obj.Add('platform', StrToU8(Spec.Platform));
+    Obj.Add('asset', StrToU8(Spec.Asset));
+    Obj.Add('dest_dir', StrToU8(DestDir));
+    Obj.Add('saved_path', StrToU8(SavedPath));
+    Obj.Add('used_source', StrToU8(UsedKey));
+    Obj.Add('log_file', StrToU8(LogFile));
+    if FileExists(SavedPath) then
+      Obj.Add('bytes', FileUtil.FileSize(SavedPath));
+    Obj.Add('summary', StrToU8(LogTail(Log, 2000)));
+    Arr := TJSONArray.Create;
+    for I := 0 to High(Channels) do
+    begin
+      M := TJSONObject.Create;
+      M.Add('key', StrToU8(Channels[I].Key));
+      M.Add('caption', StrToU8(Channels[I].Caption));
+      M.Add('url', StrToU8(Channels[I].Url));
+      Arr.Add(M);
+    end;
+    Obj.Add('channels', Arr);
+    EmitJson(Obj, GOptions.OutFile);
+  finally
+    Obj.Free;
+  end;
+  if Ok then
+    Result := 0;
+end;
+
+function RunDownloadUrl: Integer;
+var
+  Raw, Rest, OneUrl, DestDir, LogFile, SavedPath, UsedKey, Log: string;
+  Channels, OneChannels: TZDownloadChannels;
+  P, I, J, K, N: Integer;
+  Duplicate, Ok: Boolean;
+  Obj, M: TJSONObject;
+  Arr: TJSONArray;
+begin
+  Result := 1;
+  Raw := Trim(GOptions.Url);
+  if Raw = '' then
+  begin
+    EmitError('download-url', 'empty_url', 'No URL supplied', GOptions.OutFile);
+    Exit;
+  end;
+  Channels := nil;
+  Rest := Raw;
+  while Trim(Rest) <> '' do
+  begin
+    P := Pos('|', Rest);
+    if P > 0 then
+    begin
+      OneUrl := Trim(Copy(Rest, 1, P - 1));
+      Rest := Copy(Rest, P + 1, MaxInt);
+    end
+    else
+    begin
+      OneUrl := Trim(Rest);
+      Rest := '';
+    end;
+    if OneUrl = '' then
+      Continue;
+    OneChannels := ResolveCustomDownloadChannels(OneUrl, GOptions.SiteBase);
+    for J := 0 to High(OneChannels) do
+    begin
+      Duplicate := False;
+      for K := 0 to High(Channels) do
+        if SameText(Channels[K].Url, OneChannels[J].Url) then
+        begin
+          Duplicate := True;
+          Break;
+        end;
+      if not Duplicate then
+      begin
+        N := Length(Channels);
+        SetLength(Channels, N + 1);
+        Channels[N] := OneChannels[J];
+        if Channels[N].Key = 'direct' then
+          Channels[N].Caption := '直链 ' + IntToStr(N + 1);
+      end;
+    end;
+  end;
+  if Length(Channels) = 0 then
+  begin
+    EmitError('download-url', 'empty_url', 'No usable URL supplied', GOptions.OutFile);
+    Exit;
+  end;
+  DestDir := Trim(GOptions.DestDir);
+  if DestDir = '' then
+    DestDir := IncludeTrailingPathDelimiter(LocalAppDir) + 'deps' + PathDelim + 'custom';
+  LogFile := NewLogFile('download-url', 'custom');
+  AppendLog(LogFile, '=== Z-Studio download-url ' + Raw + ' ===');
+  Ok := DownloadAssetWithFallback(Channels, DestDir, GOptions.Source, LogFile, 5, 90,
+    SavedPath, UsedKey, Log);
+  Obj := TJSONObject.Create;
+  try
+    Obj.Add('ok', Ok);
+    Obj.Add('command', 'download-url');
+    Obj.Add('url', StrToU8(Raw));
+    Obj.Add('dest_dir', StrToU8(DestDir));
+    Obj.Add('saved_path', StrToU8(SavedPath));
+    Obj.Add('used_source', StrToU8(UsedKey));
+    Obj.Add('log_file', StrToU8(LogFile));
+    if FileExists(SavedPath) then
+      Obj.Add('bytes', FileUtil.FileSize(SavedPath));
+    Obj.Add('summary', StrToU8(LogTail(Log, 2000)));
+    Arr := TJSONArray.Create;
+    for I := 0 to High(Channels) do
+    begin
+      M := TJSONObject.Create;
+      M.Add('key', StrToU8(Channels[I].Key));
+      M.Add('caption', StrToU8(Channels[I].Caption));
+      M.Add('url', StrToU8(Channels[I].Url));
+      Arr.Add(M);
+    end;
+    Obj.Add('channels', Arr);
+    EmitJson(Obj, GOptions.OutFile);
+  finally
+    Obj.Free;
+  end;
+  if Ok then
+    Result := 0;
+end;
+
+function RunProjectEnv: Integer;
+var
+  Paths: TZStudioPaths;
+  Dir, Variant, LogFile, Log, LogText, PyVer, TorchVer, EnvCfg: string;
+  Ok: Boolean;
+  Obj: TJSONObject;
+begin
+  Result := 1;
+  Dir := Trim(GOptions.Target);
+  if Dir = '' then
+    Dir := Trim(GOptions.ProjectDir);
+  if Dir = '' then
+  begin
+    EmitError('project-env', 'missing_project', 'No project directory supplied', GOptions.OutFile);
+    Exit;
+  end;
+  Dir := ExcludeTrailingPathDelimiter(ExpandFileName(Dir));
+  Paths := ResolvePaths(GOptions);
+  Variant := Trim(GOptions.TorchVariant);
+  if Variant = '' then
+    Variant := GTorchVariant;
+  LogFile := NewLogFile('project-env', ExtractFileName(Dir));
+  AppendLog(LogFile, '=== Z-Studio project-env ' + Dir + ' ===');
+  Ok := PrepareProjectEnv(Dir, GOptions.PythonVersion, Variant, GOptions.WithTorch,
+    Paths, LogFile, 5, 90, Log);
+  PyVer := '';
+  TorchVer := '';
+  if Ok then
+  begin
+    PyVer := ReadProjectPythonVersion(Dir);
+    TorchVer := ReadProjectTorchVariant(Dir, Variant);
+  end;
+  EnvCfg := IncludeTrailingPathDelimiter(Dir) + '.zstudio' + PathDelim + 'env.json';
+  LogText := LogTail(Log, 2000);
+  Obj := TJSONObject.Create;
+  try
+    Obj.Add('ok', Ok);
+    Obj.Add('command', 'project-env');
+    Obj.Add('project_dir', StrToU8(Dir));
+    Obj.Add('python_version', StrToU8(PyVer));
+    Obj.Add('torch_variant', StrToU8(TorchVer));
+    Obj.Add('env_config', StrToU8(EnvCfg));
+    Obj.Add('run_script_windows', StrToU8(IncludeTrailingPathDelimiter(Dir) + 'run-project.cmd'));
+    Obj.Add('run_script_posix', StrToU8(IncludeTrailingPathDelimiter(Dir) + 'run-project.sh'));
+    Obj.Add('venv', StrToU8(IncludeTrailingPathDelimiter(Dir) + '.venv'));
+    Obj.Add('log_file', StrToU8(LogFile));
+    Obj.Add('summary', StrToU8(LogText));
+    EmitJson(Obj, GOptions.OutFile);
+  finally
+    Obj.Free;
+  end;
+  if Ok then
+    Result := 0;
+end;
 var
   ParseOk: Boolean;
   ExitCode: Integer;
@@ -1436,6 +1755,10 @@ begin
     GPipMirrorChoice := NormalizePipMirrorChoice(SysUtils.GetEnvironmentVariable('ZSTUDIO_PIP_MIRROR'))
   else
     GPipMirrorChoice := LoadPipMirrorPreference;
+  if Trim(GOptions.TorchVariant) <> '' then
+    GTorchVariant := NormalizeTorchVariant(GOptions.TorchVariant)
+  else
+    GTorchVariant := LoadTorchVariantPreference;
 
   case GOptions.Mode of
     zmCheck:
@@ -1509,12 +1832,32 @@ begin
         ExitCode := RunSyncSite;
         Halt(ExitCode);
       end;
+    zmDeps:
+      begin
+        ExitCode := RunDepsList;
+        Halt(ExitCode);
+      end;
+    zmDownloadDep:
+      begin
+        ExitCode := RunDownloadDep;
+        Halt(ExitCode);
+      end;
+    zmDownloadUrl:
+      begin
+        ExitCode := RunDownloadUrl;
+        Halt(ExitCode);
+      end;
+    zmProjectEnv:
+      begin
+        ExitCode := RunProjectEnv;
+        Halt(ExitCode);
+      end;
   end;
 
   RequireDerivedFormResource := False;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.7';
+  Application.Title := 'Z-Studio 2.8';
   Application.CreateForm(TZStudioMainForm, frmMain);
   Application.Run;
   if GOptions.Mode = zmSmoke then

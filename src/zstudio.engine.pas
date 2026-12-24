@@ -5,8 +5,9 @@ unit ZStudio.Engine;
 interface
 
 uses
-  SysUtils, Classes, Math, Process, SyncObjs, FileUtil, ZStudio.Config, ZStudio.Store, ZStudio.Util,
-  ZStudio.Env, ZStudio.Projects;
+  SysUtils, Classes, Math, Process, SyncObjs, FileUtil, fpjson,
+  ZStudio.Config, ZStudio.Store, ZStudio.Util,
+  ZStudio.Env, ZStudio.Projects, ZStudio.Online;
 
 type
   TJobOutcome = record
@@ -35,6 +36,9 @@ type
     FIntegration: TZProjectIntegrationResult;
     FPaths: TZStudioPaths;
     FAllowBuild, FForce: Boolean;
+    FDepChannels: TZDownloadChannels;
+    FDestDir, FPreferredKey, FPyVersion, FTorchVariant: string;
+    FForcePackages: Boolean;
     FOutcome: TJobOutcome;
     FDone: Boolean;
     FLock: TCriticalSection;
@@ -59,6 +63,9 @@ type
       const Paths: TZStudioPaths; Force: Boolean);
     constructor CreateIntegrate(const ProjectName, ProjectDir, RepoId, RepoName, RepoDir: string;
       const Paths: TZStudioPaths);
+    constructor CreateAssetDownload(const Channels: TZDownloadChannels; const DestDir, PreferredKey: string);
+    constructor CreateProjectEnv(const ProjectDir, PythonVersion, TorchVariant: string;
+      const Paths: TZStudioPaths; ForcePackages: Boolean);
     destructor Destroy; override;
     procedure ReportProgress(StageCode, Percent: Integer; const StageText, Detail: string;
       BytesDone, BytesTotal: Int64);
@@ -101,6 +108,15 @@ function BuildRepo(const RepoPath: string; const Paths: TZStudioPaths; const Log
   out Log: string): Boolean;
 function EnsureDemoAndLaunch(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName, ModelId: string;
   const Paths: TZStudioPaths; AllowBuild: Boolean; const LogFile: string; out Outcome: TJobOutcome): Boolean;
+function DownloadAssetWithFallback(const Channels: TZDownloadChannels; const DestDir,
+  PreferredKey, LogFile: string; BasePercent, SpanPercent: Integer;
+  out SavedPath, UsedKey, Log: string): Boolean;
+function DetectTorchVariant(const Requested: string): string;
+function PrepareProjectEnv(const ProjectDir, PythonVersion, TorchVariant: string;
+  ForcePackages: Boolean; const Paths: TZStudioPaths; const LogFile: string;
+  BasePercent, SpanPercent: Integer; out Log: string): Boolean;
+function ReadProjectPythonVersion(const ProjectDir: string): string;
+function ReadProjectTorchVariant(const ProjectDir, Fallback: string): string;
 
 implementation
 
@@ -878,6 +894,8 @@ begin
     Result := 'Gitee'
   else if Pos('github.com', L) > 0 then
     Result := 'GitHub'
+  else if Pos('zpascal.net', L) > 0 then
+    Result := 'zpascal 站内镜像'
   else
     Result := '远程源';
 end;
@@ -889,6 +907,11 @@ begin
   Base := Trim(RawUrl);
   if Base = '' then
     Exit;
+  if LowerCase(Copy(Base, Length(Base) - 3, 4)) = '.zip' then
+  begin
+    List.Add(Base);
+    Exit;
+  end;
   if IsGitee then
   begin
     while (Length(Base) > 0) and (Base[Length(Base)] = '/') do
@@ -919,12 +942,12 @@ end;
 function EnsureRepoDownloaded(const RepoId, RepoUrl, GiteeUrl: string; const Paths: TZStudioPaths;
   Force: Boolean; const LogFile: string; out RepoPath: string; out Log: string): Boolean;
 var
-  Dest, GitExe, Out, TryLog, Stale: string;
+  Dest, GitExe, Out, TryLog, Stale, SiteBase, SiteUrl: string;
   Args: TStringList;
   ExitCode, I: Integer;
   Urls, GitUrls: TStringList;
   Url, Src: string;
-  PreferGitee: Boolean;
+  PreferGitee, PreferSite: Boolean;
 begin
   Result := False;
   Log := '';
@@ -943,6 +966,13 @@ begin
   ForceDirectories(Dest);
 
   PreferGitee := SameText(GDownloadSource, 'gitee');
+  PreferSite := SameText(GDownloadSource, 'zpascal') or SameText(GDownloadSource, 'site');
+  SiteBase := Trim(GOptions.SiteBase);
+  if SiteBase = '' then
+    SiteBase := DefaultSiteBase;
+  while (Length(SiteBase) > 0) and (SiteBase[Length(SiteBase)] = '/') do
+    Delete(SiteBase, Length(SiteBase), 1);
+  SiteUrl := SiteBase + '/download/' + RepoId + '.zip';
   GitUrls := TStringList.Create;
   try
     if PreferGitee then
@@ -1043,12 +1073,20 @@ begin
       if PreferGitee then
       begin
         AddArchiveUrls(Urls, GiteeUrl, True);
+        AddArchiveUrls(Urls, SiteUrl, False);
+        AddArchiveUrls(Urls, RepoUrl, False);
+      end
+      else if PreferSite then
+      begin
+        AddArchiveUrls(Urls, SiteUrl, False);
+        AddArchiveUrls(Urls, GiteeUrl, True);
         AddArchiveUrls(Urls, RepoUrl, False);
       end
       else
       begin
         AddArchiveUrls(Urls, RepoUrl, False);
         AddArchiveUrls(Urls, GiteeUrl, True);
+        AddArchiveUrls(Urls, SiteUrl, False);
       end;
       for I := 0 to Urls.Count - 1 do
       begin
@@ -1077,6 +1115,115 @@ begin
   Log := TailOf(Log, MAX_LOG);
   if Log = '' then
     Log := '仓库下载失败：' + RepoId;
+end;
+
+function DownloadAssetWithFallback(const Channels: TZDownloadChannels; const DestDir,
+  PreferredKey, LogFile: string; BasePercent, SpanPercent: Integer;
+  out SavedPath, UsedKey, Log: string): Boolean;
+var
+  Order: TZDownloadChannels;
+  CurlExe, FileName, FinalPath, PartPath, OutText, Src, DstDir: string;
+  Args: TStringList;
+  I, Code, Span: Integer;
+begin
+  Result := False;
+  SavedPath := '';
+  UsedKey := '';
+  Log := '';
+  Order := ReorderChannels(Channels, PreferredKey);
+  if Length(Order) = 0 then
+  begin
+    Log := '没有可用的下载通道';
+    Exit;
+  end;
+  DstDir := ExcludeTrailingPathDelimiter(Trim(DestDir));
+  if DstDir = '' then
+    DstDir := IncludeTrailingPathDelimiter(LocalAppDir) + 'deps';
+  DstDir := ExpandFileName(DstDir);
+  ForceDirectories(DstDir);
+  FileName := SafeFileComponent(GuessFileNameFromUrl(Order[0].Url));
+  if Trim(FileName) = '' then
+    FileName := 'dependency.bin';
+  FinalPath := IncludeTrailingPathDelimiter(DstDir) + FileName;
+  PartPath := FinalPath + '.part';
+  CurlExe := FindCommand('', 'ZSTUDIO_CURL', 'curl');
+  if CurlExe = '' then
+  begin
+    Log := 'curl not found; cannot download ' + FileName;
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  Span := Max(1, SpanPercent div Length(Order));
+  Args := TStringList.Create;
+  try
+    for I := 0 to High(Order) do
+    begin
+      if ProgressCancelled then
+      begin
+        Log := '已取消：下载 ' + FileName;
+        Exit;
+      end;
+      Src := Order[I].Caption + ' (' + Order[I].Key + ')';
+      BeginProgressStage(11, Min(95, BasePercent + I * Span), Span, '下载依赖库',
+        '源 ' + IntToStr(I + 1) + '/' + IntToStr(Length(Order)) + ' · ' + Src + ' · ' + FileName);
+      AppendLog(LogFile, 'download [' + IntToStr(I + 1) + '/' + IntToStr(Length(Order)) + '] ' +
+        Order[I].Key + ' ' + Order[I].Url);
+      if FileExists(PartPath) then
+      begin
+        FileSetAttr(PartPath, faArchive);
+        DeleteFile(PartPath);
+      end;
+      Args.Clear;
+      Args.Add('-L');
+      Args.Add('--fail');
+      Args.Add('--show-error');
+      Args.Add('--progress-bar');
+      Args.Add('--connect-timeout');
+      Args.Add('15');
+      Args.Add('--retry');
+      Args.Add('1');
+      Args.Add('--max-time');
+      Args.Add('3600');
+      Args.Add('-o');
+      Args.Add(PartPath);
+      Args.Add(Order[I].Url);
+      OutText := RunProcessCapture(CurlExe, Args, DstDir, 3700000, LogFile, Code);
+      Log := TailOf(Log + LineEnding + OutText, MAX_LOG);
+      if Code = 125 then
+      begin
+        Log := '已取消：下载 ' + FileName;
+        Exit;
+      end;
+      if (Code = 0) and FileExists(PartPath) and (FileUtil.FileSize(PartPath) > 0) then
+      begin
+        if FileExists(FinalPath) then
+        begin
+          FileSetAttr(FinalPath, faArchive);
+          DeleteFile(FinalPath);
+        end;
+        if RenameFile(PartPath, FinalPath) then
+        begin
+          SavedPath := FinalPath;
+          UsedKey := Order[I].Key;
+          EmitProgress(BasePercent + SpanPercent, Src + ' · 已保存：' + FileName);
+          AppendLog(LogFile, 'saved ' + FinalPath + ' bytes=' +
+            IntToStr(FileUtil.FileSize(FinalPath)) + ' source=' + Order[I].Key);
+          Log := '下载完成（' + Src + '）：' + FinalPath + LineEnding + TailOf(OutText, 800);
+          Result := True;
+          Exit;
+        end;
+      end;
+      AppendLog(LogFile, Src + ' failed exit=' + IntToStr(Code) + '; trying next source');
+      EmitProgress(Min(94, BasePercent + I * Span + Max(1, Span div 2)),
+        Src + ' 失败，自动切换下一个下载源…');
+      if FileExists(PartPath) then
+        DeleteFile(PartPath);
+    end;
+  finally
+    Args.Free;
+  end;
+  Log := TailOf('所有下载源均失败：' + FileName + LineEnding + Log, MAX_LOG);
+  AppendLog(LogFile, Log);
 end;
 
 function FindPythonExe(const Paths: TZStudioPaths): string;
@@ -1481,7 +1628,8 @@ begin
 end;
 
 function RunPipWithMirrors(const VenvPy, WorkDir: string; SpecArgs: TStrings;
-  const LogFile, Preferred: string; out OutText, UsedMirror, Log: string): Integer;
+  const LogFile, Preferred: string; out OutText, UsedMirror, Log: string;
+  const ExtraIndex: string = ''): Integer;
 var
   Order: TStringList;
   Args: TStringList;
@@ -1516,6 +1664,11 @@ begin
       Args.Add('20');
       Args.Add('--retries');
       Args.Add('2');
+      if Trim(ExtraIndex) <> '' then
+      begin
+        Args.Add('--extra-index-url');
+        Args.Add(Trim(ExtraIndex));
+      end;
       if SpecArgs <> nil then
         for J := 0 to SpecArgs.Count - 1 do
           Args.Add(SpecArgs[J]);
@@ -1659,6 +1812,342 @@ begin
   Result := EnsureManagedModelscope(Paths, LogFile, BootstrapBase, BootstrapSpan, Cli, Log);
 end;
 
+function IfThenStr(const Cond: Boolean; const A, B: string): string;
+begin
+  if Cond then
+    Result := A
+  else
+    Result := B;
+end;
+
+function ProjectZStudioDir(const ProjectDir: string): string;
+begin
+  Result := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(ProjectDir)) + '.zstudio';
+end;
+
+function ProjectConfigFile(const ProjectDir: string): string;
+begin
+  Result := ProjectZStudioDir(ProjectDir) + PathDelim + 'env.json';
+end;
+
+function ReadProjectEnvField(const ProjectDir, Key: string): string;
+var
+  Data, FieldData: TJSONData;
+  Obj: TJSONObject;
+  FileName: string;
+begin
+  Result := '';
+  FileName := ProjectConfigFile(ProjectDir);
+  if not FileExists(FileName) then
+    Exit;
+  try
+    Data := GetJSON(ReadRawTextFile(FileName));
+    try
+      if Data is TJSONObject then
+      begin
+        Obj := TJSONObject(Data);
+        FieldData := Obj.Find(Key);
+        if FieldData <> nil then
+          Result := Trim(FieldData.AsString);
+      end;
+    finally
+      Data.Free;
+    end;
+  except
+    Result := '';
+  end;
+end;
+
+function ReadProjectPythonVersion(const ProjectDir: string): string;
+begin
+  Result := Trim(ReadProjectEnvField(ProjectDir, 'python_version'));
+end;
+
+function ReadProjectTorchVariant(const ProjectDir, Fallback: string): string;
+var
+  V: string;
+begin
+  V := Trim(ReadProjectEnvField(ProjectDir, 'torch_variant'));
+  if V = '' then
+    V := Fallback;
+  Result := NormalizeTorchVariant(V);
+end;
+
+function DetectTorchVariant(const Requested: string): string;
+var
+  V, Tool, OutText: string;
+  Args: TStringList;
+  Code: Integer;
+begin
+  V := NormalizeTorchVariant(Requested);
+  if V <> 'auto' then
+    Exit(V);
+  Tool := FindExecutableInPath('nvidia-smi.exe');
+  if Tool <> '' then
+  begin
+    Args := TStringList.Create;
+    try
+      Args.Add('-L');
+      OutText := RunProcessCapture(Tool, Args, '', 8000, '', Code);
+      if (Code = 0) and (Pos('GPU ', OutText) > 0) then
+        Exit('cu124');
+    finally
+      Args.Free;
+    end;
+  end;
+  Result := 'cpu';
+end;
+
+procedure AddTorchMirrorCandidates(const Variant: string; List: TStringList);
+var
+  V: string;
+begin
+  List.Clear;
+  V := NormalizeTorchVariant(Variant);
+  if (V = 'cu118') or (V = 'cu121') or (V = 'cu124') then
+  begin
+    List.Add('https://mirror.sjtu.edu.cn/pytorch-wheels/' + V + '/');
+    List.Add('https://mirrors.aliyun.com/pytorch-wheels/' + V + '/');
+  end;
+end;
+
+function ProbeTorchIndexes(const Variant, LogFile: string; out ChosenUrl, Log: string): Boolean;
+var
+  Urls: TStringList;
+  CurlExe, Url: string;
+  Args: TStringList;
+  I, Code, Dummy: Integer;
+begin
+  Result := False;
+  ChosenUrl := '';
+  Log := '';
+  Urls := TStringList.Create;
+  Args := TStringList.Create;
+  try
+    AddTorchMirrorCandidates(Variant, Urls);
+    if Urls.Count = 0 then
+      Exit(False);
+    CurlExe := FindCommand('', 'ZSTUDIO_CURL', 'curl');
+    if CurlExe = '' then
+    begin
+      Log := 'curl not found for PyTorch mirror probe';
+      Exit(False);
+    end;
+    for I := 0 to Urls.Count - 1 do
+    begin
+      Url := Urls[I];
+      Args.Clear;
+      Args.Add('-I'); Args.Add('-L'); Args.Add('-sS'); Args.Add('--fail');
+      Args.Add('--connect-timeout'); Args.Add('8');
+      Args.Add('--max-time'); Args.Add('15');
+      Args.Add(Url + 'torch/');
+      RunProcessCapture(CurlExe, Args, '', 20000, '', Code);
+      AppendLog(LogFile, '[torch-mirror] probe ' + Url + 'torch/ exit=' + IntToStr(Code));
+      if Code = 0 then
+      begin
+        ChosenUrl := Url;
+        Log := 'PyTorch 国内镜像可用：' + ChosenUrl;
+        AppendLog(LogFile, '[torch-mirror] ' + Log);
+        Dummy := 0;
+        Result := True;
+        Exit;
+      end;
+    end;
+    Log := '未找到可用的 PyTorch CUDA 国内镜像（候选：' + Urls.CommaText + '）';
+    AppendLog(LogFile, '[torch-mirror] ' + Log);
+  finally
+    Args.Free;
+    Urls.Free;
+  end;
+end;
+
+function PythonVersionMatches(const ExePath, Requested: string): Boolean;
+var
+  Args: TStringList;
+  OutText, Req: string;
+  Code: Integer;
+begin
+  Result := False;
+  if (Trim(ExePath) = '') or (not FileExists(ExePath)) then
+    Exit;
+  Req := Trim(Requested);
+  if Req = '' then
+    Exit(True);
+  Args := TStringList.Create;
+  try
+    Args.Add('--version');
+    OutText := RunProcessCapture(ExePath, Args, '', 10000, '', Code);
+    if Code = 0 then
+      Result := (Pos(Req, OutText) > 0);
+  finally
+    Args.Free;
+  end;
+end;
+
+function FindPythonForVersion(const Requested: string; const Paths: TZStudioPaths): string;
+var
+  Req, PyLauncher, OutText, Candidate, LocalBase, VerNo: string;
+  Args: TStringList;
+  Lines: TStringList;
+  Code, I: Integer;
+  Cand: array[0..3] of string;
+begin
+  Result := '';
+  Req := Trim(Requested);
+  if Req = '' then
+    Exit(FindPythonExe(Paths));
+  Cand[0] := Paths.PythonExe;
+  Cand[1] := IncludeTrailingPathDelimiter(Paths.ToolsDir) + 'python' + PathDelim + 'python.exe';
+  Cand[2] := BundledToolPath('python' + PathDelim + 'python.exe');
+  Cand[3] := FindExecutableInPath('python.exe');
+  for I := Low(Cand) to High(Cand) do
+    if PythonVersionMatches(Cand[I], Req) then
+      Exit(Cand[I]);
+  PyLauncher := FindExecutableInPath('py.exe');
+  if PyLauncher <> '' then
+  begin
+    Args := TStringList.Create;
+    try
+      Args.Add('-' + Req);
+      Args.Add('-c');
+      Args.Add('import sys;print(sys.executable)');
+      OutText := RunProcessCapture(PyLauncher, Args, '', 12000, '', Code);
+      if Code = 0 then
+      begin
+        Lines := TStringList.Create;
+        try
+          Lines.Text := OutText;
+          for I := Lines.Count - 1 downto 0 do
+            if Trim(Lines[I]) <> '' then
+            begin
+              Candidate := Trim(Lines[I]);
+              if FileExists(Candidate) and PythonVersionMatches(Candidate, Req) then
+                Exit(Candidate);
+              Break;
+            end;
+        finally
+          Lines.Free;
+        end;
+      end;
+    finally
+      Args.Free;
+    end;
+  end;
+  VerNo := StringReplace(Req, '.', '', [rfReplaceAll]);
+  LocalBase := SysUtils.GetEnvironmentVariable('LOCALAPPDATA');
+  Cand[0] := SysUtils.GetEnvironmentVariable('SystemDrive') + '\Python' + VerNo + PathDelim + 'python.exe';
+  Cand[1] := IncludeTrailingPathDelimiter(LocalBase) + 'Programs' + PathDelim + 'Python' +
+    PathDelim + 'Python' + VerNo + PathDelim + 'python.exe';
+  Cand[2] := SysUtils.GetEnvironmentVariable('SystemDrive') + '\Python' + Req + PathDelim + 'python.exe';
+  Cand[3] := IncludeTrailingPathDelimiter(LocalBase) + 'Programs' + PathDelim + 'Python' +
+    PathDelim + 'Python' + Req + PathDelim + 'python.exe';
+  for I := Low(Cand) to High(Cand) do
+    if PythonVersionMatches(Cand[I], Req) then
+      Exit(Cand[I]);
+  Result := '';
+end;
+
+procedure WriteProjectEnvMetadata(const ProjectDir, PythonVersion, BasePy, TorchVariant,
+  TorchIndex, VenvDir, UsedMirror, UsedExtraIndex: string);
+var
+  Obj: TJSONObject;
+  StateDir, FileName, CmdFile, ShFile: string;
+  Cmd: TStringList;
+begin
+  StateDir := ProjectZStudioDir(ProjectDir);
+  ForceDirectories(StateDir);
+  ForceDirectories(StateDir + PathDelim + 'deps');
+  FileName := ProjectConfigFile(ProjectDir);
+  Obj := TJSONObject.Create;
+  try
+    Obj.Add('schema', 1);
+    Obj.Add('project_dir', StrToU8(ExpandFileName(ProjectDir)));
+    Obj.Add('python_version', StrToU8(Trim(PythonVersion)));
+    Obj.Add('python_base', StrToU8(Trim(BasePy)));
+    Obj.Add('venv', '.venv');
+    Obj.Add('torch_variant', StrToU8(NormalizeTorchVariant(TorchVariant)));
+    Obj.Add('torch_index', StrToU8(Trim(TorchIndex)));
+    Obj.Add('pip_mirror', StrToU8(Trim(UsedMirror)));
+    Obj.Add('pip_extra_index', StrToU8(Trim(UsedExtraIndex)));
+    Obj.Add('deps_dir', '.zstudio/deps');
+    Obj.Add('run_script_windows', 'run-project.cmd');
+    Obj.Add('run_script_posix', 'run-project.sh');
+    Obj.Add('updated_at', StrToU8(FormatDateTime('yyyy-mm-dd hh:nn:ss', Now)));
+    WriteRawTextFile(FileName, U8ToStr(Obj.AsJSON));
+  finally
+    Obj.Free;
+  end;
+  CmdFile := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(ProjectDir)) + 'run-project.cmd';
+  Cmd := TStringList.Create;
+  try
+    Cmd.Add('@echo off');
+    Cmd.Add('setlocal');
+    Cmd.Add('set "ZSTUDIO_PROJECT=%~dp0"');
+    Cmd.Add('set "ZSTUDIO_DEPS=%~dp0.zstudio\deps"');
+    Cmd.Add('if exist "%~dp0.venv\Scripts\python.exe" (');
+    Cmd.Add('  set "PATH=%~dp0.venv\Scripts;%~dp0.zstudio\deps\bin;%PATH%"');
+    Cmd.Add('  "%~dp0.venv\Scripts\python.exe" %*');
+    Cmd.Add(') else (');
+    Cmd.Add('  echo [Z-Studio] Python environment is not ready for this project.');
+    Cmd.Add('  echo Run "Prepare project environment" in Z-Studio dependency center.');
+    Cmd.Add('  exit /b 1');
+    Cmd.Add(')');
+    Cmd.SaveToFile(CmdFile);
+  finally
+    Cmd.Free;
+  end;
+  ShFile := IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(ProjectDir)) + 'run-project.sh';
+  Cmd := TStringList.Create;
+  try
+    Cmd.Add('#!/usr/bin/env sh');
+    Cmd.Add('ROOT="$(cd "$(dirname "$0")" && pwd)"');
+    Cmd.Add('export ZSTUDIO_PROJECT="$ROOT"');
+    Cmd.Add('export ZSTUDIO_DEPS="$ROOT/.zstudio/deps"');
+    Cmd.Add('export PATH="$ROOT/.venv/bin:$ROOT/.zstudio/deps/bin:$PATH"');
+    Cmd.Add('if [ -x "$ROOT/.venv/bin/python" ]; then');
+    Cmd.Add('  exec "$ROOT/.venv/bin/python" "$@"');
+    Cmd.Add('fi');
+    Cmd.Add('echo "[Z-Studio] Python environment is not ready; run dependency center first."');
+    Cmd.Add('exit 1');
+    WriteRawTextFile(ShFile, Cmd.Text);
+  finally
+    Cmd.Free;
+  end;
+end;
+
+function ResolveTorchPlan(const DesiredVariant, LogFile: string;
+  out FinalVariant, ExtraIndex, Log: string): Boolean;
+var
+  V: string;
+begin
+  Result := True;
+  Log := '';
+  ExtraIndex := '';
+  V := NormalizeTorchVariant(DesiredVariant);
+  if V = 'auto' then
+    V := DetectTorchVariant('auto');
+  if V = 'cpu' then
+  begin
+    FinalVariant := 'cpu';
+    Exit(True);
+  end;
+  if not ProbeTorchIndexes(V, LogFile, ExtraIndex, Log) then
+  begin
+    if NormalizeTorchVariant(DesiredVariant) = 'auto' then
+    begin
+      FinalVariant := 'cpu';
+      ExtraIndex := '';
+      Log := Log + LineEnding + 'CUDA 镜像不可用，自动回退到 CPU 版 PyTorch。';
+      Result := True;
+      Exit;
+    end;
+    FinalVariant := V;
+    Result := False;
+    Exit;
+  end;
+  FinalVariant := V;
+end;
+
 function ManifestExistsIn(const Dir: string): Boolean;
 begin
   Result := FileExists(IncludeTrailingPathDelimiter(Dir) + 'requirements.txt') or
@@ -1713,25 +2202,247 @@ begin
     Result := Result + 'setup=' + FileContentHash(D + 'setup.py') + ';';
 end;
 
+function InstallProjectPythonEnv(Dir, DesiredPy, DesiredTorch: string;
+  ForceTorch: Boolean; const Paths: TZStudioPaths; const LogFile: string;
+  SubBase, StepSpan: Integer; out Log: string): Boolean;
+var
+  VenvDir, VenvPy, BasePy, Fp, Marker, ConfigFp, PlanLog, LogText, Stale: string;
+  FinalVariant, ExtraIndex, UsedMirror, PipLog, OutText, ReqFile, ReqText: string;
+  Args, Spec: TStringList;
+  Code, PipBase, PipSpan, VenvSpan: Integer;
+  WantTorch, ReqHasTorch: Boolean;
+begin
+  Result := False;
+  Log := '';
+  Dir := ExcludeTrailingPathDelimiter(Dir);
+  if not DirectoryExists(Dir) then
+  begin
+    Log := '项目目录不存在：' + Dir;
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  if Trim(DesiredTorch) = '' then
+    DesiredTorch := 'auto';
+  DesiredTorch := NormalizeTorchVariant(DesiredTorch);
+  BasePy := FindPythonForVersion(DesiredPy, Paths);
+  if BasePy = '' then
+  begin
+    if Trim(DesiredPy) = '' then
+      Log := '未找到 Python 解释器。请安装 Python 3.9+、使用内嵌 tools\python，或在设置中指定 python.exe。'
+    else
+      Log := '当前项目需要 Python ' + DesiredPy + '，但本机未找到该版本解释器。' + LineEnding +
+        '请安装对应版本（Z-Studio 支持 py 启动器自动定位不同版本），或在项目/.zstudio/env.json 中修改 python_version。';
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  VenvDir := IncludeTrailingPathDelimiter(Dir) + '.venv';
+  VenvPy := VenvPythonPath(VenvDir);
+  Fp := ManifestFingerprint(Dir);
+  ReqFile := IncludeTrailingPathDelimiter(Dir) + 'requirements.txt';
+  ReqText := '';
+  if FileExists(ReqFile) then
+    ReqText := LowerCase(ReadRawTextFile(ReqFile));
+  if FileExists(IncludeTrailingPathDelimiter(Dir) + 'pyproject.toml') then
+    ReqText := ReqText + LineEnding + LowerCase(ReadRawTextFile(IncludeTrailingPathDelimiter(Dir) + 'pyproject.toml'));
+  ReqHasTorch := (Pos('torch', ReqText) > 0);
+  WantTorch := ForceTorch or ReqHasTorch;
+
+  FinalVariant := DesiredTorch;
+  ExtraIndex := '';
+  if WantTorch then
+  begin
+    if not ResolveTorchPlan(DesiredTorch, LogFile, FinalVariant, ExtraIndex, PlanLog) then
+    begin
+      Log := PlanLog;
+      AppendLog(LogFile, Log);
+      Exit;
+    end;
+    if Trim(PlanLog) <> '' then
+      Log := Log + PlanLog + LineEnding;
+  end;
+
+  ConfigFp := 'v=2;py=' + Trim(DesiredPy) + ';base=' + LowerCase(BasePy) +
+    ';torch=' + FinalVariant + ';extra=' + ExtraIndex + ';force=' + BoolToStr(ForceTorch, True) + ';' + Fp;
+  Marker := IncludeTrailingPathDelimiter(VenvDir) + '.zstudio-ready';
+  if FileExists(VenvPy) and FileExists(Marker) then
+  begin
+    try
+      if Trim(ReadRawTextFile(Marker)) = ConfigFp then
+      begin
+        WriteProjectEnvMetadata(Dir, DesiredPy, BasePy, FinalVariant, ExtraIndex, VenvDir, '', ExtraIndex);
+        LogText := 'Python 环境已就绪（项目独立隔离，配置未变化）：' + VenvDir;
+        AppendLog(LogFile, LogText);
+        Log := LogText;
+        Exit(True);
+      end;
+    except
+    end;
+  end;
+  if DirectoryExists(VenvDir) then
+  begin
+    { Changing Python version or torch backend must not mutate another
+      project's or the previous project's environment. Move the old isolated
+      venv aside and rebuild it from the requested interpreter. }
+    MoveAsideDir(VenvDir, Stale);
+    if DirectoryExists(VenvDir) then
+      DeleteTree(VenvDir);
+  end;
+
+  VenvSpan := Max(1, StepSpan div 4);
+  PipBase := SubBase + VenvSpan;
+  PipSpan := Max(1, StepSpan - VenvSpan);
+  if not FileExists(VenvPy) then
+  begin
+    BeginProgressStage(7, SubBase, VenvSpan, '准备 Python 环境',
+      '为项目创建独立 .venv（Python ' + IfThenStr(Trim(DesiredPy) <> '', DesiredPy, ExtractFileName(BasePy)) + '）：' + ExtractFileName(Dir));
+    Args := TStringList.Create;
+    try
+      Args.Add('-m');
+      Args.Add('venv');
+      Args.Add(VenvDir);
+      OutText := RunProcessCapture(BasePy, Args, Dir, 300000, LogFile, Code);
+      AppendLog(LogFile, OutText);
+      if (Code = 125) or ProgressCancelled then
+      begin
+        Log := '已取消：准备 Python 环境';
+        Exit(False);
+      end;
+      if (Code <> 0) or (not FileExists(VenvPy)) then
+      begin
+        Log := '创建项目独立虚拟环境失败（退出码 ' + IntToStr(Code) + '）：' + Dir + LineEnding +
+          TailOf(OutText, 1200);
+        AppendLog(LogFile, Log);
+        Exit(False);
+      end;
+    finally
+      Args.Free;
+    end;
+  end;
+
+  UsedMirror := '';
+  PipLog := '';
+  Args := TStringList.Create;
+  Spec := TStringList.Create;
+  try
+    if WantTorch and (not ReqHasTorch) then
+    begin
+      BeginProgressStage(7, PipBase, Max(1, PipSpan div 2), '安装 PyTorch',
+        '国内镜像安装 PyTorch（' + TorchVariantDisplayName(FinalVariant) + '），大包下载可能持续数分钟…');
+      Spec.Clear;
+      Spec.Add('torch');
+      Spec.Add('torchvision');
+      Spec.Add('torchaudio');
+      Code := RunPipWithMirrors(VenvPy, Dir, Spec, LogFile, '', OutText, UsedMirror, PipLog, ExtraIndex);
+      AppendLog(LogFile, OutText);
+      if Trim(PipLog) <> '' then
+        AppendLog(LogFile, PipLog);
+      if Code = 125 then
+      begin
+        Log := '已取消：安装 PyTorch';
+        Exit(False);
+      end;
+      if Code <> 0 then
+      begin
+        Log := 'PyTorch 安装失败（退出码 ' + IntToStr(Code) + '，变体 ' + FinalVariant + '）：' + LineEnding +
+          TailOf(OutText, 1600);
+        AppendLog(LogFile, Log);
+        Exit(False);
+      end;
+      Log := Log + PipLog + LineEnding;
+    end;
+    if FileExists(ReqFile) then
+    begin
+      BeginProgressStage(7, PipBase, PipSpan, '安装 Python 依赖',
+        '测速选择国内镜像并安装 requirements.txt（独立 .venv）：' + ExtractFileName(Dir));
+      Args.Clear;
+      Args.Add('-r');
+      Args.Add('requirements.txt');
+      Code := RunPipWithMirrors(VenvPy, Dir, Args, LogFile, '', OutText, UsedMirror, PipLog, ExtraIndex);
+      AppendLog(LogFile, OutText);
+      if Trim(PipLog) <> '' then
+        AppendLog(LogFile, PipLog);
+      if Code = 125 then
+      begin
+        Log := '已取消：准备 Python 环境';
+        Exit(False);
+      end;
+      if Code <> 0 then
+      begin
+        Log := 'pip 安装依赖失败（退出码 ' + IntToStr(Code) + '）：' + Dir + LineEnding +
+          PipLog + LineEnding + TailOf(OutText, 1600);
+        AppendLog(LogFile, Log);
+        Exit(False);
+      end;
+      Log := Log + PipLog + LineEnding;
+    end
+    else if ManifestExistsIn(Dir) then
+    begin
+      BeginProgressStage(7, PipBase, PipSpan, '安装 Python 依赖',
+        '测速选择国内镜像并安装项目（独立 .venv）：' + ExtractFileName(Dir));
+      Args.Clear;
+      Args.Add('-e');
+      Args.Add('.');
+      Code := RunPipWithMirrors(VenvPy, Dir, Args, LogFile, '', OutText, UsedMirror, PipLog, ExtraIndex);
+      if (Code <> 0) and (Code <> 125) then
+      begin
+        AppendLog(LogFile, 'pip install -e . failed; retrying: pip install .');
+        Args.Clear;
+        Args.Add('.');
+        Code := RunPipWithMirrors(VenvPy, Dir, Args, LogFile, '', OutText, UsedMirror, PipLog, ExtraIndex);
+      end;
+      AppendLog(LogFile, OutText);
+      if Trim(PipLog) <> '' then
+        AppendLog(LogFile, PipLog);
+      if Code = 125 then
+      begin
+        Log := '已取消：准备 Python 环境';
+        Exit(False);
+      end;
+      if Code <> 0 then
+      begin
+        Log := 'pip 安装项目失败（退出码 ' + IntToStr(Code) + '）：' + Dir + LineEnding +
+          PipLog + LineEnding + TailOf(OutText, 1600);
+        AppendLog(LogFile, Log);
+        Exit(False);
+      end;
+      Log := Log + PipLog + LineEnding;
+    end
+    else if not WantTorch then
+    begin
+      BeginProgressStage(7, PipBase, PipSpan, '准备 Python 环境',
+        '项目未声明依赖，已创建独立 .venv，可供项目脚本直接使用');
+    end;
+  finally
+    Args.Free;
+    Spec.Free;
+  end;
+  WriteProjectEnvMetadata(Dir, DesiredPy, BasePy, FinalVariant, ExtraIndex, VenvDir, UsedMirror, ExtraIndex);
+  WriteRawTextFile(Marker, ConfigFp);
+  EmitProgress(SubBase + StepSpan, '项目独立环境已就绪：' + ExtractFileName(Dir));
+  LogText := 'Python 环境已就绪（独立 .venv · Python ' + IfThenStr(Trim(DesiredPy) <> '', DesiredPy, '默认') +
+    ' · Torch ' + TorchVariantDisplayName(FinalVariant) + '）：' + VenvDir;
+  AppendLog(LogFile, LogText);
+  Log := Log + LogText + LineEnding;
+  Result := True;
+end;
+
 function PreparePythonEnvironment(const RepoPath: string; const Paths: TZStudioPaths;
   const LogFile: string; BasePercent, SpanPercent: Integer; out Log: string): Boolean;
 var
   Dirs: TStringList;
-  I, Code, SubBase, SubSpan, StepSpan: Integer;
-  Dir, VenvDir, VenvPy, BasePy, Fp, Marker, OutText, StepLog, AllOut: string;
-  UsedMirror, PipLog, PipSummary: string;
-  Args: TStringList;
-  HasRequirements: Boolean;
+  I, SubBase, StepSpan: Integer;
+  Dir, DesiredPy, DesiredTorch, StepLog: string;
 begin
   Result := True;
   Log := '';
   if not DirectoryExists(RepoPath) then
     Exit(True);
   Dirs := TStringList.Create;
-  Args := TStringList.Create;
-  AllOut := '';
   try
     CollectPythonEnvDirs(RepoPath, Dirs);
+    if (Dirs.Count = 0) and FileExists(ProjectConfigFile(RepoPath)) and
+      (NormalizeTorchVariant(ReadProjectTorchVariant(RepoPath, 'auto')) <> 'auto') then
+      Dirs.Add(IncludeTrailingPathDelimiter(ExcludeTrailingPathDelimiter(RepoPath)));
     if Dirs.Count = 0 then
     begin
       Log := '未发现 Python 依赖清单（根目录 requirements.txt / pyproject.toml / setup.py），跳过 Python 环境准备。';
@@ -1741,23 +2452,6 @@ begin
     for I := 0 to Dirs.Count - 1 do
     begin
       Dir := ExcludeTrailingPathDelimiter(Dirs[I]);
-      VenvDir := IncludeTrailingPathDelimiter(Dir) + '.venv';
-      VenvPy := VenvPythonPath(VenvDir);
-      Fp := ManifestFingerprint(Dir);
-      Marker := IncludeTrailingPathDelimiter(VenvDir) + '.zstudio-ready';
-      if FileExists(VenvPy) and FileExists(Marker) then
-      begin
-        try
-          if Trim(ReadRawTextFile(Marker)) = Fp then
-          begin
-            StepLog := 'Python 环境已就绪（依赖清单未变化）：' + VenvDir;
-            AppendLog(LogFile, StepLog);
-            Log := Log + StepLog + LineEnding;
-            Continue;
-          end;
-        except
-        end;
-      end;
       StepSpan := Max(1, SpanPercent div Dirs.Count);
       SubBase := BasePercent + I * StepSpan;
       if SubBase > 96 then
@@ -1766,95 +2460,48 @@ begin
         StepSpan := 99 - SubBase;
       if StepSpan < 1 then
         StepSpan := 1;
-      if not FileExists(VenvPy) then
+      DesiredPy := ReadProjectPythonVersion(Dir);
+      DesiredTorch := ReadProjectTorchVariant(Dir, GTorchVariant);
+      if not InstallProjectPythonEnv(Dir, DesiredPy, DesiredTorch, False, Paths, LogFile,
+        SubBase, StepSpan, StepLog) then
       begin
-        BasePy := FindPythonExe(Paths);
-        if BasePy = '' then
-        begin
-          Log := '检测到 Python 依赖清单（' + Dir + '），但未找到 Python 解释器。请安装 Python 3.9+、使用内嵌 tools\python，或在设置中指定 python.exe。';
-          AppendLog(LogFile, Log);
-          Exit(False);
-        end;
-        BeginProgressStage(7, SubBase, Max(1, StepSpan div 3), '准备 Python 环境',
-          '创建 .venv：' + ExtractFileName(Dir));
-        Args.Clear;
-        Args.Add('-m');
-        Args.Add('venv');
-        Args.Add(VenvDir);
-        OutText := RunProcessCapture(BasePy, Args, Dir, 300000, LogFile, Code);
-        AppendLog(LogFile, OutText);
-        AllOut := TailOf(AllOut + OutText, MAX_LOG);
-        if (Code = 125) or ProgressCancelled then
-        begin
-          Log := '已取消：准备 Python 环境';
-          Exit(False);
-        end;
-        if (Code <> 0) or (not FileExists(VenvPy)) then
-        begin
-          Log := '创建 Python 虚拟环境失败（退出码 ' + IntToStr(Code) + '）：' + Dir + LineEnding +
-            TailOf(OutText, 1200);
-          AppendLog(LogFile, Log);
-          Exit(False);
-        end;
-      end;
-      BeginProgressStage(7, SubBase + Max(1, StepSpan div 3),
-        Max(1, StepSpan - Max(1, StepSpan div 3) - 1), '安装 Python 依赖',
-        '测速选择国内 pip 镜像并自动安装依赖：' + Dir);
-      HasRequirements := FileExists(IncludeTrailingPathDelimiter(Dir) + 'requirements.txt');
-      if HasRequirements then
-      begin
-        Args.Clear;
-        Args.Add('-r');
-        Args.Add('requirements.txt');
-      end
-      else
-      begin
-        Args.Clear;
-        Args.Add('-e');
-        Args.Add('.');
-      end;
-      Code := RunPipWithMirrors(VenvPy, Dir, Args, LogFile, '', OutText, UsedMirror, PipLog);
-      if (Code <> 0) and (Code <> 125) and (not HasRequirements) then
-      begin
-        AppendLog(LogFile, 'pip install -e . failed; retrying: pip install .');
-        Args.Clear;
-        Args.Add('.');
-        Code := RunPipWithMirrors(VenvPy, Dir, Args, LogFile, '', OutText, UsedMirror, PipLog);
-      end;
-      AllOut := TailOf(AllOut + LineEnding + OutText, MAX_LOG);
-      if Trim(PipLog) <> '' then
-      begin
-        AppendLog(LogFile, PipLog);
-        PipSummary := PipLog;
-      end
-      else
-        PipSummary := '';
-      if Code = 125 then
-      begin
-        Log := Log + PipSummary + LineEnding + '已取消：准备 Python 环境';
+        Log := StepLog;
         Exit(False);
       end;
-      if Code <> 0 then
-      begin
-        Log := 'pip 安装依赖失败（退出码 ' + IntToStr(Code) + '）：' + Dir + LineEnding +
-          PipSummary + LineEnding + TailOf(OutText, 1600);
-        AppendLog(LogFile, Log);
-        Exit(False);
-      end;
-      WriteRawTextFile(Marker, Fp);
-      EmitProgress(SubBase + StepSpan, 'Python 环境已就绪：' + Dir);
-      StepLog := 'Python 环境已就绪（镜像：' + UsedMirror + '）：' + VenvDir;
-      AppendLog(LogFile, StepLog);
-      if Trim(PipSummary) <> '' then
-        Log := Log + PipSummary + LineEnding;
-      Log := Log + StepLog + LineEnding;
+      if Trim(StepLog) <> '' then
+        Log := Log + StepLog + LineEnding;
     end;
-    Log := Log + TailOf(AllOut, MAX_LOG);
     Result := True;
   finally
-    Args.Free;
     Dirs.Free;
   end;
+end;
+
+function PrepareProjectEnv(const ProjectDir, PythonVersion, TorchVariant: string;
+  ForcePackages: Boolean; const Paths: TZStudioPaths; const LogFile: string;
+  BasePercent, SpanPercent: Integer; out Log: string): Boolean;
+var
+  Dir, OldBase, PyVer, Variant: string;
+begin
+  Result := False;
+  Log := '';
+  Dir := ExcludeTrailingPathDelimiter(ExpandFileName(Trim(ProjectDir)));
+  if not DirectoryExists(Dir) then
+  begin
+    Log := '项目目录不存在：' + Dir;
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  PyVer := Trim(PythonVersion);
+  Variant := NormalizeTorchVariant(TorchVariant);
+  if Variant = 'auto' then
+    Variant := NormalizeTorchVariant(GTorchVariant);
+  OldBase := ReadProjectEnvField(Dir, 'python_base');
+  WriteProjectEnvMetadata(Dir, PyVer, OldBase, Variant,
+    ReadProjectEnvField(Dir, 'torch_index'), IncludeTrailingPathDelimiter(Dir) + '.venv',
+    ReadProjectEnvField(Dir, 'pip_mirror'), ReadProjectEnvField(Dir, 'pip_extra_index'));
+  Result := InstallProjectPythonEnv(Dir, PyVer, Variant, ForcePackages, Paths, LogFile,
+    BasePercent, SpanPercent, Log);
 end;
 
 function ShouldSkipBuildDir(const Name: string): Boolean;
@@ -2656,16 +3303,83 @@ begin
     FormatDateTime('yyyymmdd_hhnnss_zzz', Now) + '.log';
   AppendLog(FLogFile, 'Job integrate-project ' + ProjectName + ' repo=' + RepoName);
 end;
+constructor TZStudioWorker.CreateAssetDownload(const Channels: TZDownloadChannels;
+  const DestDir, PreferredKey: string);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  InitProgress;
+  FKind := 'asset-download';
+  FDepChannels := Channels;
+  FDestDir := DestDir;
+  FPreferredKey := PreferredKey;
+  FLogFile := LocalAppDir + 'logs' + PathDelim + 'asset_' +
+    FormatDateTime('yyyymmdd_hhnnss_zzz', Now) + '.log';
+  AppendLog(FLogFile, 'Job asset-download to ' + DestDir + ' preferred=' + PreferredKey);
+end;
+
+constructor TZStudioWorker.CreateProjectEnv(const ProjectDir, PythonVersion, TorchVariant: string;
+  const Paths: TZStudioPaths; ForcePackages: Boolean);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  InitProgress;
+  FKind := 'project-env';
+  FProjectDir := ProjectDir;
+  FPyVersion := PythonVersion;
+  FTorchVariant := TorchVariant;
+  FForcePackages := ForcePackages;
+  FPaths := Paths;
+  FLogFile := LocalAppDir + 'logs' + PathDelim + 'project_env_' +
+    FormatDateTime('yyyymmdd_hhnnss_zzz', Now) + '.log';
+  AppendLog(FLogFile, 'Job project-env ' + ProjectDir + ' python=' + PythonVersion +
+    ' torch=' + TorchVariant + ' force=' + BoolToStr(ForcePackages, True));
+end;
+
 procedure TZStudioWorker.Execute;
 var
-  RepoPath, Log, ModelPath, ModelLog: string;
+  RepoPath, Log, ModelPath, ModelLog, SavedPath, UsedKey: string;
   DemoOutcome: TJobOutcome;
   Ok: Boolean;
 begin
   GActiveWorker := Self;
   try
     try
-      if FKind = 'repo' then
+      if FKind = 'asset-download' then
+      begin
+        Ok := DownloadAssetWithFallback(FDepChannels, FDestDir, FPreferredKey, FLogFile,
+          5, 92, SavedPath, UsedKey, Log);
+        FOutcome.Success := Ok;
+        FOutcome.Path := SavedPath;
+        FOutcome.Log := Log;
+        if Ok then
+        begin
+          EmitProgress(100, '依赖已保存：' + ExtractFileName(SavedPath));
+          FOutcome.Message := '依赖下载完成（源 ' + UsedKey + '）：' + ExtractFileName(SavedPath);
+        end
+        else if ProgressCancelled then
+          FOutcome.Message := '已取消：依赖下载'
+        else
+          FOutcome.Message := '依赖下载失败，所有下载源均不可用';
+      end
+      else if FKind = 'project-env' then
+      begin
+        Ok := PrepareProjectEnv(FProjectDir, FPyVersion, FTorchVariant, FForcePackages,
+          FPaths, FLogFile, 4, 92, Log);
+        FOutcome.Success := Ok;
+        FOutcome.Path := FProjectDir;
+        FOutcome.Log := Log;
+        if Ok then
+        begin
+          EmitProgress(100, '项目独立环境已就绪');
+          FOutcome.Message := '项目独立环境已就绪：' + ExtractFileName(ExcludeTrailingPathDelimiter(FProjectDir));
+        end
+        else if ProgressCancelled then
+          FOutcome.Message := '已取消：准备项目环境'
+        else
+          FOutcome.Message := '项目环境准备失败：' + ExtractFileName(ExcludeTrailingPathDelimiter(FProjectDir));
+      end
+      else if FKind = 'repo' then
       begin
         GRepoPercentStart := 6;
         GRepoPercentEnd := 88;

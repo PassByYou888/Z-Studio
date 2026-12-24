@@ -8,7 +8,7 @@
 #endif
 
 #define MyAppName "Z-Studio"
-#define MyAppVersion "2.6.0"
+#define MyAppVersion "2.8.0"
 #define MyAppPublisher "PassByYou888"
 #define MyAppURL "https://zpascal.net/zstudio.html"
 #define MyAppExeName "ZStudio.exe"

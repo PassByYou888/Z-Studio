@@ -38,13 +38,83 @@ TZDownloadPackageSpec = record
 const
   Z_DOWNLOAD_PACKAGES: array[0..1] of TZDownloadPackageSpec = (
     (IdMatch: 'zstudio-desktop'; RepoMatch: 'z-studio'; ProductMatch: 'z-studio';
-     RepoSlug: 'Z-Studio'; Tag: 'v2.6.0'; Asset: 'ZStudio-Setup-2.6.0.exe'),
+     RepoSlug: 'Z-Studio'; Tag: 'v2.8.0'; Asset: 'ZStudio-Setup-2.8.0.exe'),
     (IdMatch: 'z-chart'; RepoMatch: 'z-chart'; ProductMatch: 'z-chart';
      RepoSlug: 'Z-Chart'; Tag: 'v1.0.0'; Asset: 'zchart-quickstart-win64-v1.0.0.zip')
   );
 
 function ResolveDownloadChannels(const Kind, Id, RepoId, Product, RepoUrl,
   GiteeUrl, LatestReleaseUrl, SiteBase: string): TZDownloadChannels;
+
+type
+  TZDependencyAsset = record
+    Id, Title, Category, Platform, Detail: string;
+    RepoSlug, Tag, Asset, GiteeTag: string;
+  end;
+  TZDependencyAssets = array of TZDependencyAsset;
+
+{ Z-Studio 2.8 dependency center catalog. Every item is a real, verified
+  release asset. LingoFuse supplies per-platform prebuilt dynamic libraries;
+  Z-Raster supplies per-platform C/C++ FFmpeg runtimes. Each item resolves to
+  up to three direct channels (zpascal.net mirror, GitHub Releases, Gitee
+  Releases) and the engine falls back source by source while downloading. }
+const
+  Z_DEPENDENCY_ASSETS: array[0..22] of TZDependencyAsset = (
+    (Id: 'lingo-windows-x64'; Title: 'LingoFuse 动态库 · Windows x64'; Category: 'LingoFuse 动态库'; Platform: 'Windows x64'; Detail: 'Lingo 范式预编译动态库与接口，适用于 Win64 Pascal/C++ 工程';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_Windows_x64.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-windows-x86'; Title: 'LingoFuse 动态库 · Windows x86'; Category: 'LingoFuse 动态库'; Platform: 'Windows x86'; Detail: '32 位 Windows 预编译动态库，适配旧版 32 位工程';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_Windows_x86.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-linux-x64'; Title: 'LingoFuse 动态库 · Linux x64'; Category: 'LingoFuse 动态库'; Platform: 'Linux x64'; Detail: 'Linux x86_64 预编译 so 动态库与头文件';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_Linux_x86_64.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-linux-arm64'; Title: 'LingoFuse 动态库 · Linux ARM64'; Category: 'LingoFuse 动态库'; Platform: 'Linux ARM64'; Detail: 'Linux AArch64 预编译动态库，适用于 ARM 服务器与开发板';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_Linux_ARM64.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-linux-arm32'; Title: 'LingoFuse 动态库 · Linux ARM32'; Category: 'LingoFuse 动态库'; Platform: 'Linux ARM32'; Detail: 'Linux ARM 32 位预编译动态库';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_Linux_ARM32.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-linux-loongarch64'; Title: 'LingoFuse 动态库 · Linux LoongArch64'; Category: 'LingoFuse 动态库'; Platform: 'Linux LoongArch64'; Detail: '龙芯 LoongArch 64 位预编译动态库';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_Linux_LoongArch64.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-linux-riscv64'; Title: 'LingoFuse 动态库 · Linux RISC-V64'; Category: 'LingoFuse 动态库'; Platform: 'Linux RISC-V64'; Detail: 'RISC-V 64 位预编译动态库';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_Linux_RISC_V64.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-freebsd-x64'; Title: 'LingoFuse 动态库 · FreeBSD x64'; Category: 'LingoFuse 动态库'; Platform: 'FreeBSD x64'; Detail: 'FreeBSD amd64 预编译动态库';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_FreeBSD_x64.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-macos-x64'; Title: 'LingoFuse 动态库 · macOS x64'; Category: 'LingoFuse 动态库'; Platform: 'macOS x64'; Detail: 'Intel Mac 预编译 dylib 与接口';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_macOS_x64.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-macos-arm64'; Title: 'LingoFuse 动态库 · macOS arm64'; Category: 'LingoFuse 动态库'; Platform: 'macOS arm64'; Detail: 'Apple Silicon 预编译 dylib 与接口';
+     RepoSlug: 'LingoFuse'; Tag: 'prebuild-20261224'; Asset: 'LingoFuse_Prebuild_macOS_arm64.zip'; GiteeTag: 'prebuild-20261224'),
+    (Id: 'lingo-tools-win64-dlls'; Title: 'LingoFuse Win64 DLL 运行库包'; Category: 'LingoFuse 工具与 DLL'; Platform: 'Windows x64'; Detail: 'LF_Prebuild_DLLs_Win64 动态库合集，供代码生成器与运行时调用';
+     RepoSlug: 'LingoFuse'; Tag: 'pre_build'; Asset: 'LF_Prebuild_DLLs_Win64.7z'; GiteeTag: 'pre_build'),
+    (Id: 'lingo-tools-codegen'; Title: 'LingoFuse CodeGen 预编译工具'; Category: 'LingoFuse 工具与 DLL'; Platform: 'Windows x64'; Detail: 'LF_CodeGenTool 预编译工具包（约 52 MB）';
+     RepoSlug: 'LingoFuse'; Tag: 'pre_build'; Asset: 'LF_CodeGenTool_Prebuild.7z'; GiteeTag: 'pre_build'),
+    (Id: 'ffmpeg-win64'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · Win64'; Category: 'C/C++ 依赖与运行库'; Platform: 'Windows x64'; Detail: '含 ffmpeg.exe、ffprobe.exe、avcodec/avformat 等 DLL 与头文件，可直接接入 C++ 工程';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-win64.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-win32'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · Win32'; Category: 'C/C++ 依赖与运行库'; Platform: 'Windows x86'; Detail: '32 位 Windows FFmpeg 预编译库、DLL 与工具';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-win32.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-winarm64'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · WinARM64'; Category: 'C/C++ 依赖与运行库'; Platform: 'Windows ARM64'; Detail: 'Windows on ARM 64 位 FFmpeg 预编译库';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-winarm64.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-linux64'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · Linux x64'; Category: 'C/C++ 依赖与运行库'; Platform: 'Linux x64'; Detail: 'Linux x86_64 FFmpeg 预编译库、so 与头文件';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-linux64.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-linux-arm64'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · Linux ARM64'; Category: 'C/C++ 依赖与运行库'; Platform: 'Linux ARM64'; Detail: 'Linux AArch64 FFmpeg 预编译库';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-linux-arm64.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-linux-loongarch64'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · LoongArch64'; Category: 'C/C++ 依赖与运行库'; Platform: 'Linux LoongArch64'; Detail: '龙芯 LoongArch64 FFmpeg 预编译库';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-linux-loongarch64.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-freebsd-x64'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · FreeBSD x64'; Category: 'C/C++ 依赖与运行库'; Platform: 'FreeBSD x64'; Detail: 'FreeBSD amd64 FFmpeg 预编译库';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-freebsd-x64.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-macos-x64'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · macOS x64'; Category: 'C/C++ 依赖与运行库'; Platform: 'macOS x64'; Detail: 'Intel Mac FFmpeg 预编译库与 dylib';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-macos-x64.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-macos-arm64'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · macOS arm64'; Category: 'C/C++ 依赖与运行库'; Platform: 'macOS arm64'; Detail: 'Apple Silicon FFmpeg 预编译库与 dylib';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-macos-arm64.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-android-arm64'; Title: 'FFmpeg 9.0.2 C/C++ 运行库 · Android ARM64'; Category: 'C/C++ 依赖与运行库'; Platform: 'Android ARM64'; Detail: 'Android AArch64 FFmpeg 预编译 so 与头文件';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'ffmpeg-9.0.2-prebuilt-android-arm64.7z'; GiteeTag: 'v1.0.0'),
+    (Id: 'ffmpeg-all-platforms'; Title: 'FFmpeg 9.0.2 全平台合集'; Category: 'C/C++ 依赖与运行库'; Platform: '全平台合集'; Detail: '覆盖 Win/Linux/macOS/FreeBSD/Android/LoongArch 的 10 平台合集（约 179 MB）';
+     RepoSlug: 'Z-Raster'; Tag: 'v1.0.0'; Asset: 'Z-Raster-FFmpeg-9.0.2-prebuilt.zip'; GiteeTag: 'v1.0.0')
+  );
+
+function DependencyAssetCount: Integer;
+function DependencyAssetAt(Index: Integer): TZDependencyAsset;
+function FindDependencyAsset(const Id: string; out Spec: TZDependencyAsset): Boolean;
+function ResolveDependencyChannels(const Spec: TZDependencyAsset; const SiteBase: string): TZDownloadChannels;
+function ReorderChannels(const Channels: TZDownloadChannels; const PreferredKey: string): TZDownloadChannels;
+function ResolveCustomDownloadChannels(const Url, SiteBase: string): TZDownloadChannels;
+function GuessFileNameFromUrl(const Url: string): string;
 
 implementation
 
@@ -123,6 +193,144 @@ begin
       AddThreeChannelPackage(Result, Base, Z_DOWNLOAD_PACKAGES[I]);
       Exit;
     end;
+end;
+
+function DependencyAssetCount: Integer;
+begin
+  Result := Length(Z_DEPENDENCY_ASSETS);
+end;
+
+function DependencyAssetAt(Index: Integer): TZDependencyAsset;
+begin
+  if (Index >= Low(Z_DEPENDENCY_ASSETS)) and (Index <= High(Z_DEPENDENCY_ASSETS)) then
+    Result := Z_DEPENDENCY_ASSETS[Index]
+  else
+    FillChar(Result, SizeOf(Result), 0);
+end;
+
+function FindDependencyAsset(const Id: string; out Spec: TZDependencyAsset): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  for I := Low(Z_DEPENDENCY_ASSETS) to High(Z_DEPENDENCY_ASSETS) do
+    if SameText(Z_DEPENDENCY_ASSETS[I].Id, Trim(Id)) then
+    begin
+      Spec := Z_DEPENDENCY_ASSETS[I];
+      Exit(True);
+    end;
+end;
+
+function ResolveDependencyChannels(const Spec: TZDependencyAsset; const SiteBase: string): TZDownloadChannels;
+var
+  Base: string;
+begin
+  Result := nil;
+  Base := Trim(SiteBase);
+  if Base = '' then
+    Base := DefaultSiteBase;
+  while (Length(Base) > 0) and (Base[Length(Base)] = '/') do
+    Delete(Base, Length(Base), 1);
+  AddDownloadChannel(Result, 'zpascal', 'zpascal.net 站内下载',
+    Base + '/download/' + Spec.Asset);
+  if Trim(Spec.RepoSlug) <> '' then
+  begin
+    AddDownloadChannel(Result, 'github', 'GitHub Releases 下载',
+      'https://github.com/PassByYou888/' + Spec.RepoSlug + '/releases/download/' +
+      Spec.Tag + '/' + Spec.Asset);
+    if Trim(Spec.GiteeTag) <> '' then
+      AddDownloadChannel(Result, 'gitee', 'Gitee Releases 下载',
+        'https://gitee.com/passbyyou888/' + Spec.RepoSlug + '/releases/download/' +
+        Spec.GiteeTag + '/' + Spec.Asset);
+  end;
+end;
+
+function ReorderChannels(const Channels: TZDownloadChannels; const PreferredKey: string): TZDownloadChannels;
+var
+  I: Integer;
+  Pref: string;
+begin
+  Result := nil;
+  Pref := LowerCase(Trim(PreferredKey));
+  if (Pref <> '') and (Pref <> 'auto') then
+    for I := 0 to High(Channels) do
+      if SameText(Channels[I].Key, Pref) then
+      begin
+        SetLength(Result, Length(Result) + 1);
+        Result[High(Result)] := Channels[I];
+      end;
+  for I := 0 to High(Channels) do
+    if (Pref = '') or (Pref = 'auto') or (not SameText(Channels[I].Key, Pref)) then
+    begin
+      SetLength(Result, Length(Result) + 1);
+      Result[High(Result)] := Channels[I];
+    end;
+end;
+
+function ResolveCustomDownloadChannels(const Url, SiteBase: string): TZDownloadChannels;
+var
+  U, Base, Tail, RepoSlug, Tag, Asset: string;
+  P, Q: Integer;
+begin
+  Result := nil;
+  U := Trim(Url);
+  if U = '' then
+    Exit;
+  Base := Trim(SiteBase);
+  if Base = '' then
+    Base := DefaultSiteBase;
+  while (Length(Base) > 0) and (Base[Length(Base)] = '/') do
+    Delete(Base, Length(Base), 1);
+  P := Pos('/releases/download/', LowerCase(U));
+  if P > 0 then
+  begin
+    Q := LastDelimiter('/', Copy(U, 1, P - 1));
+    RepoSlug := Copy(U, Q + 1, P - Q - 1);
+    Tail := Copy(U, P + Length('/releases/download/'), MaxInt);
+    Q := Pos('/', Tail);
+    if Q > 0 then
+    begin
+      Tag := Copy(Tail, 1, Q - 1);
+      Asset := Copy(Tail, Q + 1, MaxInt);
+      Q := Pos('?', Asset);
+      if Q > 0 then
+        Asset := Copy(Asset, 1, Q - 1);
+      if (RepoSlug <> '') and (Tag <> '') and (Asset <> '') then
+      begin
+        AddDownloadChannel(Result, 'direct', '原始链接下载', U);
+        AddDownloadChannel(Result, 'zpascal', 'zpascal.net 站内下载', Base + '/download/' + Asset);
+        AddDownloadChannel(Result, 'github', 'GitHub Releases 下载',
+          'https://github.com/PassByYou888/' + RepoSlug + '/releases/download/' + Tag + '/' + Asset);
+        AddDownloadChannel(Result, 'gitee', 'Gitee Releases 下载',
+          'https://gitee.com/passbyyou888/' + RepoSlug + '/releases/download/' + Tag + '/' + Asset);
+        Exit;
+      end;
+    end;
+  end;
+  AddDownloadChannel(Result, 'direct', '指定链接下载', U);
+end;
+
+function GuessFileNameFromUrl(const Url: string): string;
+var
+  U: string;
+  P: Integer;
+begin
+  U := Trim(Url);
+  P := Pos('?', U);
+  if P > 0 then
+    U := Copy(U, 1, P - 1);
+  P := Pos('#', U);
+  if P > 0 then
+    U := Copy(U, 1, P - 1);
+  while (Length(U) > 0) and (U[Length(U)] = '/') do
+    Delete(U, Length(U), 1);
+  P := LastDelimiter('/', U);
+  if P > 0 then
+    Result := Copy(U, P + 1, MaxInt)
+  else
+    Result := U;
+  if Trim(Result) = '' then
+    Result := 'download.bin';
 end;
 
 function DefaultSiteBase: string;
