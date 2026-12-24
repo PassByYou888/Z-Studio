@@ -28,7 +28,7 @@ def fetch_json(url: str, timeout: int) -> dict:
     req = urllib.request.Request(
         url,
         headers={
-            "User-Agent": "Z-Studio-Sync/2.2 (+https://zpascal.net)",
+            "User-Agent": "Z-Studio-Sync/2.3 (+https://zpascal.net)",
             "Accept": "application/json",
         },
     )
