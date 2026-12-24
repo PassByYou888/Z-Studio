@@ -77,6 +77,8 @@ type
     FRectChips: array[0..6] of TZRectF;
     FRectSearch, FRectClear, FRectCategory, FRectShare, FRectSync, FRectSettings: TZRectF;
     FRectTheme, FRectThemeDark, FRectThemeLight, FRectSource: TZRectF;
+    FRectDl: array[0..2] of TZRectF;
+    FDlChannels: TZDownloadChannels;
     FDownloadSource: string;
     FRectListCard, FRectDetailCard: TZRectF;
     FRectPrimary, FRectRunHint, FRectSecondary, FRectOpenFolder, FRectOpenUrl: TZRectF;
@@ -1528,6 +1530,7 @@ function TZStudioMainForm.BuildDetailText(Item: TSearchItem): string;
 var
   L: TStringList;
   Slash: Integer;
+  I: Integer;
   OwnerPart, NamePart: string;
 begin
   L := TStringList.Create;
@@ -1685,6 +1688,16 @@ begin
     end
     else
       L.Add(Item.Summary);
+    if ((Item.Kind = 'demo') or (Item.Kind = 'repo') or (Item.Kind = 'project')) and
+      (Length(FDlChannels) > 0) then
+    begin
+      L.Add('');
+      L.Add('一键下载通道（三套一键直链）：');
+      for I := 0 to High(FDlChannels) do
+        L.Add('· ' + FDlChannels[I].Caption + '：' + FDlChannels[I].Url);
+      if (Item.Kind = 'demo') and (not SameText(Item.Id, 'z-chart-chart-dashboard')) then
+        L.Add('说明：当前下载映射为 Z-Chart 快速体验包（含 285 十一宫格）；其他 Demo 可点“一键运行”自动下载仓库并定位或构建。');
+    end;
     Result := L.Text;
   finally
     L.Free;
@@ -1711,6 +1724,9 @@ begin
     if (ImgPath <> '') and FileExists(ImgPath) then
       FDetailImage := ImgPath;
   end;
+  FDlChannels := ResolveDownloadChannels(FSelected.Kind, FSelected.Id, FSelected.RepoId,
+    FSelected.Product, FSelected.Url, FSelected.GiteeUrl, FSelected.LatestReleaseUrl,
+    GOptions.SiteBase);
   if FSelected.Kind = 'demo' then
   begin
     FSelExePath := ResolveDemoExe(FSelected.ExeRel, FSelected.ExeName, FSelected.RepoId, FPaths);
@@ -3829,6 +3845,20 @@ begin
   if Hit(FRectDetailCard, X, Y) then
   begin
     FActiveEdit := 0;
+    for I := 0 to High(FDlChannels) do
+    begin
+      if (I > 2) or (FRectDl[I].W <= 0) then
+        Break;
+      if Hit(FRectDl[I], X, Y) then
+      begin
+        if not OpenExternalUrl(FDlChannels[I].Url) then
+          Notify('无法打开下载链接：' + FDlChannels[I].Url, 2)
+        else
+          Notify('已打开下载通道：' + FDlChannels[I].Caption, 1);
+        Invalidate;
+        Exit;
+      end;
+    end;
     if (FRectSource.W > 0) and Hit(FRectSource, X, Y) then
     begin
       ToggleDownloadSource;
@@ -4654,9 +4684,10 @@ var
   Lines: TStringList;
   I, P, ActionTop: Integer;
   S, LabelPart, ValPart: string;
-  CurY: Single;
-  ScrollMax: Single;
+  CurY, ScrollMax, PillW, DlTop: Single;
+  Col: TZColor;
 begin
+  FillChar(FRectDl, SizeOf(FRectDl), 0);
   RX := FRectDetailCard.X;
   RY := FRectDetailCard.Y;
   RW := FRectDetailCard.W;
@@ -4767,6 +4798,39 @@ begin
   if BodyH < 80 then
     BodyH := 80;
   FDetailViewH := BodyH;
+
+  { three-channel one-click downloads: zpascal.net / GitHub Releases / Gitee Releases }
+  if (Length(FDlChannels) > 0) and (FSelected <> nil) and
+    ((FSelected.Kind = 'demo') or (FSelected.Kind = 'repo') or (FSelected.Kind = 'project')) then
+  begin
+    FSurface.Text('一键下载（三套直链，任选其一）：', BodyX, BodyY, BodyW, 12.5, C_LABEL, True, zaLeft, True);
+    PillW := (BodyW - 16) / 3;
+    if PillW > 156 then
+      PillW := 156;
+    if PillW < 96 then
+      PillW := 96;
+    DlTop := BodyY + 24;
+    for I := 0 to High(FDlChannels) do
+    begin
+      if I > 2 then
+        Break;
+      FRectDl[I] := R(BodyX + I * (PillW + 8), DlTop, PillW, 26);
+      if FDlChannels[I].Key = 'zpascal' then
+        Col := C_CYAN
+      else if FDlChannels[I].Key = 'gitee' then
+        Col := C_PINK
+      else
+        Col := C_GREEN;
+      FSurface.FillRoundRect(FRectDl[I].X, FRectDl[I].Y, FRectDl[I].W, FRectDl[I].H, 13, ZAlpha(Col, 24));
+      FSurface.StrokeRoundRect(FRectDl[I].X, FRectDl[I].Y, FRectDl[I].W, FRectDl[I].H, 13, ZAlpha(Col, 150), 1);
+      FSurface.Text(FDlChannels[I].Caption, FRectDl[I].X, FRectDl[I].Y + 5, FRectDl[I].W, 11.5, Col, True, zaCenter, True);
+    end;
+    BodyY := BodyY + 54;
+    BodyH := ActionTop - 10 - BodyY;
+    if BodyH < 80 then
+      BodyH := 80;
+    FDetailViewH := BodyH;
+  end;
 
   Lines := TStringList.Create;
   try
@@ -6088,6 +6152,11 @@ begin
       begin
         ShowSelected;
         EnsureSelectedVisible;
+      end;
+      if (FSelected <> nil) and (FSelected.Kind = 'demo') and SameText(FSelected.Id, 'chart-overview') then
+      begin
+        if (Length(FDlChannels) <> 3) or (Pos('一键下载通道', FDetailText) <= 0) then
+          FSmokeErrors.Add('three-channel download strip missing for Z-Chart');
       end;
       SetThemeLight(True, False);
       FSmokeThemeToggled := GThemeLight;

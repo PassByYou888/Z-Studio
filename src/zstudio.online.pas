@@ -14,7 +14,69 @@ function FetchSitePayloads(const Base: string; TimeoutMs: Integer;
   out ProjectsJson, UpdatesJson, Err: string): Boolean;
 function DefaultSiteBase: string;
 
+type
+  TZDownloadChannel = record
+    Key, Caption, Url: string;
+  end;
+  TZDownloadChannels = array of TZDownloadChannel;
+
+{ Download channel policy (2026-12-24):
+  Every package download entry shown to users MUST provide three one-click
+  direct channels: zpascal.net site mirror, GitHub Releases and Gitee Releases.
+  If Gitee is unavailable, at least two channels (zpascal.net + GitHub) are
+  required. Add new package maps here; do not emit a single-channel download
+  strip. }
+function ResolveDownloadChannels(const Kind, Id, RepoId, Product, RepoUrl,
+  GiteeUrl, LatestReleaseUrl, SiteBase: string): TZDownloadChannels;
+
 implementation
+
+procedure AddDownloadChannel(var A: TZDownloadChannels; const Key, Caption, Url: string);
+begin
+  if Trim(Url) = '' then
+    Exit;
+  SetLength(A, Length(A) + 1);
+  A[High(A)].Key := Key;
+  A[High(A)].Caption := Caption;
+  A[High(A)].Url := Trim(Url);
+end;
+
+function IsZChartRef(const Id, RepoId, Product: string): Boolean;
+var
+  R, I, P: string;
+begin
+  R := LowerCase(Trim(RepoId));
+  I := LowerCase(Trim(Id));
+  P := LowerCase(Trim(Product));
+  Result := (R = 'z-chart') or (R = 'passbyyou888/z-chart') or
+    (I = 'z-chart') or (I = 'passbyyou888/z-chart') or (P = 'z-chart');
+end;
+
+function ResolveDownloadChannels(const Kind, Id, RepoId, Product, RepoUrl,
+  GiteeUrl, LatestReleaseUrl, SiteBase: string): TZDownloadChannels;
+var
+  Base: string;
+begin
+  Result := nil;
+  if (Kind <> 'demo') and (Kind <> 'repo') and (Kind <> 'project') then
+    Exit;
+  Base := Trim(SiteBase);
+  if Base = '' then
+    Base := DefaultSiteBase;
+  while (Length(Base) > 0) and (Base[Length(Base)] = '/') do
+    Delete(Base, Length(Base), 1);
+  if IsZChartRef(Id, RepoId, Product) then
+  begin
+    { Z-Chart quick-start bundle v1.0.0: same 11.7 MB file on three channels,
+      verified SHA-256 eccce70075b0a2944390bf05d9ed9dca13fd0fd9e1c103c132554e7915e89371. }
+    AddDownloadChannel(Result, 'zpascal', 'zpascal.net 站内下载',
+      Base + '/download/zchart-quickstart-win64-v1.0.0.zip');
+    AddDownloadChannel(Result, 'github', 'GitHub Releases 下载',
+      'https://github.com/PassByYou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip');
+    AddDownloadChannel(Result, 'gitee', 'Gitee Releases 下载',
+      'https://gitee.com/passbyyou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip');
+  end;
+end;
 
 function DefaultSiteBase: string;
 begin
