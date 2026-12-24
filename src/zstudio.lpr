@@ -6,10 +6,11 @@ uses
   Interfaces, Forms,
   SysUtils, Classes,
   fpjson,
-  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Main, ZStudio.Online;
+  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Main, ZStudio.Online,
+  ZStudio.Projects;
 
 const
-  ZSTUDIO_VERSION = '2.6.0';
+  ZSTUDIO_VERSION = '2.7.0';
   ZSTUDIO_BUILD = '2026-12-24';
 
 var
@@ -43,6 +44,8 @@ begin
   WriteLn('                                           把本机 Markdown 知识目录导入本机数据库');
   WriteLn('  ZStudio.exe --sync-site [--site-base=URL] [--out=FILE]');
   WriteLn('                                           从 zpascal.net 同步站点项目与更新动态');
+  WriteLn('  ZStudio.exe --integrate-project <repo-dir-or-id> --project-name NAME --project-dir DIR [--repo-name NAME] [--out=FILE]');
+  WriteLn('                                           用 PascalMake 一键把本地仓库接入 Pascal 工程并生成 .lpi/.dproj');
   WriteLn('  ZStudio.exe --smoke [--shot-dir=DIR] [--out=FILE]');
   WriteLn('                                           自动冒烟：统计、搜索、详情、模型、知识、截图');
   WriteLn('');
@@ -211,6 +214,23 @@ begin
       SetMode(zmPrepareEnv)
     else if Arg = '--list' then
       SetMode(zmList)
+    else if Arg = '--integrate-project' then
+    begin
+      SetMode(zmIntegrateProject);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
+      begin
+        ParseErrorText := '--integrate-project requires a repo dir or repo id';
+        Exit(False);
+      end;
+      GOptions.Target := Value;
+    end
+    else if Arg = '--project-name' then
+      GOptions.ProjectName := NextValue
+    else if Arg = '--project-dir' then
+      GOptions.ProjectDir := NextValue
+    else if Arg = '--repo-name' then
+      GOptions.RepoName := NextValue
     else if Arg = '--smoke' then
       SetMode(zmSmoke)
     else if Arg = '--sync-site' then
@@ -389,6 +409,17 @@ begin
           SetMode(zmSearch);
           GOptions.Query := Value;
         end
+        else if Key = '--integrate-project' then
+        begin
+          SetMode(zmIntegrateProject);
+          GOptions.Target := Value;
+        end
+        else if Key = '--project-name' then
+          GOptions.ProjectName := Value
+        else if Key = '--project-dir' then
+          GOptions.ProjectDir := Value
+        else if Key = '--repo-name' then
+          GOptions.RepoName := Value
         else if Key = '--launch' then
         begin
           SetMode(zmLaunch);
@@ -1095,6 +1126,107 @@ begin
   end;
 end;
 
+function RunIntegrateProject: Integer;
+var
+  Store: TZStudioStore;
+  Paths: TZStudioPaths;
+  Item: TSearchItem;
+  RepoId, RepoName, RepoDir, ProjName, ProjDir, LogTail: string;
+  R: TZProjectIntegrationResult;
+  Ok: Boolean;
+  Obj: TJSONObject;
+begin
+  Result := 1;
+  if not OpenStore(Store, 'integrate-project') then
+    Exit;
+  try
+    Paths := ResolvePaths(GOptions);
+    RepoDir := ExpandFileName(NormalizeSlashes(Trim(GOptions.Target)));
+    RepoId := '';
+    RepoName := Trim(GOptions.RepoName);
+    if not DirectoryExists(RepoDir) then
+    begin
+      Item := Store.GetItem('repo', GOptions.Target);
+      if Item = nil then
+      begin
+        EmitError('integrate-project', 'repo_not_found_or_not_local',
+          '仓库目录不存在，且数据库中没有该仓库：' + GOptions.Target, GOptions.OutFile);
+        Exit(2);
+      end;
+      try
+        RepoId := Item.Id;
+        if RepoName = '' then
+          RepoName := Item.Title;
+        RepoDir := RepoDirectoryFor(Item.Id, Paths);
+      finally
+        Item.Free;
+      end;
+      if not DirectoryExists(RepoDir) then
+      begin
+        EmitError('integrate-project', 'repo_not_downloaded',
+          '仓库尚未下载到本机：' + RepoDir, GOptions.OutFile);
+        Exit(2);
+      end;
+    end
+    else
+    begin
+      RepoDir := ExcludeTrailingPathDelimiter(RepoDir);
+      if RepoName = '' then
+        RepoName := ExtractFileName(RepoDir);
+      RepoId := RepoName;
+    end;
+    ProjDir := Trim(GOptions.ProjectDir);
+    if ProjDir = '' then
+      ProjDir := ExcludeTrailingPathDelimiter(GetCurrentDir) + PathDelim + 'PascalProject';
+    ProjName := Trim(GOptions.ProjectName);
+    if ProjName = '' then
+      ProjName := ExtractFileName(ExcludeTrailingPathDelimiter(ProjDir));
+    try
+      Ok := IntegrateRepoIntoProject(ProjName, ProjDir, RepoId, RepoName, RepoDir, Paths, nil, R);
+    except
+      on E: Exception do
+      begin
+        Ok := False;
+        R.Message := E.ClassName + ': ' + E.Message;
+      end;
+    end;
+    if Ok then
+      SaveUserProject(Store.Db, R);
+    LogTail := R.PmmakeLog;
+    if Length(LogTail) > 1200 then
+      LogTail := Copy(LogTail, Length(LogTail) - 1199, 1200);
+    Obj := TJSONObject.Create;
+    try
+      Obj.Add('ok', Ok);
+      Obj.Add('command', 'integrate-project');
+      Obj.Add('project_name', StrToU8(R.ProjectName));
+      Obj.Add('project_dir', StrToU8(R.ProjectDir));
+      Obj.Add('project_kind', StrToU8(R.ProjectKind));
+      Obj.Add('pmmake_file', StrToU8(R.PmmakeFile));
+      Obj.Add('repo_id', StrToU8(R.RepoId));
+      Obj.Add('repo_name', StrToU8(R.RepoName));
+      Obj.Add('repo_dir', StrToU8(R.RepoDir));
+      Obj.Add('unit_dir_count', R.UnitDirCount);
+      Obj.Add('unit_paths', StrToU8(R.UnitPaths));
+      Obj.Add('sample_uses', StrToU8(R.SampleUses));
+      Obj.Add('generated_files', StrToU8(R.GeneratedFiles));
+      Obj.Add('message', StrToU8(R.Message));
+      Obj.Add('log_tail', StrToU8(LogTail));
+      if not Ok then
+        Obj.Add('error', 'integrate_failed');
+      EmitJson(Obj, GOptions.OutFile);
+    finally
+      Obj.Free;
+    end;
+    if Ok then
+      Result := 0
+    else
+      Result := 1;
+  finally
+    Store.Free;
+  end;
+end;
+
 function RunImportKb: Integer;
 var
   Store: TZStudioStore;
@@ -1255,6 +1387,11 @@ begin
         ExitCode := RunDownloadBundle;
         Halt(ExitCode);
       end;
+    zmIntegrateProject:
+      begin
+        ExitCode := RunIntegrateProject;
+        Halt(ExitCode);
+      end;
     zmImportKb:
       begin
         ExitCode := RunImportKb;
@@ -1270,7 +1407,7 @@ begin
   RequireDerivedFormResource := False;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.6';
+  Application.Title := 'Z-Studio 2.7';
   Application.CreateForm(TZStudioMainForm, frmMain);
   Application.Run;
   if GOptions.Mode = zmSmoke then

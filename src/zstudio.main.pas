@@ -1,6 +1,6 @@
 unit ZStudio.Main;
 
-{ Z-Studio 2.6 main window.
+{ Z-Studio 2.7 main window.
 
   Design note (UI self-draw exception):
   Every visible element of this window is drawn by the embedded ZStudio.Render
@@ -17,7 +17,7 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, Clipbrd,
   Math, Windows, LazUTF8, LCLType, fpjson,
   ZStudio.Config, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Online, ZStudio.Util,
-  ZStudio.Share, ZStudio.Render, ZStudio.GdiPlus;
+  ZStudio.Projects, ZStudio.Share, ZStudio.Render, ZStudio.GdiPlus;
 
 type
   TZRectF = record
@@ -41,7 +41,7 @@ type
     { navigation / filter state }
     FSearchText: string;
     FSearchCaret: Integer;
-    FActiveEdit: Integer; { 0 none, 1 search, 2..8 settings field }
+    FActiveEdit: Integer; { 0 none, 1 search, 2..8 settings field, 20..22 project wizard field }
     FKindIndex: Integer;
     FCategories: TStringList;
     FCategoryIndex: Integer;
@@ -87,6 +87,21 @@ type
     FRectPopup: TZRectF;
     FPopupItemsTop, FPopupVisibleRows: Integer;
 
+    { user project integration wizard + result overlay }
+    FWizardOpen: Boolean;
+    FResultOpen: Boolean;
+    FWizardName, FWizardProjectDir, FWizardRepoDir: string;
+    FWizardRepoId, FWizardRepoName: string;
+    FWizardRepoIds, FWizardRepoTitles: TStringList;
+    FLastIntegration: TZProjectIntegrationResult;
+    FLastIntegrationOk: Boolean;
+    FRectAccess: TZRectF;
+    FRectWizardCard, FRectWizardGo, FRectWizardCancel: TZRectF;
+    FRectWizardFields: array[0..2] of TZRectF;
+    FRectWizardBrowse: array[0..2] of TZRectF;
+    FRectWizardRepoPanel: TZRectF;
+    FRectResultCard, FRectResultOpen, FRectResultCopy, FRectResultAgain, FRectResultDone: TZRectF;
+
     { background worker / task center }
     FWorker: TZStudioWorker;
     FBusy: Boolean;
@@ -128,6 +143,8 @@ type
     FSmokeDetailOpened, FSmokeModelOpened, FSmokeKnowledgeOpened, FSmokeProjectOpened, FSmokeUpdateOpened: Boolean;
     FSmokeSettingsOpened, FSmokeThemeToggled, FSmokeRunHintOk, FSmokeShareOk, FSmokeShareRemote: Boolean;
     FSmokeSourceToggled, FSmokeBundleHintOk: Boolean;
+    FSmokeWizardOpened, FSmokeIntegrateOk: Boolean;
+    FSmokeIntegrateProject, FSmokeIntegrateRepo: string;
     FSmokeShareError: string;
 
     procedure BindEvents;
@@ -184,6 +201,17 @@ type
     procedure SaveSettingsFromOverlay;
     procedure BrowseSetting(Idx: Integer);
     procedure SelectByKindId(const Kind, Id: string; out Found: Boolean);
+    procedure OpenWizard(ReuseProject: Boolean);
+    procedure CloseWizard;
+    procedure RefreshWizardRepos;
+    procedure WizardBrowse(Idx: Integer);
+    procedure SyncRepoIdentityFromDir;
+    procedure StartIntegrateFromWizard;
+    procedure HandleWizardClick(X, Y: Integer);
+    procedure HandleResultClick(X, Y: Integer);
+    procedure CloseResult;
+    function WizardProjectHint: string;
+    function WizardPmmakeReady: Boolean;
 
     { input + painting }
     procedure DoPaint(Sender: TObject);
@@ -223,6 +251,8 @@ type
     procedure PaintStatus(W, H: Integer);
     procedure PaintPopup;
     procedure PaintSettings(W, H: Integer);
+    procedure PaintWizard(W, H: Integer);
+    procedure PaintResult(W, H: Integer);
     procedure PaintToast(W, H: Integer);
     function MeasureDetailHeight(MaxWidth: Single): Single;
 
@@ -798,7 +828,7 @@ begin
   ClientHeight := 860;
   Constraints.MinWidth := 1080;
   Constraints.MinHeight := 720;
-  Caption := 'Z-Studio 2.6 · Z 系本地体验启动器';
+  Caption := 'Z-Studio 2.7 · Z 系本地体验启动器';
   DoubleBuffered := True;
   KeyPreview := True;
   Font.Name := 'Microsoft YaHei UI';
@@ -827,6 +857,16 @@ begin
   FToastText := '';
   FToastUntil := 0;
   FSmokeMode := (GOptions.Mode = zmSmoke);
+  FWizardOpen := False;
+  FResultOpen := False;
+  FLastIntegrationOk := False;
+  FWizardName := '';
+  FWizardProjectDir := '';
+  FWizardRepoDir := '';
+  FWizardRepoId := '';
+  FWizardRepoName := '';
+  FWizardRepoIds := TStringList.Create;
+  FWizardRepoTitles := TStringList.Create;
   FSmokeStep := 0;
   FSmokeFinished := False;
   FSmokeExitCode := 0;
@@ -918,13 +958,15 @@ begin
   if H < 100 then
     H := 860;
 
-  Compact := W < 1180;
+  Compact := W < 1280;
   if Compact then
-    SearchW := W - 824
+  begin
+    SearchW := W - 836;
+    if SearchW < 224 then
+      SearchW := 224;
+  end
   else
     SearchW := W - 760;
-  if SearchW < 248 then
-    SearchW := 248;
   if SearchW > 340 then
     SearchW := 340;
   FRectSearch := R(20, 106, SearchW, 38);
@@ -940,17 +982,33 @@ begin
     if Compact then
     begin
       if I = 0 then
-        ChipW := 44
+        ChipW := 40
       else
-        ChipW := 48;
+        ChipW := 44;
     end;
     FRectChips[I] := R(X, 108, ChipW, 34);
-    Inc(X, ChipW + 6);
+    if Compact then
+      Inc(X, ChipW + 4)
+    else
+      Inc(X, ChipW + 6);
   end;
-  FRectCategory := R(X + 2, 108, 118, 34);
+  if Compact then
+    FRectCategory := R(X + 2, 108, 104, 34)
+  else
+    FRectCategory := R(X + 2, 108, 118, 34);
   FRectSettings := R(W - 20 - 38, 108, 38, 34);
-  FRectSync := R(FRectSettings.X - 8 - 98, 108, 98, 34);
-  FRectShare := R(FRectSync.X - 8 - 92, 108, 92, 34);
+  if Compact then
+  begin
+    FRectSync := R(FRectSettings.X - 8 - 90, 108, 90, 34);
+    FRectShare := R(FRectSync.X - 8 - 84, 108, 84, 34);
+    FRectAccess := R(FRectShare.X - 8 - 86, 108, 86, 34);
+  end
+  else
+  begin
+    FRectSync := R(FRectSettings.X - 8 - 98, 108, 98, 34);
+    FRectShare := R(FRectSync.X - 8 - 92, 108, 92, 34);
+    FRectAccess := R(FRectShare.X - 8 - 96, 108, 96, 34);
+  end;
 
   BodyTop := 156;
   BodyBottom := H - 30;
@@ -1011,6 +1069,53 @@ begin
     Max(180, Round(FRectCategory.W)), 300);
   FPopupItemsTop := 8;
   FPopupVisibleRows := (300 - 16) div 34;
+
+  { project integration wizard layout }
+  CardW := 860;
+  CardH := 620;
+  if CardW > W - 40 then
+    CardW := W - 40;
+  if CardH > H - 40 then
+    CardH := H - 40;
+  CardX := (W - CardW) div 2;
+  CardY := (H - CardH) div 2;
+  FRectWizardCard := R(CardX, CardY, CardW, CardH);
+  RightX := CardW - 56 - 286 - 22; { left column width at 860 -> 496 }
+  if RightX < 360 then
+    RightX := 360;
+  for I := 0 to 2 do
+  begin
+    if I = 0 then
+    begin
+      FRectWizardFields[I] := R(CardX + 28, CardY + 136, RightX, 36);
+      FRectWizardBrowse[I] := R(0, 0, 0, 0);
+    end
+    else
+    begin
+      FRectWizardFields[I] := R(CardX + 28, CardY + 136 + I * 76, RightX - 72, 36);
+      FRectWizardBrowse[I] := R(FRectWizardFields[I].X + FRectWizardFields[I].W + 8,
+        CardY + 136 + I * 76, 64, 36);
+    end;
+  end;
+  FRectWizardRepoPanel := R(CardX + 28 + RightX + 22, CardY + 136, CardW - 56 - RightX - 22, 326);
+  FRectWizardGo := R(CardX + CardW - 28 - 150, CardY + CardH - 56, 150, 40);
+  FRectWizardCancel := R(FRectWizardGo.X - 10 - 88, CardY + CardH - 55, 88, 38);
+
+  { integration success result layout }
+  CardW := 780;
+  CardH := 560;
+  if CardW > W - 40 then
+    CardW := W - 40;
+  if CardH > H - 40 then
+    CardH := H - 40;
+  CardX := (W - CardW) div 2;
+  CardY := (H - CardH) div 2;
+  FRectResultCard := R(CardX, CardY, CardW, CardH);
+  RowY := CardY + CardH - 58;
+  FRectResultOpen := R(CardX + 28, RowY, 128, 40);
+  FRectResultCopy := R(FRectResultOpen.X + FRectResultOpen.W + 8, RowY, 128, 40);
+  FRectResultAgain := R(FRectResultCopy.X + FRectResultCopy.W + 8, RowY, 136, 40);
+  FRectResultDone := R(CardX + CardW - 28 - 100, RowY, 100, 40);
 end;
 
 procedure TZStudioMainForm.DoResize(Sender: TObject);
@@ -1061,9 +1166,11 @@ begin
     end;
     FreeAndNil(FResults);
   end;
-  FCategories.Free;
-  FReadyCache.Free;
-  FSmokeErrors.Free;
+  FreeAndNil(FCategories);
+  FreeAndNil(FReadyCache);
+  FreeAndNil(FWizardRepoIds);
+  FreeAndNil(FWizardRepoTitles);
+  FreeAndNil(FSmokeErrors);
   FStore.Free;
   FSurface.Free;
 end;
@@ -1998,9 +2105,12 @@ begin
     FTaskTitle := '下载项目 + 配套模型 · ' + EntityId
   else if JobKind = 'env-prepare' then
     FTaskTitle := '准备模型运行环境'
+  else if JobKind = 'integrate-project' then
+    FTaskTitle := '项目接入 · ' + EntityId + ' ← ' + FWizardRepoName
   else
     FTaskTitle := '准备体验 · ' + EntityId;
   FActiveEdit := 0;
+  FWorker.Start;
   tmrPoll.Enabled := True;
   tmrAnim.Interval := 40;
   tmrAnim.Enabled := True;
@@ -2458,12 +2568,17 @@ var
   KeepKind, KeepId: string;
   Found: Boolean;
   WasCancelled: Boolean;
+  WasIntegrate: Boolean;
+  IntRes: TZProjectIntegrationResult;
 begin
   if FWorker = nil then
     Exit;
   FWorker.WaitFor;
   Outcome := FWorker.Outcome;
   WasCancelled := FWorker.CancelRequested;
+  WasIntegrate := FWorkerJobKind = 'integrate-project';
+  if WasIntegrate then
+    IntRes := FWorker.IntegrationResult;
   FreeAndNil(FWorker);
   tmrPoll.Enabled := False;
   FBusy := False;
@@ -2504,6 +2619,17 @@ begin
           if (KeepKind <> '') and ModelReadyFor(KeepKind) then
             FStore.SetLocalState('model', KeepKind, 'downloaded', ModelPathFor(KeepKind), '由 Demo 运行任务下载');
         end;
+      end
+      else if FWorkerJobKind = 'integrate-project' then
+      begin
+        SaveUserProject(FStore.Db, IntRes);
+        FLastIntegration := IntRes;
+        FLastIntegrationOk := True;
+        FWizardOpen := False;
+        FResultOpen := True;
+        FActiveEdit := 0;
+        FHoverId := '';
+        RefreshStats;
       end;
     except
     end;
@@ -2511,6 +2637,16 @@ begin
   end
   else
   begin
+    if WasIntegrate then
+    begin
+      FLastIntegrationOk := False;
+      if not WasCancelled then
+      begin
+        FWizardOpen := True;
+        FActiveEdit := 20;
+        FSearchCaret := Length(FWizardName);
+      end;
+    end;
     if Trim(FWorkerLogFile) <> '' then
       SetActivity(Outcome.Message + ' · 日志：' + FWorkerLogFile)
     else
@@ -2710,6 +2846,466 @@ begin
 end;
 
 { ---------------------------------------------------------------------------
+  User project integration wizard + result page
+  --------------------------------------------------------------------------- }
+
+function MakeProjectIdentHint(const S: string): string;
+var
+  I, N: Integer;
+  Ch: Char;
+  CapNext: Boolean;
+  Raw: string;
+begin
+  Raw := Trim(S);
+  CapNext := True;
+  Result := '';
+  for I := 1 to Length(Raw) do
+  begin
+    Ch := Raw[I];
+    if Ch in ['A'..'Z', 'a'..'z', '0'..'9'] then
+    begin
+      if CapNext and (Ch in ['a'..'z']) then
+        Ch := UpCase(Ch);
+      Result := Result + Ch;
+      CapNext := False;
+    end
+    else
+      CapNext := True;
+  end;
+  if Result = '' then
+    Result := 'MyPascalApp';
+  N := Ord(Result[1]);
+  if not (((N >= Ord('A')) and (N <= Ord('Z'))) or ((N >= Ord('a')) and (N <= Ord('z')))) then
+    Result := 'App' + Result;
+  if Length(Result) > 48 then
+    Result := Copy(Result, 1, 48);
+end;
+
+function NormalizeDirInput(const S: string): string;
+begin
+  Result := Trim(S);
+  if Result = '' then
+    Exit;
+  Result := ExcludeTrailingPathDelimiter(ExpandFileName(Result));
+end;
+
+procedure TZStudioMainForm.RefreshWizardRepos;
+var
+  List: TList;
+  Total, I: Integer;
+  It: TSearchItem;
+  Dir: string;
+begin
+  FWizardRepoIds.Clear;
+  FWizardRepoTitles.Clear;
+  if FStore = nil then
+    Exit;
+  List := nil;
+  try
+    List := FStore.Search('', 'repo', '', 400, Total);
+    if List <> nil then
+      for I := 0 to List.Count - 1 do
+      begin
+        It := TSearchItem(List[I]);
+        Dir := RepoPathFor(It.Id);
+        if (Dir <> '') and DirectoryExists(Dir) then
+        begin
+          FWizardRepoIds.Add(It.Id);
+          if Trim(It.Title) <> '' then
+            FWizardRepoTitles.Add(It.Title)
+          else
+            FWizardRepoTitles.Add(It.Id);
+        end;
+      end;
+  except
+  end;
+  if List <> nil then
+  begin
+    for I := 0 to List.Count - 1 do
+      TObject(List[I]).Free;
+    List.Free;
+  end;
+end;
+
+procedure TZStudioMainForm.SyncRepoIdentityFromDir;
+var
+  I: Integer;
+  Dir, Id, IdDir: string;
+begin
+  Dir := NormalizeDirInput(FWizardRepoDir);
+  FWizardRepoDir := Dir;
+  FWizardRepoId := '';
+  FWizardRepoName := '';
+  if Dir = '' then
+    Exit;
+  for I := 0 to FWizardRepoIds.Count - 1 do
+  begin
+    Id := FWizardRepoIds[I];
+    IdDir := NormalizeDirInput(RepoPathFor(Id));
+    if LowerCase(IdDir) = LowerCase(Dir) then
+    begin
+      FWizardRepoId := Id;
+      FWizardRepoName := Id;
+      Exit;
+    end;
+  end;
+  FWizardRepoName := ExtractFileName(Dir);
+end;
+
+procedure TZStudioMainForm.OpenWizard(ReuseProject: Boolean);
+var
+  P: TZUserProject;
+  I: Integer;
+  Dir, Id, SelRepo, SelRepoDir: string;
+begin
+  if FBusy then
+  begin
+    Notify('后台任务运行中，请等待完成或取消后再接入项目。', 0);
+    Exit;
+  end;
+  FPopupCategory := False;
+  FSettingIndex := -1;
+  RefreshWizardRepos;
+
+  if ReuseProject then
+  begin
+    FWizardRepoDir := '';
+    FWizardRepoId := '';
+    FWizardRepoName := '';
+  end
+  else if (FStore <> nil) and GetLatestUserProject(FStore.Db, P) and DirectoryExists(P.ProjectDir) then
+  begin
+    FWizardName := P.Name;
+    FWizardProjectDir := P.ProjectDir;
+    FWizardRepoDir := '';
+    FWizardRepoId := '';
+    FWizardRepoName := '';
+    if DirectoryExists(P.RepoDir) then
+    begin
+      FWizardRepoDir := P.RepoDir;
+      FWizardRepoId := P.RepoId;
+      FWizardRepoName := P.RepoName;
+      if FWizardRepoName = '' then
+        FWizardRepoName := ExtractFileName(ExcludeTrailingPathDelimiter(P.RepoDir));
+    end;
+  end
+  else
+  begin
+    FWizardName := '';
+    FWizardProjectDir := '';
+    FWizardRepoDir := '';
+    FWizardRepoId := '';
+    FWizardRepoName := '';
+    SelRepo := '';
+    if (FSelected <> nil) and (Trim(FSelected.RepoId) <> '') then
+      SelRepo := FSelected.RepoId
+    else if (FSelected <> nil) and (FSelected.Kind = 'repo') then
+      SelRepo := FSelected.Id;
+    if SelRepo <> '' then
+    begin
+      SelRepoDir := RepoPathFor(SelRepo);
+      if (SelRepoDir <> '') and DirectoryExists(SelRepoDir) then
+      begin
+        FWizardRepoDir := SelRepoDir;
+        FWizardRepoId := SelRepo;
+        FWizardRepoName := SelRepo;
+      end;
+    end;
+    if (FWizardRepoDir = '') and (FWizardRepoIds.Count > 0) then
+    begin
+      Id := FWizardRepoIds[0];
+      Dir := RepoPathFor(Id);
+      if DirectoryExists(Dir) then
+      begin
+        FWizardRepoDir := Dir;
+        FWizardRepoId := Id;
+        FWizardRepoName := Id;
+      end;
+    end;
+    if FWizardRepoDir <> '' then
+      FWizardName := MakeProjectIdentHint(FWizardRepoName)
+    else
+      FWizardName := 'MyPascalApp';
+    FWizardProjectDir := IncludeTrailingPathDelimiter(LocalAppDir) + 'projects' +
+      PathDelim + FWizardName;
+  end;
+
+  if Trim(FWizardName) = '' then
+    FWizardName := 'MyPascalApp';
+  if Trim(FWizardProjectDir) = '' then
+    FWizardProjectDir := IncludeTrailingPathDelimiter(LocalAppDir) + 'projects' +
+      PathDelim + MakeProjectIdentHint(FWizardName);
+  SyncRepoIdentityFromDir;
+
+  FWizardOpen := True;
+  FResultOpen := False;
+  FActiveEdit := 20;
+  FSearchCaret := Length(FWizardName);
+  FHoverId := '';
+  UpdateLayout;
+  Invalidate;
+  I := 0;
+end;
+
+procedure TZStudioMainForm.CloseWizard;
+begin
+  FWizardOpen := False;
+  FActiveEdit := 0;
+  FHoverId := '';
+  Invalidate;
+end;
+
+procedure TZStudioMainForm.WizardBrowse(Idx: Integer);
+var
+  Dlg: TSelectDirectoryDialog;
+  StartDir, Picked: string;
+begin
+  if (Idx <> 1) and (Idx <> 2) then
+    Exit;
+  Dlg := TSelectDirectoryDialog.Create(nil);
+  try
+    if Idx = 1 then
+    begin
+      Dlg.Title := '选择你的 Pascal 工程目录（也可选一个空目录新建工程）';
+      StartDir := NormalizeDirInput(FWizardProjectDir);
+    end
+    else
+    begin
+      Dlg.Title := '选择已下载或已克隆的 Pascal 开源仓库目录';
+      StartDir := NormalizeDirInput(FWizardRepoDir);
+    end;
+    if (StartDir <> '') and DirectoryExists(StartDir) then
+      Dlg.InitialDir := StartDir
+    else
+      Dlg.InitialDir := IncludeTrailingPathDelimiter(LocalAppDir);
+    if Dlg.Execute then
+    begin
+      Picked := ExcludeTrailingPathDelimiter(Dlg.FileName);
+      if Idx = 1 then
+      begin
+        FWizardProjectDir := Picked;
+        FActiveEdit := 21;
+      end
+      else
+      begin
+        FWizardRepoDir := Picked;
+        SyncRepoIdentityFromDir;
+        FActiveEdit := 22;
+      end;
+      FSearchCaret := Length(ActiveEditText);
+    end;
+  finally
+    Dlg.Free;
+  end;
+  FWizardOpen := True;
+  Invalidate;
+end;
+
+function TZStudioMainForm.WizardPmmakeReady: Boolean;
+var
+  Exe: string;
+begin
+  Exe := ResolvePmmakeExe(FPaths);
+  Result := (Exe <> '') and FileExists(Exe);
+end;
+
+function TZStudioMainForm.WizardProjectHint: string;
+var
+  Dir: string;
+begin
+  Dir := NormalizeDirInput(FWizardProjectDir);
+  if Dir = '' then
+    Result := '选择已有工程目录，或输入一个新目录自动新建工程'
+  else if DirectoryExists(Dir) then
+  begin
+    if FileExists(IncludeTrailingPathDelimiter(Dir) + 'pmmake.pms') then
+      Result := '检测到已有 pmmake.pms：保留原配置并追加相对 unitpath 引用'
+    else
+      Result := '检测到已有工程目录：自动识别现有 Pascal 工程并用 pmmake 生成引用';
+  end
+  else
+    Result := '新工程：自动创建 .lpr 与 pmmake.pms，并用 pmmake 生成 .lpi / .dproj';
+end;
+
+procedure TZStudioMainForm.StartIntegrateFromWizard;
+var
+  ProjName, ProjDir, RepoDir: string;
+  Worker: TZStudioWorker;
+begin
+  if FBusy then
+  begin
+    Notify('已有后台任务正在运行，请等待完成或取消。', 0);
+    Exit;
+  end;
+  ProjName := Trim(FWizardName);
+  ProjDir := Trim(FWizardProjectDir);
+  RepoDir := Trim(FWizardRepoDir);
+  if ProjName = '' then
+  begin
+    Notify('请先填写工程名，例如 MyPascalApp。', 0);
+    FActiveEdit := 20;
+    FSearchCaret := 0;
+    Invalidate;
+    Exit;
+  end;
+  if ProjDir = '' then
+  begin
+    Notify('请选择或填写你的工程目录。', 0);
+    FActiveEdit := 21;
+    FSearchCaret := 0;
+    Invalidate;
+    Exit;
+  end;
+  if (FWizardRepoId <> '') and (RepoDir = '') then
+    RepoDir := RepoPathFor(FWizardRepoId);
+  if RepoDir = '' then
+  begin
+    Notify('请从右侧选择已下载仓库，或点“浏览”指定本地仓库目录。', 0);
+    FActiveEdit := 22;
+    FSearchCaret := 0;
+    Invalidate;
+    Exit;
+  end;
+  if not DirectoryExists(RepoDir) then
+  begin
+    Notify('仓库目录不存在：' + RepoDir, 2);
+    FActiveEdit := 22;
+    FSearchCaret := Length(FWizardRepoDir);
+    Invalidate;
+    Exit;
+  end;
+  if not WizardPmmakeReady then
+  begin
+    Notify('未找到 pmmake：请到「设置」指定 pmmake.exe，或先准备 PascalMake 工具。', 2);
+    Exit;
+  end;
+
+  SyncRepoIdentityFromDir;
+  ProjDir := NormalizeDirInput(ProjDir);
+  RepoDir := NormalizeDirInput(RepoDir);
+  FWizardProjectDir := ProjDir;
+  FWizardRepoDir := RepoDir;
+  if FWizardRepoId = '' then
+    FWizardRepoId := ExtractFileName(RepoDir);
+  if FWizardRepoName = '' then
+    FWizardRepoName := ExtractFileName(RepoDir);
+
+  FWizardOpen := False;
+  FActiveEdit := 0;
+  FHoverId := '';
+  Worker := TZStudioWorker.CreateIntegrate(ProjName, ProjDir, FWizardRepoId, FWizardRepoName,
+    RepoDir, FPaths);
+  StartWorker(Worker, 'integrate-project', ProjName, '');
+  Invalidate;
+end;
+
+procedure TZStudioMainForm.HandleWizardClick(X, Y: Integer);
+var
+  I, Idx: Integer;
+  RowTop: Single;
+  Id, Dir: string;
+begin
+  if not Hit(FRectWizardCard, X, Y) then
+  begin
+    FActiveEdit := 0;
+    Invalidate;
+    Exit;
+  end;
+  if Hit(FRectWizardGo, X, Y) then
+  begin
+    StartIntegrateFromWizard;
+    Exit;
+  end;
+  if Hit(FRectWizardCancel, X, Y) then
+  begin
+    CloseWizard;
+    Exit;
+  end;
+  for I := 0 to 2 do
+  begin
+    if Hit(FRectWizardFields[I], X, Y) then
+    begin
+      FActiveEdit := 20 + I;
+      FSearchCaret := Length(ActiveEditText);
+      Invalidate;
+      Exit;
+    end;
+    if (I >= 1) and Hit(FRectWizardBrowse[I], X, Y) then
+    begin
+      WizardBrowse(I);
+      Exit;
+    end;
+  end;
+  if Hit(FRectWizardRepoPanel, X, Y) then
+  begin
+    RowTop := FRectWizardRepoPanel.Y + 60;
+    if (Y >= RowTop) and (Y < RowTop + 5 * 44) then
+    begin
+      Idx := Trunc((Y - RowTop) / 44);
+      if (Idx >= 0) and (Idx < FWizardRepoIds.Count) then
+      begin
+        Id := FWizardRepoIds[Idx];
+        Dir := RepoPathFor(Id);
+        if DirectoryExists(Dir) then
+        begin
+          FWizardRepoDir := ExcludeTrailingPathDelimiter(Dir);
+          FWizardRepoId := Id;
+          FWizardRepoName := Id;
+          FActiveEdit := 22;
+          FSearchCaret := Length(FWizardRepoDir);
+          Invalidate;
+        end;
+      end;
+    end;
+  end;
+end;
+
+procedure TZStudioMainForm.HandleResultClick(X, Y: Integer);
+begin
+  if not Hit(FRectResultCard, X, Y) then
+    Exit;
+  if Hit(FRectResultOpen, X, Y) then
+  begin
+    if DirectoryExists(FLastIntegration.ProjectDir) then
+      OpenFolder(FLastIntegration.ProjectDir)
+    else
+      Notify('工程目录不存在：' + FLastIntegration.ProjectDir, 2);
+    Exit;
+  end;
+  if Hit(FRectResultCopy, X, Y) then
+  begin
+    if Trim(FLastIntegration.SampleUses) <> '' then
+      CopyText(FLastIntegration.SampleUses, '已复制 uses 示例，粘贴到你的工程单元即可使用仓库代码')
+    else
+      Notify('当前仓库没有可用的 uses 示例，可在 pmmake.pms 中查看 unitpath。', 0);
+    Exit;
+  end;
+  if Hit(FRectResultAgain, X, Y) then
+  begin
+    if FBusy then
+    begin
+      Notify('后台任务运行中，请稍候。', 0);
+      Exit;
+    end;
+    FWizardName := FLastIntegration.ProjectName;
+    FWizardProjectDir := FLastIntegration.ProjectDir;
+    FResultOpen := False;
+    OpenWizard(True);
+    Exit;
+  end;
+  if Hit(FRectResultDone, X, Y) then
+    CloseResult;
+end;
+
+procedure TZStudioMainForm.CloseResult;
+begin
+  FResultOpen := False;
+  FActiveEdit := 0;
+  FHoverId := '';
+  Invalidate;
+end;
+
+{ ---------------------------------------------------------------------------
   Text editing helpers
   --------------------------------------------------------------------------- }
 
@@ -2719,6 +3315,12 @@ begin
     Result := FSearchText
   else if (FActiveEdit >= 2) and (FActiveEdit <= 8) then
     Result := FSettings[FActiveEdit - 2]
+  else if FActiveEdit = 20 then
+    Result := FWizardName
+  else if FActiveEdit = 21 then
+    Result := FWizardProjectDir
+  else if FActiveEdit = 22 then
+    Result := FWizardRepoDir
   else
     Result := '';
 end;
@@ -2739,6 +3341,26 @@ begin
     if Length(V) > 260 then
       Delete(V, 261, MaxInt);
     FSettings[FActiveEdit - 2] := V;
+  end
+  else if FActiveEdit = 20 then
+  begin
+    if Length(V) > 80 then
+      Delete(V, 81, MaxInt);
+    FWizardName := V;
+  end
+  else if FActiveEdit = 21 then
+  begin
+    if Length(V) > 260 then
+      Delete(V, 261, MaxInt);
+    FWizardProjectDir := V;
+  end
+  else if FActiveEdit = 22 then
+  begin
+    if Length(V) > 260 then
+      Delete(V, 261, MaxInt);
+    FWizardRepoDir := V;
+    if FWizardRepoDir <> V then
+      Exit;
   end;
 end;
 
@@ -2782,6 +3404,32 @@ begin
     end;
     FSearchText := T;
     ApplySearch;
+  end
+  else if FActiveEdit >= 20 then
+  begin
+    if FActiveEdit = 20 then
+    begin
+      if Length(T) > 80 then
+      begin
+        T := Copy(T, 1, 80);
+        if FSearchCaret > 80 then
+          FSearchCaret := 80;
+      end;
+      FWizardName := T;
+    end
+    else
+    begin
+      if Length(T) > 260 then
+      begin
+        T := Copy(T, 1, 260);
+        if FSearchCaret > 260 then
+          FSearchCaret := 260;
+      end;
+      if FActiveEdit = 21 then
+        FWizardProjectDir := T
+      else
+        FWizardRepoDir := T;
+    end;
   end
   else
   begin
@@ -2864,6 +3512,43 @@ var
   I, Idx: Integer;
 begin
   Result := '';
+  if FResultOpen then
+  begin
+    if not Hit(FRectResultCard, X, Y) then
+      Exit;
+    if Hit(FRectResultOpen, X, Y) then
+      Exit('res:open');
+    if Hit(FRectResultCopy, X, Y) then
+      Exit('res:copy');
+    if Hit(FRectResultAgain, X, Y) then
+      Exit('res:again');
+    if Hit(FRectResultDone, X, Y) then
+      Exit('res:done');
+    Exit;
+  end;
+  if FWizardOpen then
+  begin
+    if not Hit(FRectWizardCard, X, Y) then
+      Exit;
+    for I := 0 to 2 do
+    begin
+      if Hit(FRectWizardFields[I], X, Y) then
+        Exit('wiz:' + IntToStr(I));
+      if (I >= 1) and Hit(FRectWizardBrowse[I], X, Y) then
+        Exit('wizbrowse:' + IntToStr(I));
+    end;
+    if Hit(FRectWizardGo, X, Y) then
+      Exit('wizgo');
+    if Hit(FRectWizardCancel, X, Y) then
+      Exit('wizcancel');
+    if Hit(FRectWizardRepoPanel, X, Y) then
+    begin
+      Idx := Trunc((Y - (FRectWizardRepoPanel.Y + 60)) / 44);
+      if (Y >= FRectWizardRepoPanel.Y + 60) and (Idx >= 0) and (Idx < 5) and (Idx < FWizardRepoIds.Count) then
+        Exit('wizrepo:' + IntToStr(Idx));
+    end;
+    Exit;
+  end;
   if FSettingIndex >= 0 then
   begin
     if not Hit(FRectSettingsCard, X, Y) then
@@ -2894,6 +3579,8 @@ begin
     else if not Hit(FRectCategory, X, Y) then
       Exit;
   end;
+  if Hit(FRectAccess, X, Y) then
+    Exit('access');
   if Hit(FRectTheme, X, Y) then
     Exit('theme');
   if Hit(FRectSettings, X, Y) then
@@ -3044,6 +3731,16 @@ var
   I, Idx: Integer;
   H: string;
 begin
+  if FResultOpen then
+  begin
+    HandleResultClick(X, Y);
+    Exit;
+  end;
+  if FWizardOpen then
+  begin
+    HandleWizardClick(X, Y);
+    Exit;
+  end;
   if FSettingIndex >= 0 then
   begin
     HandleSettingsClick(X, Y);
@@ -3052,6 +3749,11 @@ begin
   if FPopupCategory then
   begin
     HandlePopupClick(X, Y);
+    Exit;
+  end;
+  if Hit(FRectAccess, X, Y) then
+  begin
+    OpenWizard(False);
     Exit;
   end;
   if Hit(FRectTheme, X, Y) then
@@ -3212,7 +3914,67 @@ procedure TZStudioMainForm.DoKeyDown(Sender: TObject; var Key: Word; Shift: TShi
 var
   T: string;
   M: Integer;
+  WizIdx: Integer;
 begin
+  if FResultOpen then
+  begin
+    if (Key = VK_ESCAPE) or (Key = VK_RETURN) then
+      CloseResult;
+    Key := 0;
+    Exit;
+  end;
+  if FWizardOpen then
+  begin
+    if Key = VK_ESCAPE then
+    begin
+      CloseWizard;
+      Key := 0;
+      Exit;
+    end;
+    if Key = VK_RETURN then
+    begin
+      StartIntegrateFromWizard;
+      Key := 0;
+      Exit;
+    end;
+    if Key = VK_TAB then
+    begin
+      WizIdx := FActiveEdit - 20;
+      if (WizIdx < 0) or (WizIdx > 2) then
+        WizIdx := 0;
+      if ssShift in Shift then
+        WizIdx := (WizIdx + 2) mod 3
+      else
+        WizIdx := (WizIdx + 1) mod 3;
+      FActiveEdit := 20 + WizIdx;
+      FSearchCaret := Length(ActiveEditText);
+      Invalidate;
+      Key := 0;
+      Exit;
+    end;
+    if (Key = Ord('V')) and (ssCtrl in Shift) then
+    begin
+      try
+        InsertIntoActiveEdit(Clipboard.AsText);
+      except
+      end;
+      Key := 0;
+      Exit;
+    end;
+    if FActiveEdit >= 20 then
+    begin
+      case Key of
+        VK_BACK: DeleteActiveEdit(True);
+        VK_DELETE: DeleteActiveEdit(False);
+        VK_LEFT: MoveCaret(-1);
+        VK_RIGHT: MoveCaret(1);
+        VK_HOME: begin FSearchCaret := 0; Invalidate; end;
+        VK_END: begin FSearchCaret := Length(ActiveEditText); Invalidate; end;
+      end;
+    end;
+    Key := 0;
+    Exit;
+  end;
   if FSettingIndex >= 0 then
   begin
     if Key = VK_ESCAPE then
@@ -3400,6 +4162,10 @@ begin
     PaintPopup;
   if FSettingIndex >= 0 then
     PaintSettings(W, H);
+  if FWizardOpen then
+    PaintWizard(W, H);
+  if FResultOpen then
+    PaintResult(W, H);
   PaintToast(W, H);
   FSurface.EndFrame(Canvas.Handle, 0, 0);
 end;
@@ -3434,7 +4200,7 @@ begin
   FSurface.Text('Z-Studio', 82, 18, 0, 27, C_TEXT, True);
   FSurface.FillRoundRect(214, 27, 52, 26, 13, P_VERSION_BG);
   FSurface.StrokeRoundRect(214, 27, 52, 26, 13, P_VERSION_BORDER, 1);
-  FSurface.Text('v2.6', 214, 32, 52, 13, C_CYAN, True, zaCenter);
+  FSurface.Text('v2.7', 214, 32, 52, 13, C_CYAN, True, zaCenter);
   FSurface.Text('Z 系本地体验启动器 · 真实 Demo · 仓库 · 模型', 82, 53, 314, 13, C_MUTED, False, zaLeft, True);
 
   { one-click theme switch }
@@ -3608,6 +4374,26 @@ begin
   TY := FRectCategory.Y + 15;
   FSurface.Line(TX, TY, TX + 4, TY + 4, C_MUTED, 1.5);
   FSurface.Line(TX + 4, TY + 4, TX + 8, TY, C_MUTED, 1.5);
+
+  { project access button }
+  if FBusy then
+  begin
+    FSurface.FillRoundRect(FRectAccess.X, FRectAccess.Y, FRectAccess.W, FRectAccess.H, 11, P_SYNC_DIS_BG);
+    FSurface.StrokeRoundRect(FRectAccess.X, FRectAccess.Y, FRectAccess.W, FRectAccess.H, 11, P_SYNC_DIS_BORDER, 1);
+    FSurface.Text('项目接入', FRectAccess.X, FRectAccess.Y + 8, FRectAccess.W, 13, C_DIM, False, zaCenter);
+  end
+  else if FWizardOpen or FResultOpen or (FHoverId = 'access') then
+  begin
+    FSurface.FillRoundRect(FRectAccess.X, FRectAccess.Y, FRectAccess.W, FRectAccess.H, 11, P_CHIP_HOVER);
+    FSurface.StrokeRoundRect(FRectAccess.X, FRectAccess.Y, FRectAccess.W, FRectAccess.H, 11, C_CYAN, 1.2);
+    FSurface.Text('项目接入', FRectAccess.X, FRectAccess.Y + 8, FRectAccess.W, 13, C_CYAN, True, zaCenter);
+  end
+  else
+  begin
+    FSurface.FillRoundRect(FRectAccess.X, FRectAccess.Y, FRectAccess.W, FRectAccess.H, 11, P_SYNC_BG);
+    FSurface.StrokeRoundRect(FRectAccess.X, FRectAccess.Y, FRectAccess.W, FRectAccess.H, 11, P_SYNC_BORDER, 1);
+    FSurface.Text('项目接入', FRectAccess.X, FRectAccess.Y + 8, FRectAccess.W, 13, C_CYAN, True, zaCenter);
+  end;
 
   { one-click share button }
   if FShareEnabled then
@@ -4202,6 +4988,8 @@ begin
     FSurface.Text('仓', X + 18, Y + 29, 44, 17, KC, True, zaCenter)
   else if FTaskKind = 'bundle-download' then
     FSurface.Text('包', X + 18, Y + 29, 44, 17, KC, True, zaCenter)
+  else if FTaskKind = 'integrate-project' then
+    FSurface.Text('接', X + 18, Y + 29, 44, 17, KC, True, zaCenter)
   else
     FSurface.Text('演', X + 18, Y + 29, 44, 17, KC, True, zaCenter);
 
@@ -4289,6 +5077,21 @@ begin
       StepActive := 1
     else
       StepActive := 2;
+  end
+  else if FTaskKind = 'integrate-project' then
+  begin
+    StepLabels[0] := '工程'; StepLabels[1] := '引用'; StepLabels[2] := '生成'; StepLabels[3] := '校验';
+    StepCount := 4;
+    if StageCode <= 1 then
+      StepActive := 0
+    else if StageCode = 2 then
+      StepActive := 1
+    else if StageCode = 3 then
+      StepActive := 2
+    else if StageCode = 4 then
+      StepActive := 3
+    else
+      StepActive := 4;
   end;
   StepY := Y + 68;
   StepH := 22;
@@ -4395,7 +5198,7 @@ begin
   if FLastActivity <> '' then
     LeftText := LeftText + '  ·  ' + ShortenForDisplay(FLastActivity, 70);
   FSurface.Text(LeftText, 32, Y + 7, W - 330, 12, C_MUTED, False, zaLeft, True);
-  RightText := '主入口 zpascal.net  ·  Z-Studio 2.6';
+  RightText := '主入口 zpascal.net  ·  Z-Studio 2.7';
   FSurface.Text(RightText, W - 310, Y + 7, 292, 12, C_DIM, False, zaRight);
 end;
 
@@ -4616,6 +5419,320 @@ begin
     C_ON_GRAD, True, zaCenter);
 end;
 
+procedure TZStudioMainForm.PaintWizard(W, H: Integer);
+var
+  I, Count, RowsVisible: Integer;
+  RX, RY, RW, RH, LeftW: Single;
+  Field, Br, InfoPanel, RepoPanel, Row: TZRectF;
+  Labels: array[0..2] of string;
+  Phs: array[0..2] of string;
+  Val, Ph, Dir, Id: string;
+  IsFocused, Selected, Hov, PmmakeOk, IsNewHint: Boolean;
+  CaretX, RowY, ListTop: Single;
+  DotCol, RowBg, RowBd: TZColor;
+begin
+  FSurface.FillRect(0, 0, W, H, P_OVERLAY);
+  RX := FRectWizardCard.X;
+  RY := FRectWizardCard.Y;
+  RW := FRectWizardCard.W;
+  RH := FRectWizardCard.H;
+  FSurface.FillRoundRect(RX + 4, RY + 10, RW, RH, 20, P_SETTINGS_SHADOW);
+  FSurface.FillRoundRectGradient(RX, RY, RW, RH, 20, P_SETTINGS_BG1, P_SETTINGS_BG2, True);
+  FSurface.StrokeRoundRect(RX, RY, RW, RH, 20, P_SETTINGS_BORDER, 1.2);
+  FSurface.FillRoundRectGradient(RX + 28, RY, 140, 4, 2, C_CYAN, C_VIOLET, False);
+
+  { header }
+  FSurface.FillRoundRect(RX + 28, RY + 20, 202, 24, 12, ZAlpha(C_CYAN, 26));
+  FSurface.StrokeRoundRect(RX + 28, RY + 20, 202, 24, 12, ZAlpha(C_CYAN, 90), 1);
+  FSurface.Text('PASCALMAKE 驱动 · 用户项目接入', RX + 28, RY + 25, 202, 12, C_CYAN, True, zaCenter);
+  FSurface.Text('把开源仓库接进你的 Pascal 工程', RX + 28, RY + 50, RW - 56, 22, C_TEXT, True);
+  FSurface.Text('选工程、选仓库，点一下接入：写入相对引用，生成工程文件，马上能用仓库代码',
+    RX + 28, RY + 82, RW - 56, 13, C_MUTED);
+  FSurface.Line(RX + 28, RY + 104, RX + RW - 28, RY + 104, P_DIVIDER, 1);
+
+  LeftW := FRectWizardFields[0].W;
+  Labels[0] := '工程名';
+  Labels[1] := '工程目录（已有工程或新建目录）';
+  Labels[2] := '开源仓库目录（已下载 / 已克隆）';
+  Phs[0] := '例如 MyPascalApp';
+  Phs[1] := '默认在用户目录新建，也可填写已有工程目录';
+  Phs[2] := '点右侧仓库列表，或点「浏览」选择本地目录';
+
+  for I := 0 to 2 do
+  begin
+    Field := FRectWizardFields[I];
+    IsFocused := FActiveEdit = 20 + I;
+    FSurface.Text(Labels[I], Field.X, Field.Y - 22, Field.W, 13,
+      IfThenZ(IsFocused, C_CYAN, C_MUTED), IsFocused);
+    if IsFocused then
+      FSurface.FillRoundRect(Field.X, Field.Y, Field.W, Field.H, 10, P_FIELD_FOCUS_BG)
+    else
+      FSurface.FillRoundRect(Field.X, Field.Y, Field.W, Field.H, 10, P_FIELD_BG);
+    FSurface.StrokeRoundRect(Field.X, Field.Y, Field.W, Field.H, 10,
+      IfThenZ(IsFocused, P_FIELD_FOCUS_BORDER, P_FIELD_BORDER), IfThenF(IsFocused, 1.4, 1));
+
+    case I of
+      0: Val := FWizardName;
+      1: Val := FWizardProjectDir;
+    else
+      Val := FWizardRepoDir;
+    end;
+    FSurface.PushClipRect(Field.X + 6, Field.Y + 2, Field.W - 12, Field.H - 4);
+    if Val = '' then
+      FSurface.Text(Phs[I], Field.X + 12, Field.Y + 9, Field.W - 24, 13, C_DIM, False, zaLeft, True)
+    else
+    begin
+      FSurface.Text(Val, Field.X + 12, Field.Y + 9, 0, 13.5, C_TEXT, False);
+      if IsFocused then
+      begin
+        CaretX := Field.X + 12 + FSurface.TextWidth(Copy(Val, 1, FSearchCaret), 13.5, False);
+        if (GetTickCount64 div 420) mod 2 = 0 then
+          FSurface.FillRect(CaretX + 1, Field.Y + 8, 1.5, 20, C_CYAN);
+      end;
+    end;
+    FSurface.ResetClip;
+
+    if I >= 1 then
+    begin
+      Br := FRectWizardBrowse[I];
+      if FHoverId = 'wizbrowse:' + IntToStr(I) then
+        FSurface.FillRoundRect(Br.X, Br.Y, Br.W, Br.H, 10, P_BROWSE_HOVER)
+      else
+        FSurface.FillRoundRect(Br.X, Br.Y, Br.W, Br.H, 10, P_BROWSE_BG);
+      FSurface.StrokeRoundRect(Br.X, Br.Y, Br.W, Br.H, 10, P_BROWSE_BORDER, 1);
+      FSurface.Text('浏览', Br.X, Br.Y + 9, Br.W, 13, C_TEXT, False, zaCenter);
+    end;
+  end;
+
+  { live explanation panel }
+  InfoPanel := R(RX + 28, RY + 340, LeftW, 138);
+  FSurface.FillRoundRect(InfoPanel.X, InfoPanel.Y, InfoPanel.W, InfoPanel.H, 12, P_ENV_BG);
+  FSurface.StrokeRoundRect(InfoPanel.X, InfoPanel.Y, InfoPanel.W, InfoPanel.H, 12, P_ENV_BORDER, 1);
+  FSurface.Text('一键接入会发生什么', InfoPanel.X + 16, InfoPanel.Y + 12, InfoPanel.W - 32, 12.5, C_MUTED, True);
+  FSurface.Text('① ' + WizardProjectHint, InfoPanel.X + 16, InfoPanel.Y + 38, InfoPanel.W - 32,
+    12.5, C_BODY, False, zaLeft, True);
+  FSurface.Text('② 自动扫描仓库 Pascal 单元，写入相对 unitpath 引用', InfoPanel.X + 16, InfoPanel.Y + 68,
+    InfoPanel.W - 32, 12.5, C_BODY, False, zaLeft, True);
+  FSurface.Text('③ 调用 pmmake 生成 / 刷新 .lpi · .dproj，并校验引用结果', InfoPanel.X + 16,
+    InfoPanel.Y + 98, InfoPanel.W - 32, 12.5, C_BODY, False, zaLeft, True);
+
+  { local downloaded repositories panel }
+  RepoPanel := FRectWizardRepoPanel;
+  FSurface.FillRoundRect(RepoPanel.X, RepoPanel.Y, RepoPanel.W, RepoPanel.H, 14, P_ENV_BG);
+  FSurface.StrokeRoundRect(RepoPanel.X, RepoPanel.Y, RepoPanel.W, RepoPanel.H, 14, P_ENV_BORDER, 1);
+  Count := FWizardRepoIds.Count;
+  FSurface.Text('本机已下载仓库', RepoPanel.X + 14, RepoPanel.Y + 12, RepoPanel.W - 70, 15, C_TEXT, True);
+  FSurface.FillRoundRect(RepoPanel.X + RepoPanel.W - 52, RepoPanel.Y + 14, 38, 22, 11, ZAlpha(C_BLUE, 30));
+  FSurface.Text(IntToStr(Count), RepoPanel.X + RepoPanel.W - 52, RepoPanel.Y + 18, 38, 12,
+    C_BLUE, True, zaCenter);
+  FSurface.Text('点选一个，自动填入仓库目录', RepoPanel.X + 14, RepoPanel.Y + 34, RepoPanel.W - 28,
+    12, C_DIM, False, zaLeft, True);
+  FSurface.Line(RepoPanel.X + 12, RepoPanel.Y + 54, RepoPanel.X + RepoPanel.W - 12,
+    RepoPanel.Y + 54, P_DIVIDER_SOFT, 1);
+
+  ListTop := RepoPanel.Y + 60;
+  RowsVisible := 5;
+  if Count = 0 then
+  begin
+    FSurface.FillRoundRect(RepoPanel.X + 14, RepoPanel.Y + 82, 46, 46, 13, ZAlpha(C_BLUE, 26));
+    FSurface.StrokeRoundRect(RepoPanel.X + 14, RepoPanel.Y + 82, 46, 46, 13, ZAlpha(C_BLUE, 80), 1);
+    FSurface.Text('仓', RepoPanel.X + 14, RepoPanel.Y + 94, 46, 18, C_BLUE, True, zaCenter);
+    FSurface.Text('还没有已下载仓库', RepoPanel.X + 14, RepoPanel.Y + 140, RepoPanel.W - 28,
+      13.5, C_BODY, True, zaLeft, True);
+    FSurface.Text('在「仓库」页一键下载，或直接点左侧「浏览」选择任意本地仓库 / Git 克隆目录。',
+      RepoPanel.X + 14, RepoPanel.Y + 166, RepoPanel.W - 28, 12.5, C_MUTED, False, zaLeft, True);
+  end
+  else
+  begin
+    for I := 0 to Count - 1 do
+    begin
+      if I >= RowsVisible then
+        Break;
+      Id := FWizardRepoIds[I];
+      Dir := NormalizeDirInput(RepoPathFor(Id));
+      Selected := (Dir <> '') and (LowerCase(Dir) = LowerCase(NormalizeDirInput(FWizardRepoDir)));
+      Hov := FHoverId = 'wizrepo:' + IntToStr(I);
+      Row := R(RepoPanel.X + 10, ListTop + I * 44, RepoPanel.W - 20, 40);
+      if Selected then
+      begin
+        RowBg := P_SEL_BG_A;
+        RowBd := P_SEL_BORDER;
+      end
+      else if Hov then
+      begin
+        RowBg := C_ROW_HOVER;
+        RowBd := P_CHIP_BORDER;
+      end
+      else
+      begin
+        RowBg := C_ROW;
+        RowBd := P_DIVIDER;
+      end;
+      FSurface.FillRoundRect(Row.X, Row.Y, Row.W, Row.H, 10, RowBg);
+      FSurface.StrokeRoundRect(Row.X, Row.Y, Row.W, Row.H, 10, RowBd, 1);
+      FSurface.FillRoundRect(Row.X + 8, Row.Y + 8, 28, 24, 7, ZAlpha(C_BLUE, IfThenZ(Selected, 80, 34)));
+      FSurface.Text('仓', Row.X + 8, Row.Y + 12, 28, 11.5, C_BLUE, True, zaCenter);
+      FSurface.Text(FWizardRepoTitles[I], Row.X + 44, Row.Y + 5, Row.W - 76, 13,
+        IfThenZ(Selected, C_TEXT, C_BODY), Selected, zaLeft, True);
+      FSurface.Text(Id + ' · 本地已就绪', Row.X + 44, Row.Y + 22, Row.W - 76, 11.5,
+        C_MUTED, False, zaLeft, True);
+      if Selected then
+      begin
+        FSurface.FillCircle(Row.X + Row.W - 18, Row.Y + 20, 7, ZAlpha(C_CYAN, 40));
+        FSurface.StrokeCircle(Row.X + Row.W - 18, Row.Y + 20, 7, C_CYAN, 1.4);
+        FSurface.Line(Row.X + Row.W - 22, Row.Y + 20, Row.X + Row.W - 19, Row.Y + 23, C_CYAN, 1.8);
+        FSurface.Line(Row.X + Row.W - 19, Row.Y + 23, Row.X + Row.W - 14, Row.Y + 17, C_CYAN, 1.8);
+      end;
+    end;
+    if Count > RowsVisible then
+      FSurface.Text(Format('还有 %d 个 · 可点左侧「浏览」手动选择任意仓库目录', [Count - RowsVisible]),
+        RepoPanel.X + 14, RepoPanel.Y + 290, RepoPanel.W - 28, 11.5, C_DIM, False, zaLeft, True)
+    else
+      FSurface.Text('仓库已就绪 · 选中后会按相对路径写入 pmmake.pms',
+        RepoPanel.X + 14, RepoPanel.Y + 290, RepoPanel.W - 28, 11.5, C_DIM, False, zaLeft, True);
+  end;
+
+  { footer }
+  FSurface.Text('安全提示：已有 pmmake.pms 会先备份为 pmmake.pms.zstudio.bak；失败时自动恢复原配置。',
+    RX + 28, RY + RH - 88, RW - 28 - 28 - 260, 12, C_DIM, False, zaLeft, True);
+  PmmakeOk := WizardPmmakeReady;
+  if PmmakeOk then
+    DotCol := C_GREEN
+  else
+    DotCol := C_AMBER;
+  FSurface.FillCircle(RX + 34, RY + RH - 37, 4, DotCol);
+  if PmmakeOk then
+    FSurface.Text('pmmake 已就绪 · 一键接入后立即可用', RX + 46, RY + RH - 44, 280, 12.5, C_GREEN, False, zaLeft, True)
+  else
+    FSurface.Text('未找到 pmmake · 请到设置里指定 pmmake.exe', RX + 46, RY + RH - 44, 300, 12.5, C_AMBER, False, zaLeft, True);
+
+  if FHoverId = 'wizcancel' then
+    FSurface.FillRoundRect(FRectWizardCancel.X, FRectWizardCancel.Y, FRectWizardCancel.W, FRectWizardCancel.H, 10,
+      P_SETCANCEL_HOVER)
+  else
+    FSurface.FillRoundRect(FRectWizardCancel.X, FRectWizardCancel.Y, FRectWizardCancel.W, FRectWizardCancel.H, 10,
+      P_SETCANCEL_BG);
+  FSurface.StrokeRoundRect(FRectWizardCancel.X, FRectWizardCancel.Y, FRectWizardCancel.W, FRectWizardCancel.H, 10,
+    P_SETCANCEL_BORDER, 1);
+  FSurface.Text('取消', FRectWizardCancel.X, FRectWizardCancel.Y + 9, FRectWizardCancel.W, 14,
+    C_MUTED, False, zaCenter);
+
+  if FHoverId = 'wizgo' then
+    FSurface.FillRoundRectGradient(FRectWizardGo.X, FRectWizardGo.Y, FRectWizardGo.W, FRectWizardGo.H, 12,
+      C_GRAD_A_HOVER, C_GRAD_B_HOVER, False)
+  else
+    FSurface.FillRoundRectGradient(FRectWizardGo.X, FRectWizardGo.Y, FRectWizardGo.W, FRectWizardGo.H, 12,
+      C_GRAD_A, C_GRAD_B, False);
+  FSurface.Text('一键接入  →', FRectWizardGo.X, FRectWizardGo.Y + 10, FRectWizardGo.W, 15,
+    C_ON_GRAD, True, zaCenter);
+end;
+
+procedure TZStudioMainForm.PaintResult(W, H: Integer);
+var
+  RX, RY, RW, RH, Y, RowY, BoxW: Single;
+  I: Integer;
+  Labels, Values: array[0..4] of string;
+  KindText, UsesStr: string;
+begin
+  FSurface.FillRect(0, 0, W, H, P_OVERLAY);
+  RX := FRectResultCard.X;
+  RY := FRectResultCard.Y;
+  RW := FRectResultCard.W;
+  RH := FRectResultCard.H;
+  FSurface.FillRoundRect(RX + 4, RY + 10, RW, RH, 20, P_SETTINGS_SHADOW);
+  FSurface.FillRoundRectGradient(RX, RY, RW, RH, 20, P_SETTINGS_BG1, P_SETTINGS_BG2, True);
+  FSurface.StrokeRoundRect(RX, RY, RW, RH, 20, P_SETTINGS_BORDER, 1.2);
+  FSurface.FillRoundRectGradient(RX + 28, RY, 160, 4, 2, C_GREEN, C_CYAN, False);
+
+  { success badge }
+  FSurface.FillCircle(RX + 58, RY + 60, 26, ZAlpha(C_GREEN, 34));
+  FSurface.StrokeCircle(RX + 58, RY + 60, 26, C_GREEN, 1.8);
+  FSurface.Line(RX + 46, RY + 60, RX + 55, RY + 69, C_GREEN, 3);
+  FSurface.Line(RX + 55, RY + 69, RX + 71, RY + 50, C_GREEN, 3);
+  FSurface.Text('已接入，现在可以用仓库代码了', RX + 100, RY + 26, RW - 220, 24, C_TEXT, True);
+  FSurface.Text('PascalMake 已写入引用、生成工程文件并完成校验 · 移动路径后可重跑本向导自动刷新',
+    RX + 100, RY + 64, RW - 132, 13, C_MUTED, False, zaLeft, True);
+  FSurface.FillRoundRect(RX + RW - 28 - 96, RY + 28, 96, 28, 14, ZAlpha(C_GREEN, 32));
+  FSurface.StrokeRoundRect(RX + RW - 28 - 96, RY + 28, 96, 28, 14, ZAlpha(C_GREEN, 120), 1);
+  FSurface.Text('接入成功', RX + RW - 28 - 96, RY + 34, 96, 12.5, C_GREEN, True, zaCenter);
+  FSurface.Line(RX + 28, RY + 106, RX + RW - 28, RY + 106, P_DIVIDER, 1);
+
+  if FLastIntegration.ProjectKind = 'created' then
+    KindText := '新建工程'
+  else if FLastIntegration.ProjectKind = 'existing-generated-pms' then
+    KindText := '已有工程 · 自动生成 pmmake.pms'
+  else
+    KindText := '现有工程 · 保留原配置并追加引用';
+
+  Labels[0] := '工程';
+  Values[0] := FLastIntegration.ProjectName + '  ·  ' + KindText;
+  Labels[1] := '工程目录';
+  Values[1] := FLastIntegration.ProjectDir;
+  Labels[2] := '引用仓库';
+  Values[2] := FLastIntegration.RepoName + '  ·  ' + FLastIntegration.RepoDir;
+  Labels[3] := '引用路径';
+  Values[3] := IntToStr(FLastIntegration.UnitDirCount) + ' 个单元目录  ·  ' + FLastIntegration.UnitPaths;
+  Labels[4] := '生成文件';
+  Values[4] := FLastIntegration.GeneratedFiles;
+  if Trim(Values[4]) = '' then
+    Values[4] := 'pmmake.pms（工程文件已就绪）';
+
+  Y := RY + 122;
+  for I := 0 to 4 do
+  begin
+    RowY := Y + I * 47;
+    FSurface.Text(Labels[I], RX + 30, RowY + 2, 86, 12, C_DIM, False);
+    FSurface.Text(Values[I], RX + 122, RowY, RW - 154, 13.5, C_TEXT, False, zaLeft, True);
+    if I < 4 then
+      FSurface.Line(RX + 30, RowY + 36, RX + RW - 30, RowY + 36, P_DIVIDER_SOFT, 1);
+  end;
+
+  { uses snippet box }
+  Y := RY + 122 + 5 * 47 + 2;
+  FSurface.Text('uses 示例（粘贴到你的 .lpr / 单元即可调用仓库代码）', RX + 30, Y, RW - 60, 12, C_MUTED, True);
+  BoxW := RW - 60;
+  FSurface.FillRoundRect(RX + 30, Y + 22, BoxW, 48, 11, P_FIELD_BG);
+  FSurface.StrokeRoundRect(RX + 30, Y + 22, BoxW, 48, 11, ZAlpha(C_CYAN, 120), 1.2);
+  FSurface.PushClipRect(RX + 44, Y + 26, BoxW - 28, 40);
+  UsesStr := Trim(FLastIntegration.SampleUses);
+  if UsesStr = '' then
+    UsesStr := '// 当前仓库未发现可直接演示的单元，参考 pmmake.pms 中的 unitpath';
+  FSurface.Text(UsesStr, RX + 46, Y + 35, 0, 14.5, C_CYAN, True);
+  FSurface.ResetClip;
+  FSurface.Text('以后移动了工程或仓库目录？再点「项目接入」选一次新路径，会自动清理旧引用并刷新，不用手工改 pmmake.pms。',
+    RX + 30, Y + 80, RW - 60, 12, C_DIM, False, zaLeft, True);
+
+  { action buttons }
+  if FHoverId = 'res:open' then
+    FSurface.FillRoundRect(FRectResultOpen.X, FRectResultOpen.Y, FRectResultOpen.W, FRectResultOpen.H, 10, P_PREP_HOVER)
+  else
+    FSurface.FillRoundRect(FRectResultOpen.X, FRectResultOpen.Y, FRectResultOpen.W, FRectResultOpen.H, 10, P_PREP_BG);
+  FSurface.StrokeRoundRect(FRectResultOpen.X, FRectResultOpen.Y, FRectResultOpen.W, FRectResultOpen.H, 10, P_PREP_BORDER, 1);
+  FSurface.Text('打开工程目录', FRectResultOpen.X, FRectResultOpen.Y + 10, FRectResultOpen.W, 13.5, C_TEXT, False, zaCenter);
+
+  if FHoverId = 'res:copy' then
+    FSurface.FillRoundRect(FRectResultCopy.X, FRectResultCopy.Y, FRectResultCopy.W, FRectResultCopy.H, 10, P_BROWSE_HOVER)
+  else
+    FSurface.FillRoundRect(FRectResultCopy.X, FRectResultCopy.Y, FRectResultCopy.W, FRectResultCopy.H, 10, P_BROWSE_BG);
+  FSurface.StrokeRoundRect(FRectResultCopy.X, FRectResultCopy.Y, FRectResultCopy.W, FRectResultCopy.H, 10, P_BROWSE_BORDER, 1);
+  FSurface.Text('复制 uses 示例', FRectResultCopy.X, FRectResultCopy.Y + 10, FRectResultCopy.W, 13.5, C_TEXT, False, zaCenter);
+
+  if FHoverId = 'res:again' then
+    FSurface.FillRoundRect(FRectResultAgain.X, FRectResultAgain.Y, FRectResultAgain.W, FRectResultAgain.H, 10, P_SETCANCEL_HOVER)
+  else
+    FSurface.FillRoundRect(FRectResultAgain.X, FRectResultAgain.Y, FRectResultAgain.W, FRectResultAgain.H, 10, P_SETCANCEL_BG);
+  FSurface.StrokeRoundRect(FRectResultAgain.X, FRectResultAgain.Y, FRectResultAgain.W, FRectResultAgain.H, 10, P_SETCANCEL_BORDER, 1);
+  FSurface.Text('再接入一个仓库', FRectResultAgain.X, FRectResultAgain.Y + 10, FRectResultAgain.W, 13.5, C_TEXT, False, zaCenter);
+
+  if FHoverId = 'res:done' then
+    FSurface.FillRoundRectGradient(FRectResultDone.X, FRectResultDone.Y, FRectResultDone.W, FRectResultDone.H, 10,
+      C_GRAD_A_HOVER, C_GRAD_B_HOVER, False)
+  else
+    FSurface.FillRoundRectGradient(FRectResultDone.X, FRectResultDone.Y, FRectResultDone.W, FRectResultDone.H, 10,
+      C_GRAD_A, C_GRAD_B, False);
+  FSurface.Text('完成', FRectResultDone.X, FRectResultDone.Y + 10, FRectResultDone.W, 14, C_ON_GRAD, True, zaCenter);
+end;
+
 procedure TZStudioMainForm.PaintToast(W, H: Integer);
 var
   TW, TH, X, Y: Single;
@@ -4740,6 +5857,9 @@ var
   Found: Boolean;
   ShotDir: string;
   I: Integer;
+  SmokeBase, SmokeRepoDir, SmokeProjDir, SmokePms: string;
+  SmokeSaved: TZUserProject;
+  SmokeDbOk, SmokeFilesOk: Boolean;
 begin
   if FSmokeInTick then
     Exit;
@@ -5032,6 +6152,101 @@ begin
     end
     else if FSmokeStep = 12 then
     begin
+      { prepare a real local repo + user project, then show the integration wizard }
+      SetThemeLight(False, False);
+      SmokeBase := IncludeTrailingPathDelimiter(GetTempDir) + 'zstudio_smoke_' +
+        FormatDateTime('yyyymmdd_hhnnss', Now);
+      SmokeRepoDir := IncludeTrailingPathDelimiter(SmokeBase) + 'SmokeRepo';
+      SmokeProjDir := IncludeTrailingPathDelimiter(SmokeBase) + 'SmokeApp';
+      ForceDirectories(IncludeTrailingPathDelimiter(SmokeRepoDir) + 'src');
+      WriteRawTextFile(IncludeTrailingPathDelimiter(SmokeRepoDir) + 'src' + PathDelim + 'SmokeMath.pas',
+        'unit SmokeMath;' + #13#10 + '{$mode objfpc}{$H+}' + #13#10 + 'interface' + #13#10 +
+        'function SmokeAdd(A, B: Integer): Integer;' + #13#10 + 'implementation' + #13#10 +
+        'function SmokeAdd(A, B: Integer): Integer;' + #13#10 + 'begin' + #13#10 +
+        '  Result := A + B;' + #13#10 + 'end;' + #13#10 + 'end.' + #13#10);
+      WriteRawTextFile(IncludeTrailingPathDelimiter(SmokeRepoDir) + 'src' + PathDelim + 'SmokeText.pas',
+        'unit SmokeText;' + #13#10 + '{$mode objfpc}{$H+}' + #13#10 + 'interface' + #13#10 +
+        'function SmokeHello: string;' + #13#10 + 'implementation' + #13#10 +
+        'function SmokeHello: string;' + #13#10 + 'begin' + #13#10 +
+        '  Result := ''Hello from SmokeRepo'';' + #13#10 + 'end;' + #13#10 + 'end.' + #13#10);
+      FWizardName := 'SmokeApp';
+      FWizardProjectDir := ExcludeTrailingPathDelimiter(SmokeProjDir);
+      FWizardRepoDir := ExcludeTrailingPathDelimiter(SmokeRepoDir);
+      FWizardRepoId := 'SmokeRepo';
+      FWizardRepoName := 'SmokeRepo';
+      FResultOpen := False;
+      RefreshWizardRepos;
+      FWizardOpen := True;
+      FActiveEdit := 22;
+      FSearchCaret := Length(FWizardRepoDir);
+      UpdateLayout;
+      SettleUI;
+      FSmokeWizardOpened := FWizardOpen and Hit(FRectWizardCard,
+        Round(FRectWizardCard.X + 10), Round(FRectWizardCard.Y + 10));
+      if not FSmokeWizardOpened then
+        FSmokeErrors.Add('integration wizard did not open');
+      if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_integrate_wizard.png') then
+        FSmokeErrors.Add('integration wizard screenshot failed');
+      FSmokeStep := 13;
+    end
+    else if FSmokeStep = 13 then
+    begin
+      StartIntegrateFromWizard;
+      UpdateLayout;
+      SettleUI;
+      if FBusy and (FSmokeShotDir <> '') then
+        CaptureWindowToFile(Handle, ShotDir + 'zstudio_integrate_task.png');
+      FSmokeStep := 14;
+    end
+    else if FSmokeStep = 14 then
+    begin
+      if not FBusy then
+      begin
+        SmokePms := IncludeTrailingPathDelimiter(FLastIntegration.ProjectDir) + 'pmmake.pms';
+        SmokeFilesOk := FResultOpen and FLastIntegrationOk and FileExists(SmokePms) and
+          (Pos('.lpi', FLastIntegration.GeneratedFiles) > 0);
+        SmokeDbOk := GetUserProjectByDir(FStore.Db, FLastIntegration.ProjectDir, SmokeSaved) and
+          (Trim(SmokeSaved.RepoName) <> '');
+        FSmokeIntegrateOk := SmokeFilesOk and SmokeDbOk;
+        FSmokeIntegrateProject := FLastIntegration.ProjectName;
+        FSmokeIntegrateRepo := FLastIntegration.RepoName;
+        if not FSmokeIntegrateOk then
+          FSmokeErrors.Add('project integration failed: files=' + BoolToStr(SmokeFilesOk, True) +
+            ' db=' + BoolToStr(SmokeDbOk, True) + ' msg=' + FLastIntegration.Message);
+        SettleUI;
+        if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_integrate_result.png') then
+          FSmokeErrors.Add('integration result screenshot failed');
+        FSmokeStep := 15;
+      end;
+    end
+    else if FSmokeStep = 15 then
+    begin
+      { light theme pass: result page + wizard with the real result preloaded }
+      SetThemeLight(True, False);
+      SettleUI;
+      if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_integrate_result_light.png') then
+        FSmokeErrors.Add('light integration result screenshot failed');
+      FWizardName := FLastIntegration.ProjectName;
+      FWizardProjectDir := FLastIntegration.ProjectDir;
+      FWizardRepoDir := FLastIntegration.RepoDir;
+      FWizardRepoId := FLastIntegration.RepoId;
+      FWizardRepoName := FLastIntegration.RepoName;
+      CloseResult;
+      RefreshWizardRepos;
+      FWizardOpen := True;
+      FActiveEdit := 22;
+      FSearchCaret := Length(FWizardRepoDir);
+      FResultOpen := False;
+      UpdateLayout;
+      SettleUI;
+      if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_integrate_wizard_light.png') then
+        FSmokeErrors.Add('light integration wizard screenshot failed');
+      CloseWizard;
+      SetThemeLight(False, False);
+      FSmokeStep := 16;
+    end
+    else if FSmokeStep = 16 then
+    begin
       tmrAuto.Enabled := False;
       WriteSmokeResult;
       Application.Terminate;
@@ -5073,6 +6288,12 @@ begin
     Obj.Add('source_toggled', FSmokeSourceToggled);
     Obj.Add('share_ok', FSmokeShareOk);
     Obj.Add('share_remote', FSmokeShareRemote);
+    Obj.Add('integrate_wizard_opened', FSmokeWizardOpened);
+    Obj.Add('integrate_ok', FSmokeIntegrateOk);
+    if FSmokeIntegrateProject <> '' then
+      Obj.Add('integrate_project', StrToU8(FSmokeIntegrateProject));
+    if FSmokeIntegrateRepo <> '' then
+      Obj.Add('integrate_repo', StrToU8(FSmokeIntegrateRepo));
     if FSmokeShareError <> '' then
       Obj.Add('share_error', StrToU8(FSmokeShareError));
     ErrArr := TJSONArray.Create;
