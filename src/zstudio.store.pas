@@ -293,6 +293,8 @@ begin
   Item.Featured := Q.ColInt(7);
   Item.LocalStatus := Q.ColText(8);
   Item.Url := Q.ColText(9);
+  Item.ExeName := Q.ColText(10);
+  Item.ExeRel := Q.ColText(11);
 end;
 
 function TZStudioStore.Search(const Query, Kind, Category: string; Limit: Integer; out Total: Integer): TList;
@@ -327,8 +329,11 @@ begin
       'WHEN ''project'' THEN COALESCE((SELECT CAST(stars AS TEXT) FROM site_projects p WHERE p.id=s.entity_id),'''') ' +
       'WHEN ''update'' THEN COALESCE((SELECT date FROM site_updates u WHERE u.id=s.entity_id),'''') ' +
       'ELSE COALESCE(ls.status,'''') END, ' +
-      'COALESCE(s.url,'''') FROM search_index s ' +
-      'LEFT JOIN local_state ls ON ls.entity_type=s.kind AND ls.entity_id=s.entity_id' +
+      'COALESCE(s.url,''''), ' +
+      'COALESCE(d.exe_name,''''), COALESCE(d.exe_rel,'''') ' +
+      'FROM search_index s ' +
+      'LEFT JOIN local_state ls ON ls.entity_type=s.kind AND ls.entity_id=s.entity_id ' +
+      'LEFT JOIN demos d ON s.kind=''demo'' AND d.id=s.entity_id' +
       Where +
       ' ORDER BY s.featured DESC, CASE s.kind WHEN ''demo'' THEN 1 WHEN ''repo'' THEN 2 WHEN ''model'' THEN 3 ' +
       'WHEN ''project'' THEN 4 WHEN ''update'' THEN 5 ELSE 6 END, ' +
