@@ -634,7 +634,31 @@ def map_model(name: str) -> tuple[str, str]:
             project = "zTTS-CosyVoice2"
         else:
             project = "TTS-LF"
-    if low.startswith("bge-reranker") or low.startswith("qwen3-reranker"):
+    if low.startswith("frcrn"):
+        task = "语音增强"
+        project = "zASR"
+    elif low.startswith("emotion2vec"):
+        task = "语音情感识别"
+        project = "zASR"
+    elif low.startswith("zipformer-audio-tagging"):
+        task = "音频事件识别"
+        project = "zASR"
+    elif low.startswith("pp-lcnet-doc-ori"):
+        task = "文档方向分类"
+        project = "zOCR"
+    elif low.startswith("pp-ocrv5"):
+        task = "图像文字识别"
+        project = "zOCR"
+    elif low.startswith("pp-formulanet"):
+        task = "公式识别"
+        project = "zOCR"
+    elif low.startswith("slanet"):
+        task = "表格结构识别"
+        project = "zOCR"
+    elif low.startswith("qwen2.5-coder"):
+        task = "代码大模型"
+        project = "Z-AgentHub"
+    elif low.startswith("bge-reranker") or low.startswith("qwen3-reranker"):
         task = "文本重排序"
         project = "Z-AgentHub"
     elif low.startswith("bge-large-zh"):

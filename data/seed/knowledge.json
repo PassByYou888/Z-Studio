@@ -1131,6 +1131,32 @@
     "search_text": "PassByYou888 工具与其他 GitHub Profile 仓库，作者个人介绍与公开入口。 GitHub Profile 仓库，作者个人介绍与公开入口。\n\n技术方向：工具与其他；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/PassByYou888\n国内镜像：https://gitee.com/passbyyou888/PassByYou888\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
+    "slug": "models-u9676038e",
+    "title": "代码大模型模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的代码大模型模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/qwen2.5-coder-7b-instruct-gguf（public，apache-2.0，关联 Z-AgentHub）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "代码大模型 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-25",
+    "featured": 0,
+    "search_text": "代码大模型 模型 清单 ModelScope 下载 qwen2.5-coder-7b-instruct-gguf"
+  },
+  {
+    "slug": "models-uc29bb626",
+    "title": "公式识别模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的公式识别模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/pp-formulanet-plus-m（public，apache-2.0，关联 zOCR）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "公式识别 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-25",
+    "featured": 0,
+    "search_text": "公式识别 模型 清单 ModelScope 下载 pp-formulanet-plus-m"
+  },
+  {
     "slug": "models-u2091640b",
     "title": "其他模型模型清单",
     "kind": "guide",
@@ -1189,11 +1215,11 @@
     "category": "模型",
     "source": "https://www.modelscope.cn/models/PassByYou888",
     "summary": "ModelScope 上 PassByYou888 名下的图像文字识别模型仓清单。",
-    "body": "该任务方向在 ModelScope 共登记 2 个模型仓：\n\n- PassByYou888/deepseek-ocr-2（public，apache-2.0，关联 zOCR）\n- PassByYou888/paddleocr-vl-1.8-gguf（public，apache-2.0，关联 zOCR）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "body": "该任务方向在 ModelScope 共登记 4 个模型仓：\n\n- PassByYou888/deepseek-ocr-2（public，apache-2.0，关联 zOCR）\n- PassByYou888/paddleocr-vl-1.8-gguf（public，apache-2.0，关联 zOCR）\n- PassByYou888/pp-ocrv5-server-onnx（public，apache-2.0，关联 zOCR）\n- PassByYou888/pp-ocrv5-mobile-onnx（public，apache-2.0，关联 zOCR）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "图像文字识别 模型 ModelScope 清单 下载",
     "updated_at": "2026-12-25",
     "featured": 0,
-    "search_text": "图像文字识别 模型 清单 ModelScope 下载 deepseek-ocr-2 paddleocr-vl-1.8-gguf"
+    "search_text": "图像文字识别 模型 清单 ModelScope 下载 deepseek-ocr-2 paddleocr-vl-1.8-gguf pp-ocrv5-server-onnx pp-ocrv5-mobile-onnx"
   },
   {
     "slug": "models-u2a7418a5",
@@ -1267,11 +1293,24 @@
     "category": "模型",
     "source": "https://www.modelscope.cn/models/PassByYou888",
     "summary": "ModelScope 上 PassByYou888 名下的文本重排序模型仓清单。",
-    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/bge-reranker-v2-m3-gguf（public，apache-2.0，关联 Z-AgentHub）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "body": "该任务方向在 ModelScope 共登记 2 个模型仓：\n\n- PassByYou888/bge-reranker-v2-m3-gguf（public，apache-2.0，关联 Z-AgentHub）\n- PassByYou888/qwen3-reranker-0.6b-gguf（public，apache-2.0，关联 Z-AgentHub）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "文本重排序 模型 ModelScope 清单 下载",
     "updated_at": "2026-12-25",
     "featured": 0,
-    "search_text": "文本重排序 模型 清单 ModelScope 下载 bge-reranker-v2-m3-gguf"
+    "search_text": "文本重排序 模型 清单 ModelScope 下载 bge-reranker-v2-m3-gguf qwen3-reranker-0.6b-gguf"
+  },
+  {
+    "slug": "models-u053f216d",
+    "title": "文档方向分类模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的文档方向分类模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/pp-lcnet-doc-ori-onnx（public，apache-2.0，关联 zOCR）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "文档方向分类 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-25",
+    "featured": 0,
+    "search_text": "文档方向分类 模型 清单 ModelScope 下载 pp-lcnet-doc-ori-onnx"
   },
   {
     "slug": "models-u338076aa",
@@ -1300,6 +1339,19 @@
     "search_text": "机器翻译 模型 清单 ModelScope 下载 ctranslate2-lf-models nllb-200-distilled-600m-ct2-int8"
   },
   {
+    "slug": "models-u6b0ca2b0",
+    "title": "表格结构识别模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的表格结构识别模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/slanet-plus-onnx（public，apache-2.0，关联 zOCR）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "表格结构识别 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-25",
+    "featured": 0,
+    "search_text": "表格结构识别 模型 清单 ModelScope 下载 slanet-plus-onnx"
+  },
+  {
     "slug": "models-u9efbcfaf",
     "title": "视觉语言大模型模型清单",
     "kind": "guide",
@@ -1326,6 +1378,32 @@
     "search_text": "语言大模型 模型 清单 ModelScope 下载 qwen3-4b-instruct-2507-gguf qwen3-0.6b-gguf qwen3-8b-gguf"
   },
   {
+    "slug": "models-u7084342a",
+    "title": "语音增强模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的语音增强模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/frcrn-ans-cirm-16k（public，apache-2.0，关联 zASR）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "语音增强 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-25",
+    "featured": 0,
+    "search_text": "语音增强 模型 清单 ModelScope 下载 frcrn-ans-cirm-16k"
+  },
+  {
+    "slug": "models-u1339919d",
+    "title": "语音情感识别模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的语音情感识别模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/emotion2vec-plus-large（public，apache-2.0，关联 zASR）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "语音情感识别 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-25",
+    "featured": 0,
+    "search_text": "语音情感识别 模型 清单 ModelScope 下载 emotion2vec-plus-large"
+  },
+  {
     "slug": "models-udcbcedb0",
     "title": "语音转文字模型清单",
     "kind": "guide",
@@ -1337,5 +1415,18 @@
     "updated_at": "2026-12-25",
     "featured": 0,
     "search_text": "语音转文字 模型 清单 ModelScope 下载 Qwen3-ForcedAligner-0.6B Qwen3-ASR-1.7B SenseVoiceSmall FireRedLID Qwen3-ASR-0.6B whisper-large-v3-turbo fsmn-vad-GGUF Fun-ASR-MLT-Nano-2512 faster-whisper-large-v3-turbo sherpa-onnx-sense-voice-zh-en-ja-ko-yue faster-whisper-small sherpa-onnx-paraformer-zh-small FireRedASR2-AED SenseVoiceSmall-GGUF FireRedPunc FireRedChat-pvad FireRedVAD vosk-model-small-cn-0.22 whisper-large-v3-turbo-ggml sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 faster-whisper-medium sherpa-onnx-whisper-turbo faster-whisper-large-v3 sherpa-onnx-paraformer-zh faster-whisper-tiny Fun-ASR-Nano-2512 sherpa-onnx-whisper-small sherpa-onnx-paraformer-trilingual-zh-cantonese-en sherpa-onnx-streaming-paraformer-bilingual-zh-en sherpa-onnx-streaming-zipformer-bilingual-zh-en FireRedChat-turn-detector sherpa-onnx-whisper-tiny faster-whisper-base Fun-ASR-Nano-GGUF Paraformer-GGUF FireRedASR2-LLM"
+  },
+  {
+    "slug": "models-u34c957e8",
+    "title": "音频事件识别模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的音频事件识别模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/zipformer-audio-tagging（public，apache-2.0，关联 zASR）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "音频事件识别 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-25",
+    "featured": 0,
+    "search_text": "音频事件识别 模型 清单 ModelScope 下载 zipformer-audio-tagging"
   }
 ]
