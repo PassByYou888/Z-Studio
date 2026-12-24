@@ -83,7 +83,7 @@ type
     FRectListCard, FRectDetailCard: TZRectF;
     FRectPrimary, FRectRunHint, FRectSecondary, FRectOpenFolder, FRectOpenUrl: TZRectF;
     FRectTaskCancel: TZRectF;
-    FRectSettingsCard, FRectSettingsSave, FRectSettingsCancel, FRectSettingsPrepare: TZRectF;
+    FRectSettingsCard, FRectSettingsSave, FRectSettingsCancel, FRectSettingsPrepare, FRectSettingsMirror: TZRectF;
     FRectSettingsFields: array[0..6] of TZRectF;
     FRectSettingsBrowse: array[0..6] of TZRectF;
     FRectPopup: TZRectF;
@@ -880,6 +880,10 @@ begin
   FDownloadSource := GDownloadSource;
   if FDownloadSource = '' then
     FDownloadSource := 'github';
+  if Trim(GPipMirrorChoice) = '' then
+    GPipMirrorChoice := LoadPipMirrorPreference
+  else
+    GPipMirrorChoice := NormalizePipMirrorChoice(GPipMirrorChoice);
   FSelectedModelId := '';
   FTaskStageCode := 0;
   FTaskRatePct := 0;
@@ -1064,6 +1068,7 @@ begin
       CardY + 104 + I * 53, 64, 34);
   end;
   FRectSettingsPrepare := R(CardX + CardW - 28 - 14 - 132, CardY + 468 + (112 - 34) div 2, 132, 34);
+  FRectSettingsMirror := R(CardX + CardW - 28 - 208, CardY + 16, 208, 30);
   FRectSettingsCancel := R(CardX + CardW - 28 - 112 - 12 - 92, CardY + CardH - 58, 92, 38);
   FRectSettingsSave := R(CardX + CardW - 28 - 112, CardY + CardH - 58, 112, 38);
 
@@ -3576,6 +3581,8 @@ begin
       if Hit(FRectSettingsBrowse[I], X, Y) then
         Exit('setbrowse:' + IntToStr(I));
     end;
+    if Hit(FRectSettingsMirror, X, Y) then
+      Exit('setmirror');
     if Hit(FRectSettingsPrepare, X, Y) then
       Exit('setprepare');
     if Hit(FRectSettingsSave, X, Y) then
@@ -3693,6 +3700,14 @@ begin
       BrowseSetting(I);
       Exit;
     end;
+  end;
+  if Hit(FRectSettingsMirror, X, Y) then
+  begin
+    GPipMirrorChoice := NextPipMirrorChoice(GPipMirrorChoice);
+    SavePipMirrorPreference(GPipMirrorChoice);
+    Notify('Python 依赖镜像已切换为：' + PipMirrorDisplayName(GPipMirrorChoice), 1);
+    Invalidate;
+    Exit;
   end;
   if Hit(FRectSettingsPrepare, X, Y) then
   begin
@@ -5334,8 +5349,25 @@ begin
   FSurface.StrokeRoundRect(RX, RY, RW, RH, 20, P_SETTINGS_BORDER, 1.2);
 
   FSurface.Text('设置', RX + 28, RY + 18, 0, 22, C_TEXT, True);
-  FSurface.Text('本机路径与运行环境 · 保存后立即生效', RX + 28, RY + 50, RW - 56, 13, C_MUTED);
+  FSurface.Text('本机路径与运行环境 · 右上角可切 Python 镜像 · 保存后立即生效', RX + 28, RY + 50, RW - 56, 13, C_MUTED);
   FSurface.Line(RX + 28, RY + 76, RX + RW - 28, RY + 76, P_DIVIDER, 1);
+
+  { Python 依赖镜像：点击循环 Auto/清华/阿里/腾讯/中科大/华为/官方，立即持久化 }
+  if FHoverId = 'setmirror' then
+    FSurface.FillRoundRect(FRectSettingsMirror.X, FRectSettingsMirror.Y, FRectSettingsMirror.W,
+      FRectSettingsMirror.H, 15, P_BROWSE_HOVER)
+  else
+    FSurface.FillRoundRect(FRectSettingsMirror.X, FRectSettingsMirror.Y, FRectSettingsMirror.W,
+      FRectSettingsMirror.H, 15, P_BROWSE_BG);
+  FSurface.StrokeRoundRect(FRectSettingsMirror.X, FRectSettingsMirror.Y, FRectSettingsMirror.W,
+    FRectSettingsMirror.H, 15, ZAlpha(C_CYAN, 120), 1);
+  FSurface.FillCircle(FRectSettingsMirror.X + 14, FRectSettingsMirror.Y +
+    FRectSettingsMirror.H / 2, 3, C_CYAN);
+  FSurface.PushClipRect(FRectSettingsMirror.X + 22, FRectSettingsMirror.Y + 2,
+    FRectSettingsMirror.W - 28, FRectSettingsMirror.H - 4);
+  FSurface.Text('pip 镜像 · ' + PipMirrorDisplayName(GPipMirrorChoice),
+    FRectSettingsMirror.X + 24, FRectSettingsMirror.Y + 7, 0, 12.5, C_TEXT, False);
+  FSurface.ResetClip;
 
   for I := 0 to 6 do
   begin

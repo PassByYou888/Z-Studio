@@ -26,6 +26,8 @@ begin
   WriteLn('  ZStudio.exe --check-env [--out=FILE]     检查 Python / C++ / ModelScope 工具链（JSON）');
   WriteLn('  ZStudio.exe --prepare-env [--target=REPO_OR_DIR] [--out=FILE]');
   WriteLn('                                           准备模型下载环境；指定目录或仓库时同时准备 Python 环境并构建');
+  WriteLn('  ZStudio.exe --probe-pip [--pip-mirror=auto|KEY|URL] [--out=FILE]');
+  WriteLn('                                           实测国内 PyPI 镜像速度并给出 pip 自动安装优先顺序（JSON）');
   WriteLn('  ZStudio.exe --list [--kind=K] [--category=C] [--limit=N] [--out=FILE]');
   WriteLn('                                           列出数据库条目（JSON）');
   WriteLn('  ZStudio.exe --search <query> [--kind=K] [--category=C] [--limit=N] [--out=FILE]');
@@ -62,6 +64,8 @@ begin
   WriteLn('  --python=<file>       Python 解释器（默认优先使用内嵌 tools\python）');
   WriteLn('  --tools-dir=<dir>     便携工具目录（内含 git/curl/7zip/python/pmmake）');
   WriteLn('  --source=github|gitee 下载源优先级（默认读取本机已保存设置）');
+  WriteLn('  --pip-mirror=auto|tsinghua|aliyun|tencent|ustc|huawei|pypi|URL');
+  WriteLn('                        Python 依赖镜像（auto=测速自动选择；默认读取本机已保存设置）');
   WriteLn('  --site-base=<url>     站点数据源地址（默认 https://zpascal.net）');
   WriteLn('  --out=<file>          把 JSON 结果写入文件');
   WriteLn('  --version             显示版本');
@@ -212,6 +216,8 @@ begin
       SetMode(zmCheckEnv)
     else if Arg = '--prepare-env' then
       SetMode(zmPrepareEnv)
+    else if Arg = '--probe-pip' then
+      SetMode(zmProbePip)
     else if Arg = '--list' then
       SetMode(zmList)
     else if Arg = '--integrate-project' then
@@ -354,6 +360,8 @@ begin
       GOptions.ToolsOverride := NextValue
     else if Arg = '--source' then
       GOptions.Source := NextValue
+    else if Arg = '--pip-mirror' then
+      GOptions.PipMirror := NextValue
     else
     begin
       EqPos := Pos('=', Arg);
@@ -383,6 +391,8 @@ begin
           GOptions.ToolsOverride := Value
         else if Key = '--source' then
           GOptions.Source := Value
+        else if Key = '--pip-mirror' then
+          GOptions.PipMirror := Value
         else if Key = '--out' then
           GOptions.OutFile := Value
         else if Key = '--site-base' then
@@ -1315,6 +1325,92 @@ begin
   end;
 end;
 
+function RunProbePip: Integer;
+var
+  Probes: TPipMirrorProbeArray;
+  Order: TStringList;
+  LogFile, Log, Pref, SelectedKey, SelectedName, SelectedUrl: string;
+  I, Healthy: Integer;
+  Obj, M: TJSONObject;
+  Arr, OrderArr: TJSONArray;
+begin
+  Result := 1;
+  Pref := Trim(GOptions.PipMirror);
+  if Pref <> '' then
+    Pref := NormalizePipMirrorChoice(Pref)
+  else
+    Pref := NormalizePipMirrorChoice(GPipMirrorChoice);
+  LogFile := NewLogFile('probe-pip', 'pip_mirrors_' + FormatDateTime('yyyymmdd_hhnnss', Now));
+  Probes := ProbePipMirrors(LogFile);
+  Order := TStringList.Create;
+  try
+    BuildPipMirrorOrder(Pref, LogFile, Order, Log);
+    Healthy := 0;
+    for I := 0 to High(Probes) do
+      if Probes[I].Ok then
+        Inc(Healthy);
+    SelectedKey := '';
+    SelectedName := '';
+    SelectedUrl := '';
+    if Order.Count > 0 then
+    begin
+      SelectedUrl := Order[0];
+      for I := 0 to High(Probes) do
+        if Probes[I].IndexUrl = SelectedUrl then
+        begin
+          SelectedKey := Probes[I].Key;
+          SelectedName := Probes[I].Name;
+          Break;
+        end;
+      if SelectedKey = '' then
+      begin
+        SelectedKey := NormalizePipMirrorChoice(SelectedUrl);
+        SelectedName := PipMirrorDisplayName(SelectedKey);
+      end;
+    end;
+    Obj := TJSONObject.Create;
+    try
+      Obj.Add('ok', Healthy > 0);
+      Obj.Add('command', 'probe-pip');
+      Obj.Add('preference', StrToU8(Pref));
+      Obj.Add('healthy_count', Healthy);
+      Obj.Add('selected_key', StrToU8(SelectedKey));
+      Obj.Add('selected_name', StrToU8(SelectedName));
+      Obj.Add('selected_url', StrToU8(SelectedUrl));
+      Obj.Add('summary', StrToU8(Log));
+      Obj.Add('log_file', StrToU8(LogFile));
+      Arr := TJSONArray.Create;
+      for I := 0 to High(Probes) do
+      begin
+        M := TJSONObject.Create;
+        M.Add('key', StrToU8(Probes[I].Key));
+        M.Add('name', StrToU8(Probes[I].Name));
+        M.Add('index_url', StrToU8(Probes[I].IndexUrl));
+        M.Add('test_url', StrToU8(Probes[I].TestUrl));
+        M.Add('http_code', Probes[I].HttpCode);
+        M.Add('speed_bps', Probes[I].SpeedBps);
+        M.Add('speed_mbps', Probes[I].SpeedBps / 1048576.0);
+        M.Add('time_sec', Probes[I].TimeSec);
+        M.Add('ok', Probes[I].Ok);
+        M.Add('note', StrToU8(Probes[I].Note));
+        Arr.Add(M);
+      end;
+      Obj.Add('mirrors', Arr);
+      OrderArr := TJSONArray.Create;
+      for I := 0 to Order.Count - 1 do
+        OrderArr.Add(StrToU8(Order[I]));
+      Obj.Add('order', OrderArr);
+      EmitJson(Obj, GOptions.OutFile);
+    finally
+      Obj.Free;
+    end;
+    if Healthy > 0 then
+      Result := 0;
+  finally
+    Order.Free;
+  end;
+end;
+
 var
   ParseOk: Boolean;
   ExitCode: Integer;
@@ -1334,6 +1430,12 @@ begin
     GDownloadSource := NormalizeSourceName(GOptions.Source)
   else
     GDownloadSource := LoadDownloadSource;
+  if Trim(GOptions.PipMirror) <> '' then
+    GPipMirrorChoice := NormalizePipMirrorChoice(GOptions.PipMirror)
+  else if Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_PIP_MIRROR')) <> '' then
+    GPipMirrorChoice := NormalizePipMirrorChoice(SysUtils.GetEnvironmentVariable('ZSTUDIO_PIP_MIRROR'))
+  else
+    GPipMirrorChoice := LoadPipMirrorPreference;
 
   case GOptions.Mode of
     zmCheck:
@@ -1349,6 +1451,11 @@ begin
     zmPrepareEnv:
       begin
         ExitCode := RunPrepareEnv;
+        Halt(ExitCode);
+      end;
+    zmProbePip:
+      begin
+        ExitCode := RunProbePip;
         Halt(ExitCode);
       end;
     zmList:

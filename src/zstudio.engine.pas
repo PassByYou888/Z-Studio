@@ -17,6 +17,15 @@ type
     ExitCode: Integer;
   end;
 
+  TPipMirrorProbe = record
+    Key, Name, IndexUrl, TestUrl: string;
+    HttpCode: Integer;
+    SpeedBps, TimeSec: Double;
+    Ok: Boolean;
+    Note: string;
+  end;
+  TPipMirrorProbeArray = array of TPipMirrorProbe;
+
   TZStudioWorker = class(TThread)
   private
     FKind: string;
@@ -75,6 +84,11 @@ function ResolveModelscopeCLI(const Paths: TZStudioPaths; const LogFile: string;
   AllowBootstrap: Boolean; BootstrapBase, BootstrapSpan: Integer; out Cli, Log: string): Boolean;
 function PreparePythonEnvironment(const RepoPath: string; const Paths: TZStudioPaths;
   const LogFile: string; BasePercent, SpanPercent: Integer; out Log: string): Boolean;
+function ProbePipMirrors(const LogFile: string): TPipMirrorProbeArray;
+function BuildPipMirrorOrder(const Preferred, LogFile: string; out OrderedUrls: TStringList;
+  out Log: string): Boolean;
+function ResolvePipMirror(const Preferred, LogFile: string;
+  out Choice, MirrorName, IndexUrl, Log: string): Boolean;
 function HasBuildConfig(const RepoPath: string): Boolean;
 function EnsureRepoDownloaded(const RepoId, RepoUrl, GiteeUrl: string; const Paths: TZStudioPaths;
   Force: Boolean; const LogFile: string; out RepoPath: string; out Log: string): Boolean;
@@ -1094,11 +1108,452 @@ begin
     Exit(ManagedModelscopeExe);
 end;
 
+function ResolveCurlExe: string;
+begin
+  Result := BundledToolPath('curl\bin\curl.exe');
+  if (Result = '') or (not FileExists(Result)) then
+    Result := FindCommand('', 'ZSTUDIO_CURL', 'curl.exe');
+  if (Result <> '') and (not FileExists(Result)) then
+    Result := '';
+end;
+
+function ParseCurlWriteOutLine(const Line: string; out HttpCode: Integer;
+  out SpeedBps, TimeSec: Double): Boolean;
+var
+  T, A, B, C: string;
+  P: Integer;
+  FS: TFormatSettings;
+begin
+  Result := False;
+  HttpCode := 0;
+  SpeedBps := 0;
+  TimeSec := 0;
+  T := Trim(Line);
+  P := LastDelimiter(' ', T);
+  if P <= 1 then
+    Exit;
+  C := Trim(Copy(T, P + 1, MaxInt));
+  T := Trim(Copy(T, 1, P - 1));
+  P := LastDelimiter(' ', T);
+  if P <= 1 then
+    Exit;
+  B := Trim(Copy(T, P + 1, MaxInt));
+  A := Trim(Copy(T, 1, P - 1));
+  if not TryStrToInt(A, HttpCode) then
+    Exit;
+  FS := DefaultFormatSettings;
+  FS.DecimalSeparator := '.';
+  FS.ThousandSeparator := #0;
+  try
+    SpeedBps := StrToFloat(B, FS);
+    TimeSec := StrToFloat(C, FS);
+    Result := True;
+  except
+    Result := False;
+  end;
+end;
+
+function ParseCurlWriteOut(const Text: string; out HttpCode: Integer;
+  out SpeedBps, TimeSec: Double): Boolean;
+var
+  Lines: TStringList;
+  I: Integer;
+begin
+  Result := False;
+  HttpCode := 0;
+  SpeedBps := 0;
+  TimeSec := 0;
+  Lines := TStringList.Create;
+  try
+    Lines.Text := Text;
+    for I := Lines.Count - 1 downto 0 do
+      if ParseCurlWriteOutLine(Lines[I], HttpCode, SpeedBps, TimeSec) then
+      begin
+        Result := True;
+        Exit;
+      end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+function ProbeTempDir: string;
+begin
+  Result := Trim(GetEnvironmentVariable('TEMP'));
+  if Result = '' then
+    Result := Trim(GetEnvironmentVariable('TMP'));
+  if Result = '' then
+    Result := GetCurrentDir;
+  Result := IncludeTrailingPathDelimiter(Result);
+end;
+
+function FileSizeOfPath(const FileName: string): Int64;
+var
+  FS: TFileStream;
+begin
+  Result := 0;
+  if not FileExists(FileName) then
+    Exit;
+  try
+    FS := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+    try
+      Result := FS.Size;
+    finally
+      FS.Free;
+    end;
+  except
+    Result := 0;
+  end;
+end;
+
+function ParseLastHttpCodeFromFile(const FileName: string): Integer;
+var
+  Lines: TStringList;
+  I, P: Integer;
+  Line: string;
+begin
+  Result := 0;
+  if not FileExists(FileName) then
+    Exit;
+  Lines := TStringList.Create;
+  try
+    Lines.LoadFromFile(FileName);
+    for I := 0 to Lines.Count - 1 do
+      if Copy(Lines[I], 1, 5) = 'HTTP/' then
+      begin
+        Line := Lines[I];
+        P := Pos(' ', Line);
+        if P > 0 then
+          Result := StrToIntDef(Trim(Copy(Line, P + 1, 3)), 0);
+      end;
+  finally
+    Lines.Free;
+  end;
+end;
+
+function ProbePipMirrors(const LogFile: string): TPipMirrorProbeArray;
+var
+  I, Code, HttpCode: Integer;
+  Curl, NullDev, HeaderFile, BodyFile: string;
+  Args: TStringList;
+  OutText, Note: string;
+  SpeedBps, TimeSec, Elapsed: Double;
+  SizeBytes: Int64;
+  StartTick: QWord;
+  Parsed: Boolean;
+begin
+  SetLength(Result, PIP_MIRROR_COUNT);
+  Curl := ResolveCurlExe;
+{$IFDEF MSWINDOWS}
+  NullDev := 'NUL';
+{$ELSE}
+  NullDev := '/dev/null';
+{$ENDIF}
+  for I := 0 to PIP_MIRROR_COUNT - 1 do
+  begin
+    Result[I].Key := PIP_MIRROR_KEYS[I];
+    Result[I].Name := PIP_MIRROR_NAMES[I];
+    Result[I].IndexUrl := PIP_MIRROR_INDEX_URLS[I];
+    if (Result[I].IndexUrl <> '') and (Result[I].IndexUrl[Length(Result[I].IndexUrl)] = '/') then
+      Result[I].TestUrl := Result[I].IndexUrl + 'pip/'
+    else
+      Result[I].TestUrl := Result[I].IndexUrl + '/pip/';
+    Result[I].HttpCode := 0;
+    Result[I].SpeedBps := 0;
+    Result[I].TimeSec := 0;
+    Result[I].Ok := False;
+    if Curl = '' then
+    begin
+      Result[I].Note := '未找到 curl，跳过测速';
+      Continue;
+    end;
+    Args := TStringList.Create;
+    try
+      Args.Add('-L');
+      Args.Add('-sS');
+      Args.Add('--connect-timeout');
+      Args.Add('3');
+      Args.Add('--max-time');
+      Args.Add('6');
+      Args.Add('-o');
+      Args.Add(NullDev);
+      Args.Add('--write-out');
+      Args.Add('%{http_code} %{speed_download} %{time_total}');
+      Args.Add(Result[I].TestUrl);
+      OutText := RunProcessCapture(Curl, Args, '', 9000, LogFile, Code);
+    finally
+      Args.Free;
+    end;
+    Parsed := ParseCurlWriteOut(OutText, HttpCode, SpeedBps, TimeSec);
+    { Some curl builds fail at write-out with exit 43 on specific mirrors even
+      though the GET succeeds. Re-probe that mirror without --write-out and
+      measure the downloaded body plus the last HTTP status line instead. }
+    if Code = 43 then
+    begin
+      HeaderFile := ProbeTempDir + 'zstudio_pip_probe_' + IntToStr(GetTickCount64) + '.hdr';
+      BodyFile := ProbeTempDir + 'zstudio_pip_probe_' + IntToStr(GetTickCount64) + '.body';
+      DeleteFile(HeaderFile);
+      DeleteFile(BodyFile);
+      Args := TStringList.Create;
+      try
+        Args.Add('-L');
+        Args.Add('-sS');
+        Args.Add('--connect-timeout');
+        Args.Add('3');
+        Args.Add('--max-time');
+        Args.Add('6');
+        Args.Add('-D');
+        Args.Add(HeaderFile);
+        Args.Add('-o');
+        Args.Add(BodyFile);
+        Args.Add(Result[I].TestUrl);
+        StartTick := GetTickCount64;
+        OutText := RunProcessCapture(Curl, Args, '', 9000, LogFile, Code);
+        Elapsed := (GetTickCount64 - StartTick) / 1000.0;
+      finally
+        Args.Free;
+      end;
+      HttpCode := ParseLastHttpCodeFromFile(HeaderFile);
+      SizeBytes := FileSizeOfPath(BodyFile);
+      DeleteFile(HeaderFile);
+      DeleteFile(BodyFile);
+      if (Code = 0) and (HttpCode >= 200) and (HttpCode < 400) and (SizeBytes > 0) then
+      begin
+        if Elapsed < 0.001 then
+          Elapsed := 0.001;
+        SpeedBps := SizeBytes / Elapsed;
+        TimeSec := Elapsed;
+        Parsed := True;
+      end
+      else
+        Parsed := False;
+    end;
+    Result[I].HttpCode := HttpCode;
+    Result[I].SpeedBps := SpeedBps;
+    Result[I].TimeSec := TimeSec;
+    if Parsed and (Code = 0) and (HttpCode >= 200) and (HttpCode < 400) and (SpeedBps > 0) then
+    begin
+      Result[I].Ok := True;
+      Note := Format('HTTP %d · %.2f MB/s · %.2f s',
+        [HttpCode, SpeedBps / 1048576.0, TimeSec]);
+    end
+    else
+    begin
+      Result[I].Ok := False;
+      if Parsed then
+        Note := Format('HTTP %d · 不可用或超时（curl exit=%d）', [HttpCode, Code])
+      else
+        Note := Format('测速失败（curl exit=%d）', [Code]);
+    end;
+    Result[I].Note := Note;
+    AppendLog(LogFile, '[pip-mirror] ' + Result[I].Name + ' (' + Result[I].Key + '): ' + Note);
+  end;
+end;
+
+function BuildPipMirrorOrder(const Preferred, LogFile: string; out OrderedUrls: TStringList;
+  out Log: string): Boolean;
+var
+  Pref, ExplicitUrl, PickUrl, PickName, Summary: string;
+  Probes: TPipMirrorProbeArray;
+  Used: array[0..PIP_MIRROR_COUNT - 1] of Boolean;
+  I, J, BestIdx: Integer;
+  BestSpeed: Double;
+begin
+  Result := False;
+  Log := '';
+  OrderedUrls.Clear;
+  Pref := Trim(Preferred);
+  if Pref = '' then
+    Pref := Trim(GPipMirrorChoice);
+  if Pref = '' then
+    Pref := LoadPipMirrorPreference;
+  Pref := NormalizePipMirrorChoice(Pref);
+  Probes := ProbePipMirrors(LogFile);
+  for I := 0 to PIP_MIRROR_COUNT - 1 do
+    Used[I] := False;
+
+  ExplicitUrl := '';
+  PickName := '自动测速';
+  if Pref <> 'auto' then
+  begin
+    ExplicitUrl := PipMirrorIndexUrl(Pref);
+    PickName := PipMirrorDisplayName(Pref);
+    if ExplicitUrl <> '' then
+    begin
+      OrderedUrls.Add(ExplicitUrl);
+      for I := 0 to PIP_MIRROR_COUNT - 1 do
+        if Probes[I].IndexUrl = ExplicitUrl then
+          Used[I] := True;
+    end;
+  end;
+
+  { auto mode (and fallback after an explicit mirror): choose the measured
+    fastest healthy mirror first, then slower healthy mirrors by speed. }
+  { Auto mode always prefers healthy domestic mirrors first (fastest first);
+    official PyPI is only a last-resort fallback for automatic selection.
+    If the user explicitly picked a mirror, that mirror remains first. }
+  for I := 0 to PIP_MIRROR_COUNT - 1 do
+  begin
+    BestIdx := -1;
+    BestSpeed := -1;
+    for J := 0 to PIP_MIRROR_COUNT - 1 do
+      if (not Used[J]) and Probes[J].Ok and (Probes[J].Key <> 'pypi') and
+        (Probes[J].SpeedBps > BestSpeed) then
+      begin
+        BestIdx := J;
+        BestSpeed := Probes[J].SpeedBps;
+      end;
+    if BestIdx >= 0 then
+    begin
+      Used[BestIdx] := True;
+      OrderedUrls.Add(Probes[BestIdx].IndexUrl);
+      if (I = 0) and (Pref = 'auto') then
+        PickName := Probes[BestIdx].Name;
+    end;
+  end;
+  if Pref <> 'pypi' then
+    for J := 0 to PIP_MIRROR_COUNT - 1 do
+      if (not Used[J]) and Probes[J].Ok and (Probes[J].Key = 'pypi') then
+      begin
+        Used[J] := True;
+        if (Pref = 'auto') and (OrderedUrls.Count = 0) then
+          PickName := Probes[J].Name;
+        OrderedUrls.Add(Probes[J].IndexUrl);
+      end;
+
+  { even mirrors that failed the tiny probe remain retry candidates: a proxy
+    or temporary timeout may not reflect a real pip install. }
+  for I := 0 to PIP_MIRROR_COUNT - 1 do
+    if not Used[I] then
+    begin
+      Used[I] := True;
+      OrderedUrls.Add(Probes[I].IndexUrl);
+    end;
+
+  Result := OrderedUrls.Count > 0;
+  Summary := 'Python 依赖镜像：' + PickName + '（偏好=' + Pref + '，共 '
+    + IntToStr(OrderedUrls.Count) + ' 个候选）';
+  if (OrderedUrls.Count > 1) and (Pref = 'auto') then
+    Summary := Summary + '；首选 ' + OrderedUrls[0];
+  Log := Summary;
+  AppendLog(LogFile, '[pip-mirror] ' + Summary);
+end;
+
+function ResolvePipMirror(const Preferred, LogFile: string;
+  out Choice, MirrorName, IndexUrl, Log: string): Boolean;
+var
+  Order: TStringList;
+  I: Integer;
+  Probe: TPipMirrorProbe;
+  Pref: string;
+begin
+  Choice := '';
+  MirrorName := '';
+  IndexUrl := '';
+  Result := False;
+  Order := TStringList.Create;
+  try
+    Result := BuildPipMirrorOrder(Preferred, LogFile, Order, Log);
+    if not Result then
+      Exit;
+    IndexUrl := Trim(Order[0]);
+    Choice := NormalizePipMirrorChoice(IndexUrl);
+    MirrorName := PipMirrorDisplayName(Choice);
+    Pref := NormalizePipMirrorChoice(Preferred);
+    if Pref = 'auto' then
+    begin
+      { recover the human-readable key of the fastest mirror for telemetry }
+      for I := 0 to PIP_MIRROR_COUNT - 1 do
+        if PIP_MIRROR_INDEX_URLS[I] = IndexUrl then
+        begin
+          Probe.Key := PIP_MIRROR_KEYS[I];
+          Probe.Name := PIP_MIRROR_NAMES[I];
+          Choice := Probe.Key;
+          MirrorName := Probe.Name;
+          Break;
+        end;
+    end;
+    Log := Log + LineEnding + '已选择镜像：' + MirrorName + ' · ' + IndexUrl;
+    AppendLog(LogFile, '[pip-mirror] 已选择 ' + MirrorName + ' -> ' + IndexUrl);
+  finally
+    Order.Free;
+  end;
+end;
+
+function RunPipWithMirrors(const VenvPy, WorkDir: string; SpecArgs: TStrings;
+  const LogFile, Preferred: string; out OutText, UsedMirror, Log: string): Integer;
+var
+  Order: TStringList;
+  Args: TStringList;
+  I, J, Code: Integer;
+  AttemptOut: string;
+begin
+  OutText := '';
+  UsedMirror := '';
+  Log := '';
+  Code := -1;
+  Order := TStringList.Create;
+  Args := TStringList.Create;
+  try
+    BuildPipMirrorOrder(Preferred, LogFile, Order, Log);
+    if Order.Count = 0 then
+    begin
+      OutText := '没有可用的 pip 镜像候选';
+      Result := -1;
+      Exit;
+    end;
+    for I := 0 to Order.Count - 1 do
+    begin
+      Args.Clear;
+      Args.Add('-m');
+      Args.Add('pip');
+      Args.Add('install');
+      Args.Add('--disable-pip-version-check');
+      Args.Add('--no-input');
+      Args.Add('-i');
+      Args.Add(Order[I]);
+      Args.Add('--timeout');
+      Args.Add('20');
+      Args.Add('--retries');
+      Args.Add('2');
+      if SpecArgs <> nil then
+        for J := 0 to SpecArgs.Count - 1 do
+          Args.Add(SpecArgs[J]);
+      AppendLog(LogFile, '[pip-mirror] 尝试第 ' + IntToStr(I + 1) + '/' +
+        IntToStr(Order.Count) + ' 个镜像：' + Order[I]);
+      AttemptOut := RunProcessCapture(VenvPy, Args, WorkDir, 1800000, LogFile, Code);
+      OutText := TailOf(OutText + LineEnding + AttemptOut, MAX_LOG);
+      if Code = 0 then
+      begin
+        UsedMirror := Order[I];
+        Log := Log + LineEnding + Format('pip 安装成功：%s（第 %d/%d 个镜像）',
+          [UsedMirror, I + 1, Order.Count]);
+        AppendLog(LogFile, '[pip-mirror] ' + Log);
+        Result := 0;
+        Exit;
+      end;
+      if Code = 125 then
+      begin
+        Log := Log + LineEnding + '已取消：安装 Python 依赖';
+        Result := 125;
+        Exit;
+      end;
+      Log := Log + LineEnding + Format('镜像 %d/%d 安装失败（exit=%d），自动切换下一个镜像',
+        [I + 1, Order.Count, Code]);
+      AppendLog(LogFile, '[pip-mirror] 安装失败 exit=' + IntToStr(Code) + '，切换到下一个候选');
+    end;
+    Result := Code;
+  finally
+    Args.Free;
+    Order.Free;
+  end;
+end;
+
 function EnsureManagedModelscope(const Paths: TZStudioPaths; const LogFile: string;
   BasePercent, SpanPercent: Integer; out Cli, Log: string): Boolean;
 var
-  BasePy, VenvDir, VenvPy, OutText, StepLog: string;
-  Args: TStringList;
+  BasePy, VenvDir, VenvPy, OutText, StepLog, UsedMirror, PipLog: string;
+  Args, Spec: TStringList;
   Code, StepBase, StepSpan: Integer;
 begin
   Result := False;
@@ -1148,19 +1603,17 @@ begin
   StepBase := BasePercent + Max(1, SpanPercent div 4);
   if StepBase > 96 then
     StepBase := 96;
-  BeginProgressStage(9, StepBase, StepSpan, '准备模型环境', 'pip 安装 modelscope（首次可能需要几分钟）…');
-  Args := TStringList.Create;
+  BeginProgressStage(9, StepBase, StepSpan, '准备模型环境',
+    '测速并选择国内 pip 镜像，安装 modelscope（首次可能需要几分钟）…');
+  Spec := TStringList.Create;
   try
-    Args.Add('-m');
-    Args.Add('pip');
-    Args.Add('install');
-    Args.Add('--disable-pip-version-check');
-    Args.Add('--no-input');
-    Args.Add('modelscope');
-    OutText := RunProcessCapture(VenvPy, Args, VenvDir, 1200000, LogFile, Code);
+    Spec.Add('modelscope');
+    Code := RunPipWithMirrors(VenvPy, VenvDir, Spec, LogFile, '', OutText, UsedMirror, PipLog);
     AppendLog(LogFile, OutText);
+    if Trim(PipLog) <> '' then
+      AppendLog(LogFile, PipLog);
   finally
-    Args.Free;
+    Spec.Free;
   end;
   if Code = 125 then
   begin
@@ -1260,19 +1713,15 @@ begin
     Result := Result + 'setup=' + FileContentHash(D + 'setup.py') + ';';
 end;
 
-function RunPipInstall(VenvPy, WorkDir: string; const Args: TStringList; const LogFile: string;
-  out OutText: string): Integer;
-begin
-  OutText := RunProcessCapture(VenvPy, Args, WorkDir, 1200000, LogFile, Result);
-end;
-
 function PreparePythonEnvironment(const RepoPath: string; const Paths: TZStudioPaths;
   const LogFile: string; BasePercent, SpanPercent: Integer; out Log: string): Boolean;
 var
   Dirs: TStringList;
   I, Code, SubBase, SubSpan, StepSpan: Integer;
   Dir, VenvDir, VenvPy, BasePy, Fp, Marker, OutText, StepLog, AllOut: string;
+  UsedMirror, PipLog, PipSummary: string;
   Args: TStringList;
+  HasRequirements: Boolean;
 begin
   Result := True;
   Log := '';
@@ -1322,7 +1771,7 @@ begin
         BasePy := FindPythonExe(Paths);
         if BasePy = '' then
         begin
-          Log := '检测到 Python 依赖清单（' + Dir + '），但未找到 Python 解释器。请安装 Python 3.9+ 或在设置中指定 python.exe。';
+          Log := '检测到 Python 依赖清单（' + Dir + '），但未找到 Python 解释器。请安装 Python 3.9+、使用内嵌 tools\python，或在设置中指定 python.exe。';
           AppendLog(LogFile, Log);
           Exit(False);
         end;
@@ -1350,53 +1799,57 @@ begin
       end;
       BeginProgressStage(7, SubBase + Max(1, StepSpan div 3),
         Max(1, StepSpan - Max(1, StepSpan div 3) - 1), '安装 Python 依赖',
-        'pip 安装依赖：' + Dir);
-      Args.Clear;
-      Args.Add('-m');
-      Args.Add('pip');
-      Args.Add('install');
-      Args.Add('--disable-pip-version-check');
-      Args.Add('--no-input');
-      if FileExists(IncludeTrailingPathDelimiter(Dir) + 'requirements.txt') then
+        '测速选择国内 pip 镜像并自动安装依赖：' + Dir);
+      HasRequirements := FileExists(IncludeTrailingPathDelimiter(Dir) + 'requirements.txt');
+      if HasRequirements then
       begin
+        Args.Clear;
         Args.Add('-r');
         Args.Add('requirements.txt');
-        Code := RunPipInstall(VenvPy, Dir, Args, LogFile, OutText);
       end
       else
       begin
+        Args.Clear;
         Args.Add('-e');
         Args.Add('.');
-        Code := RunPipInstall(VenvPy, Dir, Args, LogFile, OutText);
-        if Code <> 0 then
-        begin
-          AppendLog(LogFile, 'pip install -e . failed; retrying: pip install .');
-          Args.Delete(Args.Count - 1);
-          Args.Delete(Args.Count - 1);
-          Args.Add('.');
-          Code := RunPipInstall(VenvPy, Dir, Args, LogFile, OutText);
-        end;
+      end;
+      Code := RunPipWithMirrors(VenvPy, Dir, Args, LogFile, '', OutText, UsedMirror, PipLog);
+      if (Code <> 0) and (Code <> 125) and (not HasRequirements) then
+      begin
+        AppendLog(LogFile, 'pip install -e . failed; retrying: pip install .');
+        Args.Clear;
+        Args.Add('.');
+        Code := RunPipWithMirrors(VenvPy, Dir, Args, LogFile, '', OutText, UsedMirror, PipLog);
       end;
       AllOut := TailOf(AllOut + LineEnding + OutText, MAX_LOG);
+      if Trim(PipLog) <> '' then
+      begin
+        AppendLog(LogFile, PipLog);
+        PipSummary := PipLog;
+      end
+      else
+        PipSummary := '';
       if Code = 125 then
       begin
-        Log := '已取消：准备 Python 环境';
+        Log := Log + PipSummary + LineEnding + '已取消：准备 Python 环境';
         Exit(False);
       end;
       if Code <> 0 then
       begin
         Log := 'pip 安装依赖失败（退出码 ' + IntToStr(Code) + '）：' + Dir + LineEnding +
-          TailOf(OutText, 1600);
+          PipSummary + LineEnding + TailOf(OutText, 1600);
         AppendLog(LogFile, Log);
         Exit(False);
       end;
       WriteRawTextFile(Marker, Fp);
       EmitProgress(SubBase + StepSpan, 'Python 环境已就绪：' + Dir);
-      StepLog := 'Python 环境已就绪：' + VenvDir;
+      StepLog := 'Python 环境已就绪（镜像：' + UsedMirror + '）：' + VenvDir;
       AppendLog(LogFile, StepLog);
+      if Trim(PipSummary) <> '' then
+        Log := Log + PipSummary + LineEnding;
       Log := Log + StepLog + LineEnding;
     end;
-    Log := Log + AllOut;
+    Log := Log + TailOf(AllOut, MAX_LOG);
     Result := True;
   finally
     Args.Free;

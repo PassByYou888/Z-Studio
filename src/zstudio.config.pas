@@ -9,8 +9,27 @@ uses
   {$IFDEF MSWINDOWS}Windows,{$ENDIF}
   ZStudio.Util;
 
+const
+  PIP_MIRROR_CHOICES = 7;
+  PIP_MIRROR_COUNT = 6;
+  PIP_MIRROR_CHOICE_KEYS: array[0..PIP_MIRROR_CHOICES - 1] of string =
+    ('auto', 'tsinghua', 'aliyun', 'tencent', 'ustc', 'huawei', 'pypi');
+  PIP_MIRROR_CHOICE_NAMES: array[0..PIP_MIRROR_CHOICES - 1] of string =
+    ('自动测速', '清华 TUNA', '阿里云', '腾讯云', '中科大 USTC', '华为云', 'PyPI 官方');
+  PIP_MIRROR_KEYS: array[0..PIP_MIRROR_COUNT - 1] of string =
+    ('tsinghua', 'aliyun', 'tencent', 'ustc', 'huawei', 'pypi');
+  PIP_MIRROR_NAMES: array[0..PIP_MIRROR_COUNT - 1] of string =
+    ('清华 TUNA', '阿里云', '腾讯云', '中科大 USTC', '华为云', 'PyPI 官方');
+  PIP_MIRROR_INDEX_URLS: array[0..PIP_MIRROR_COUNT - 1] of string =
+    ('https://pypi.tuna.tsinghua.edu.cn/simple',
+     'https://mirrors.aliyun.com/pypi/simple/',
+     'https://mirrors.cloud.tencent.com/pypi/simple',
+     'https://mirrors.ustc.edu.cn/pypi/simple/',
+     'https://repo.huaweicloud.com/repository/pypi/simple/',
+     'https://pypi.org/simple/');
+
 type
-  TZStudioMode = (zmGui, zmCheck, zmCheckEnv, zmPrepareEnv, zmList, zmSearch, zmLaunch, zmRunRepo,
+  TZStudioMode = (zmGui, zmCheck, zmCheckEnv, zmPrepareEnv, zmProbePip, zmList, zmSearch, zmLaunch, zmRunRepo,
     zmDownloadRepo, zmDownloadModel, zmDownloadBundle, zmImportKb, zmSmoke, zmSyncSite, zmIntegrateProject);
 
   TZStudioOptions = record
@@ -26,6 +45,7 @@ type
     PythonOverride: string;
     ToolsOverride: string;
     Source: string;
+    PipMirror: string;
     OutFile: string;
     ShotDir: string;
     Query: string;
@@ -57,6 +77,7 @@ type
 var
   GOptions: TZStudioOptions;
   GDownloadSource: string;
+  GPipMirrorChoice: string;
 
 procedure ResetOptions(var Options: TZStudioOptions);
 function LocalAppDir: string;
@@ -78,6 +99,12 @@ function BundledToolPath(const RelPath: string): string;
 function NormalizeSourceName(const Value: string): string;
 function LoadDownloadSource: string;
 function SaveDownloadSource(const Source: string): Boolean;
+function NormalizePipMirrorChoice(const Value: string): string;
+function PipMirrorDisplayName(const Choice: string): string;
+function PipMirrorIndexUrl(const Choice: string): string;
+function NextPipMirrorChoice(const Choice: string): string;
+function LoadPipMirrorPreference: string;
+function SavePipMirrorPreference(const Choice: string): Boolean;
 function LaunchDetached(const ExePath, WorkDir: string; out PID: Integer; out ErrMsg: string): Boolean;
 function OpenExternalUrl(const URL: string): Boolean;
 function OpenFolder(const Dir: string): Boolean;
@@ -92,6 +119,7 @@ begin
   Options.Limit := 100;
   Options.AllowBuild := True;
   Options.Source := '';
+  Options.PipMirror := '';
 end;
 
 function LocalAppDir: string;
@@ -202,6 +230,110 @@ begin
     Ini := TIniFile.Create(SettingsFilePath);
     try
       Ini.WriteString('download', 'source', NormalizeSourceName(Source));
+      Result := True;
+    finally
+      Ini.Free;
+    end;
+  except
+    Result := False;
+  end;
+end;
+
+function NormalizePipMirrorChoice(const Value: string): string;
+var
+  V: string;
+  I: Integer;
+begin
+  V := LowerCase(Trim(Value));
+  if (Copy(V, 1, 7) = 'http://') or (Copy(V, 1, 8) = 'https://') then
+    Exit(V);
+  if V = 'tuna' then
+    V := 'tsinghua'
+  else if (V = 'ali') or (V = 'aliyun') or (V = 'mirrors.aliyun') then
+    V := 'aliyun'
+  else if (V = 'tencent') or (V = 'qcloud') then
+    V := 'tencent'
+  else if (V = 'ustc') or (V = 'ustc-edu-cn') then
+    V := 'ustc'
+  else if (V = 'huaweicloud') or (V = 'huawei-cloud') then
+    V := 'huawei'
+  else if (V = 'official') or (V = 'pypi.org') then
+    V := 'pypi';
+  for I := 0 to PIP_MIRROR_CHOICES - 1 do
+    if V = PIP_MIRROR_CHOICE_KEYS[I] then
+      Exit(V);
+  Result := 'auto';
+end;
+
+function PipMirrorDisplayName(const Choice: string): string;
+var
+  V: string;
+  I: Integer;
+begin
+  V := NormalizePipMirrorChoice(Choice);
+  if (Copy(V, 1, 7) = 'http://') or (Copy(V, 1, 8) = 'https://') then
+    Exit('自定义镜像');
+  for I := 0 to PIP_MIRROR_CHOICES - 1 do
+    if V = PIP_MIRROR_CHOICE_KEYS[I] then
+      Exit(PIP_MIRROR_CHOICE_NAMES[I]);
+  Result := PIP_MIRROR_CHOICE_NAMES[0];
+end;
+
+function PipMirrorIndexUrl(const Choice: string): string;
+var
+  V: string;
+  I: Integer;
+begin
+  V := NormalizePipMirrorChoice(Choice);
+  if (Copy(V, 1, 7) = 'http://') or (Copy(V, 1, 8) = 'https://') then
+    Exit(V);
+  for I := 0 to PIP_MIRROR_COUNT - 1 do
+    if V = PIP_MIRROR_KEYS[I] then
+      Exit(PIP_MIRROR_INDEX_URLS[I]);
+  Result := '';
+end;
+
+function NextPipMirrorChoice(const Choice: string): string;
+var
+  V: string;
+  I: Integer;
+begin
+  V := NormalizePipMirrorChoice(Choice);
+  for I := 0 to PIP_MIRROR_CHOICES - 1 do
+    if V = PIP_MIRROR_CHOICE_KEYS[I] then
+      Exit(PIP_MIRROR_CHOICE_KEYS[(I + 1) mod PIP_MIRROR_CHOICES]);
+  Result := 'auto';
+end;
+
+function LoadPipMirrorPreference: string;
+var
+  Ini: TIniFile;
+begin
+  Result := 'auto';
+  if not FileExists(SettingsFilePath) then
+    Exit;
+  try
+    Ini := TIniFile.Create(SettingsFilePath);
+    try
+      Result := NormalizePipMirrorChoice(Ini.ReadString('python', 'pip_mirror', 'auto'));
+    finally
+      Ini.Free;
+    end;
+  except
+    Result := 'auto';
+  end;
+end;
+
+function SavePipMirrorPreference(const Choice: string): Boolean;
+var
+  Ini: TIniFile;
+begin
+  Result := False;
+  try
+    ForceDirectories(LocalAppDir);
+    Ini := TIniFile.Create(SettingsFilePath);
+    try
+      Ini.WriteString('python', 'pip_mirror', NormalizePipMirrorChoice(Choice));
       Result := True;
     finally
       Ini.Free;
@@ -526,4 +658,6 @@ begin
   Result := PtrInt(ShellExecute(0, 'open', PAnsiChar(Path), nil, nil, SW_SHOWNORMAL)) > 32;
 end;
 
+initialization
+  GPipMirrorChoice := 'auto';
 end.
