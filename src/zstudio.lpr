@@ -9,7 +9,7 @@ uses
   ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Main, ZStudio.Online;
 
 const
-  ZSTUDIO_VERSION = '2.4.0';
+  ZSTUDIO_VERSION = '2.5.0';
   ZSTUDIO_BUILD = '2026-12-24';
 
 var
@@ -20,7 +20,7 @@ begin
   WriteLn('Z-Studio ' + ZSTUDIO_VERSION + ' - 数据库驱动的 Z 系本地体验启动器');
   WriteLn('');
   WriteLn('Usage:');
-  WriteLn('  ZStudio.exe                              启动图形界面');
+  WriteLn('  ZStudio.exe                              启动图形界面（支持一键传播）');
   WriteLn('  ZStudio.exe --check [--out=FILE]         检查数据库、计数、截图资产与本机工具');
   WriteLn('  ZStudio.exe --check-env [--out=FILE]     检查 Python / C++ / ModelScope 工具链（JSON）');
   WriteLn('  ZStudio.exe --prepare-env [--target=REPO_OR_DIR] [--out=FILE]');
@@ -1143,7 +1143,7 @@ begin
   RequireDerivedFormResource := False;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.4';
+  Application.Title := 'Z-Studio 2.5';
   Application.CreateForm(TZStudioMainForm, frmMain);
   Application.Run;
   if GOptions.Mode = zmSmoke then

@@ -1,6 +1,6 @@
 unit ZStudio.Main;
 
-{ Z-Studio 2.4 main window.
+{ Z-Studio 2.5 main window.
 
   Design note (UI self-draw exception):
   Every visible element of this window is drawn by the embedded ZStudio.Render
@@ -17,7 +17,7 @@ uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, Clipbrd,
   Math, Windows, LazUTF8, LCLType, fpjson,
   ZStudio.Config, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Online, ZStudio.Util,
-  ZStudio.Render, ZStudio.GdiPlus;
+  ZStudio.Share, ZStudio.Render, ZStudio.GdiPlus;
 
 type
   TZRectF = record
@@ -74,7 +74,7 @@ type
 
     { layout rects }
     FRectChips: array[0..6] of TZRectF;
-    FRectSearch, FRectClear, FRectCategory, FRectSync, FRectSettings: TZRectF;
+    FRectSearch, FRectClear, FRectCategory, FRectShare, FRectSync, FRectSettings: TZRectF;
     FRectTheme, FRectThemeDark, FRectThemeLight: TZRectF;
     FRectListCard, FRectDetailCard: TZRectF;
     FRectPrimary, FRectRunHint, FRectSecondary, FRectOpenFolder, FRectOpenUrl: TZRectF;
@@ -88,6 +88,10 @@ type
     { background worker / task center }
     FWorker: TZStudioWorker;
     FBusy: Boolean;
+    FSharing: Boolean;
+    FShareEnabled: Boolean;
+    FLastShareOk, FLastShareRemote: Boolean;
+    FLastShareFile, FLastSharePage, FLastShareMessage, FLastShareError: string;
     FWorkerJobId: Integer;
     FWorkerLogFile, FWorkerJobKind, FWorkerEntityId, FWorkerRelatedRepo: string;
     FTaskTitle, FTaskStage, FTaskDetail, FTaskKind: string;
@@ -116,7 +120,8 @@ type
     FSmokeRepos, FSmokeDemos, FSmokeModels, FSmokeKnowledge, FSmokeProjects, FSmokeUpdates: Integer;
     FSmokeDefaultVisible, FSmokeSearchTotal, FSmokeSearchVisible: Integer;
     FSmokeDetailOpened, FSmokeModelOpened, FSmokeKnowledgeOpened, FSmokeProjectOpened, FSmokeUpdateOpened: Boolean;
-    FSmokeSettingsOpened, FSmokeThemeToggled, FSmokeRunHintOk: Boolean;
+    FSmokeSettingsOpened, FSmokeThemeToggled, FSmokeRunHintOk, FSmokeShareOk, FSmokeShareRemote: Boolean;
+    FSmokeShareError: string;
 
     procedure BindEvents;
     procedure InitTimers;
@@ -158,6 +163,7 @@ type
     procedure DoOpenFolder;
     procedure DoOpenUrl;
     procedure DoSync;
+    procedure DoShare(OpenBrowser, Quiet: Boolean);
     procedure SetActivity(const Msg: string);
     procedure Notify(const Msg: string; Kind: Integer = 0);
     procedure ShowToast(const Msg: string; Kind: Integer = 0);
@@ -781,7 +787,7 @@ begin
   ClientHeight := 860;
   Constraints.MinWidth := 1080;
   Constraints.MinHeight := 720;
-  Caption := 'Z-Studio 2.4 · Z 系本地体验启动器';
+  Caption := 'Z-Studio 2.5 · Z 系本地体验启动器';
   DoubleBuffered := True;
   KeyPreview := True;
   Font.Name := 'Microsoft YaHei UI';
@@ -880,6 +886,7 @@ end;
 procedure TZStudioMainForm.UpdateLayout;
 var
   W, H, I, X, SearchW, ChipW: Integer;
+  Compact: Boolean;
   BodyTop, BodyBottom, LeftW, RightX, RightW: Integer;
   CardX, CardY, CardW, CardH, RowY: Integer;
 begin
@@ -890,9 +897,13 @@ begin
   if H < 100 then
     H := 860;
 
-  SearchW := W - 760;
-  if SearchW < 280 then
-    SearchW := 280;
+  Compact := W < 1180;
+  if Compact then
+    SearchW := W - 824
+  else
+    SearchW := W - 760;
+  if SearchW < 248 then
+    SearchW := 248;
   if SearchW > 340 then
     SearchW := 340;
   FRectSearch := R(20, 106, SearchW, 38);
@@ -905,12 +916,20 @@ begin
       ChipW := 48
     else
       ChipW := 52;
+    if Compact then
+    begin
+      if I = 0 then
+        ChipW := 44
+      else
+        ChipW := 48;
+    end;
     FRectChips[I] := R(X, 108, ChipW, 34);
     Inc(X, ChipW + 6);
   end;
   FRectCategory := R(X + 2, 108, 118, 34);
   FRectSettings := R(W - 20 - 38, 108, 38, 34);
   FRectSync := R(FRectSettings.X - 8 - 98, 108, 98, 34);
+  FRectShare := R(FRectSync.X - 8 - 92, 108, 92, 34);
 
   BodyTop := 156;
   BodyBottom := H - 30;
@@ -1605,10 +1624,12 @@ begin
     FSecondaryEnabled := False;
     FOpenFolderEnabled := False;
     FOpenUrlEnabled := False;
+    FShareEnabled := False;
     FPrimaryHint := '';
     FPrimaryHintKind := 0;
     Exit;
   end;
+  FShareEnabled := (not FBusy) and (not FSharing);
   FPrimaryEnabled := not FBusy;
   FSecondaryEnabled := not FBusy;
   FOpenUrlEnabled := not FBusy;
@@ -2110,6 +2131,128 @@ begin
   end;
 end;
 
+procedure TZStudioMainForm.DoShare(OpenBrowser, Quiet: Boolean);
+var
+  Base, ShotFile, OpsHeadline, Msg, PageUrl, Summary, Url: string;
+  Info: TZShareInfo;
+  Res: TZShareResult;
+  ShotOk: Boolean;
+begin
+  if FSharing then
+    Exit;
+  if FSelected = nil then
+  begin
+    if not Quiet then
+      Notify('请先选中一个项目，再点击一键传播。', 0);
+    Exit;
+  end;
+  if FBusy then
+  begin
+    if not Quiet then
+      Notify('后台任务运行中，完成后再生成传播包。', 0);
+    Exit;
+  end;
+
+  FSharing := True;
+  UpdateButtons;
+  Screen.Cursor := crHourGlass;
+  FPopupCategory := False;
+  FActiveEdit := 0;
+  FToastUntil := 0;
+  try
+    Base := Trim(GOptions.SiteBase);
+    if Base = '' then
+      Base := DefaultSiteBase;
+    if Quiet then
+      FLastActivity := '正在生成一键传播包...'
+    else
+    begin
+      FLastActivity := '正在截取当前界面并生成分享页...';
+      Invalidate;
+      Application.ProcessMessages;
+    end;
+
+    ForceDirectories(ShareDirectory);
+    ShotFile := IncludeTrailingPathDelimiter(ShareDirectory) +
+      'zstudio_share_' + SafeFileComponent(FSelected.Kind) + '_' +
+      SafeFileComponent(FSelected.Id) + '_' + FormatDateTime('yyyymmdd_hhnnss', Now) + '.png';
+    ShotOk := CaptureWindowToFile(Handle, ShotFile);
+
+    Summary := Trim(FSelected.Summary);
+    if Summary = '' then
+      Summary := Trim(FSelected.Problem);
+    if Summary = '' then
+      Summary := Trim(FSelected.Subtitle);
+    Url := Trim(FSelected.Url);
+    if (FSelected.Kind = 'project') and (Trim(FSelected.RepoUrl) <> '') then
+      Url := Trim(FSelected.RepoUrl);
+    Info := BuildShareInfo(FSelected.Title, Summary, FSelected.Kind, FSelected.Id, Url, Base);
+    OpsHeadline := FetchLiveOpsHeadline(Base, 2500);
+    if OpsHeadline = '' then
+    begin
+      if FCountUpdates > 0 then
+        OpsHeadline := Format('zpascal.net 已收录 %d 条项目动态，站点持续更新中', [FCountUpdates])
+      else
+        OpsHeadline := 'zpascal.net 持续更新 Z 系开源项目与运营动态';
+    end;
+
+    if ShotOk then
+      CreateShare(Base, Info, ShotFile, OpsHeadline, 6000, Res)
+    else
+      CreateShare(Base, Info, '', OpsHeadline, 6000, Res);
+
+    FLastShareRemote := Res.Remote;
+    FLastShareFile := ShotFile;
+    FLastShareError := Res.Error;
+    if Res.Remote then
+    begin
+      PageUrl := Res.PageUrl;
+      Msg := Res.Message;
+      FLastSharePage := PageUrl;
+      WriteRawTextFile(ChangeFileExt(ShotFile, '.txt'), Msg);
+    end
+    else
+    begin
+      PageUrl := Info.SiteUrl;
+      FLastSharePage := PageUrl;
+      Msg := BuildShareMessage(Info, PageUrl, OpsHeadline, ZSTUDIO_DOWNLOAD_URL, ZSTUDIO_UPDATES_URL);
+      WriteRawTextFile(ChangeFileExt(ShotFile, '.txt'), Msg);
+    end;
+    FLastShareMessage := Msg;
+    FLastShareOk := (Msg <> '') and ShotOk;
+
+    if not Quiet then
+    begin
+      try
+        Clipboard.AsText := Msg;
+      except
+        on E: Exception do
+          FLastActivity := '传播包已生成，但写入剪贴板失败：' + E.Message;
+      end;
+      if Res.Remote then
+      begin
+        if OpenBrowser then
+          OpenExternalUrl(PageUrl);
+        Notify('已生成分享页并复制传播文案，浏览器已打开', 1);
+      end
+      else
+      begin
+        if OpenBrowser then
+          OpenExternalUrl(Info.SiteUrl);
+        if ShotOk then
+          Notify('网络不可用：已复制传播文案并保存截图', 0)
+        else
+          Notify('网络不可用：已复制传播文案', 0);
+      end;
+    end;
+  finally
+    Screen.Cursor := crDefault;
+    FSharing := False;
+    UpdateButtons;
+    Invalidate;
+  end;
+end;
+
 procedure TZStudioMainForm.DoPollTimer(Sender: TObject);
 var
   StageCode: Integer;
@@ -2580,6 +2723,8 @@ begin
     Exit('theme');
   if Hit(FRectSettings, X, Y) then
     Exit('settings');
+  if Hit(FRectShare, X, Y) and FShareEnabled then
+    Exit('share');
   if Hit(FRectSync, X, Y) then
     Exit('sync');
   if Hit(FRectSearch, X, Y) then
@@ -2743,6 +2888,12 @@ begin
   if Hit(FRectSettings, X, Y) then
   begin
     OpenSettings;
+    Exit;
+  end;
+  if Hit(FRectShare, X, Y) then
+  begin
+    if FShareEnabled then
+      DoShare(True, False);
     Exit;
   end;
   if Hit(FRectSync, X, Y) then
@@ -3102,7 +3253,7 @@ begin
   FSurface.Text('Z-Studio', 82, 18, 0, 27, C_TEXT, True);
   FSurface.FillRoundRect(214, 27, 52, 26, 13, P_VERSION_BG);
   FSurface.StrokeRoundRect(214, 27, 52, 26, 13, P_VERSION_BORDER, 1);
-  FSurface.Text('v2.4', 214, 32, 52, 13, C_CYAN, True, zaCenter);
+  FSurface.Text('v2.5', 214, 32, 52, 13, C_CYAN, True, zaCenter);
   FSurface.Text('Z 系本地体验启动器 · 真实 Demo · 仓库 · 模型', 82, 53, 314, 13, C_MUTED, False, zaLeft, True);
 
   { one-click theme switch }
@@ -3276,6 +3427,24 @@ begin
   TY := FRectCategory.Y + 15;
   FSurface.Line(TX, TY, TX + 4, TY + 4, C_MUTED, 1.5);
   FSurface.Line(TX + 4, TY + 4, TX + 8, TY, C_MUTED, 1.5);
+
+  { one-click share button }
+  if FShareEnabled then
+  begin
+    if FHoverId = 'share' then
+      FSurface.FillRoundRectGradient(FRectShare.X, FRectShare.Y, FRectShare.W, FRectShare.H, 11,
+        C_GRAD_A_HOVER, C_GRAD_B_HOVER, False)
+    else
+      FSurface.FillRoundRectGradient(FRectShare.X, FRectShare.Y, FRectShare.W, FRectShare.H, 11,
+        C_GRAD_A, C_GRAD_B, False);
+    FSurface.Text('一键传播', FRectShare.X, FRectShare.Y + 8, FRectShare.W, 13, C_ON_GRAD, True, zaCenter);
+  end
+  else
+  begin
+    FSurface.FillRoundRect(FRectShare.X, FRectShare.Y, FRectShare.W, FRectShare.H, 11, P_SYNC_DIS_BG);
+    FSurface.StrokeRoundRect(FRectShare.X, FRectShare.Y, FRectShare.W, FRectShare.H, 11, P_SYNC_DIS_BORDER, 1);
+    FSurface.Text('一键传播', FRectShare.X, FRectShare.Y + 8, FRectShare.W, 13, C_DIM, False, zaCenter);
+  end;
 
   { sync button }
   if FBusy then
@@ -3910,7 +4079,7 @@ begin
   if FLastActivity <> '' then
     LeftText := LeftText + '  ·  ' + ShortenForDisplay(FLastActivity, 70);
   FSurface.Text(LeftText, 32, Y + 7, W - 330, 12, C_MUTED, False, zaLeft, True);
-  RightText := '主入口 zpascal.net  ·  Z-Studio 2.4';
+  RightText := '主入口 zpascal.net  ·  Z-Studio 2.5';
   FSurface.Text(RightText, W - 310, Y + 7, 292, 12, C_DIM, False, zaRight);
 end;
 
@@ -4494,6 +4663,18 @@ begin
     end
     else if FSmokeStep = 10 then
     begin
+      DoShare(False, True);
+      FSmokeShareOk := FLastShareOk and (FLastShareFile <> '') and FileExists(FLastShareFile) and
+        (Pos(ZSTUDIO_DOWNLOAD_URL, FLastShareMessage) > 0) and
+        (FLastSharePage <> '');
+      FSmokeShareRemote := FLastShareRemote;
+      FSmokeShareError := FLastShareError;
+      if not FSmokeShareOk then
+        FSmokeErrors.Add('one-click share failed');
+      FSmokeStep := 11;
+    end
+    else if FSmokeStep = 11 then
+    begin
       tmrAuto.Enabled := False;
       WriteSmokeResult;
       Application.Terminate;
@@ -4531,6 +4712,10 @@ begin
     Obj.Add('settings_opened', FSmokeSettingsOpened);
     Obj.Add('theme_toggled', FSmokeThemeToggled);
     Obj.Add('run_hint_ok', FSmokeRunHintOk);
+    Obj.Add('share_ok', FSmokeShareOk);
+    Obj.Add('share_remote', FSmokeShareRemote);
+    if FSmokeShareError <> '' then
+      Obj.Add('share_error', StrToU8(FSmokeShareError));
     ErrArr := TJSONArray.Create;
     for I := 0 to FSmokeErrors.Count - 1 do
       ErrArr.Add(StrToU8(FSmokeErrors[I]));

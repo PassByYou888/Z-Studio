@@ -1,8 +1,8 @@
-# Z-Studio 2.4 使用说明
+# Z-Studio 2.5 使用说明
 
 ## 定位
 
-Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.4 在单 `TForm` 全自绘界面（无标准 LCL 可视控件与 `.lfm` 文件，说明见 `docs/UI_DESIGN.md`）与 2.3 运行环境集成基础上，完成界面与交互四项修正：标题区排版与 v2.4 胶囊、深色/浅色一键换肤并持久化、Demo 主按钮固定“一键运行”并显示就绪提示、左侧列表按本机能否直接运行做高亮/低亮分级。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
+Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.5 在单 `TForm` 全自绘界面（无标准 LCL 可视控件与 `.lfm` 文件，说明见 `docs/UI_DESIGN.md`）、2.4 双主题与就绪分级、2.3 运行环境集成基础上，新增“一键传播”：选中方案后一键截取实机界面、复制传播文案并生成含实时运营动态、官网入口与下载链接的分享落地页。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
 
 ## 构建
 
@@ -121,6 +121,14 @@ bin/ZStudio.exe
 - `mediakit_Demo/binary/_181_MediaKit_StreamLab.exe`（Z-MediaKit，可直接启动）
 
 需要本地服务的 Demo 会在详情“本地服务”字段与“登记状态”中提示。Z-Studio 只负责启动 Demo 与提示，不自动拉起本地模型服务。
+
+## 一键传播（2.5）
+
+1. 在左侧列表选中要推荐的 Demo、仓库、模型、知识、站点项目或更新动态。
+2. 点击工具栏右侧“一键传播”（无需任何设置）。
+3. 程序自动完成：截取当前 Z-Studio 窗口 PNG → 上传创建官网分享页 → 读取官网实时运营动态 → 复制完整传播文案到剪贴板 → 在默认浏览器打开 `https://zpascal.net/share.html?id=…`。
+4. 把已复制的文案粘贴到 QQ / 微信 / 论坛即可；目标用户打开分享页可以看到实机截图、最新运营动态，并一键打开网站、下载 Z-Studio 或打开项目地址。
+5. 本地留档：截图与文案保存在 `%LOCALAPPDATA%\ZStudio\share\zstudio_share_<kind>_<id>_<timestamp>.png|.txt`。网络不可用时自动复制带官网链接的备用文案并保存截图，不阻断使用。
 
 ## 命令行
 

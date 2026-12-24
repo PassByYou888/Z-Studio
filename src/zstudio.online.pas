@@ -9,6 +9,7 @@ uses
   {$IFDEF MSWINDOWS}, Windows{$ENDIF};
 
 function FetchTextUrl(const Url: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
+function PostJsonUrl(const Url, JsonBody: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
 function FetchSitePayloads(const Base: string; TimeoutMs: Integer;
   out ProjectsJson, UpdatesJson, Err: string): Boolean;
 function DefaultSiteBase: string;
@@ -185,17 +186,19 @@ begin
     Result := 0;
 end;
 
-function FetchTextUrl(const Url: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
+function RequestText(const Verb, Url, JsonBody: string; TimeoutMs: Integer;
+  out Body, Err: string): Boolean;
 var
   Scheme, Host, Path, Tmp: string;
   Port: Word;
   IsHttps: Boolean;
   Session, Conn, Req: THINTERNET;
-  Agent, WHost, WPath, WVerb: UnicodeString;
+  Agent, WHost, WPath, WVerb, WHeaders: UnicodeString;
   Flags: DWORD;
   Buf: array[0..16383] of Byte;
   Avail, Got: DWORD;
-  StatusCode: Integer;
+  StatusCode, BodyLen: Integer;
+  PostPtr: Pointer;
 begin
   Result := False;
   Body := '';
@@ -208,7 +211,7 @@ begin
   Conn := nil;
   Req := nil;
   try
-    Agent := WideFromUtf8('Z-Studio/2.4 (+https://zpascal.net)');
+    Agent := WideFromUtf8('Z-Studio/2.5 (+https://zpascal.net)');
     { WINHTTP_ACCESS_TYPE_DEFAULT_PROXY = 0 }
     Session := GWinHttpOpen(PWideChar(Agent), 0, nil, nil, 0);
     if Session = nil then
@@ -225,7 +228,7 @@ begin
       Err := 'WinHttpConnect failed: ' + IntToStr(GetLastError);
       Exit;
     end;
-    WVerb := WideFromUtf8('GET');
+    WVerb := WideFromUtf8(Verb);
     WPath := WideFromUtf8(Path);
     Flags := 0;
     if IsHttps then
@@ -236,7 +239,24 @@ begin
       Err := 'WinHttpOpenRequest failed: ' + IntToStr(GetLastError);
       Exit;
     end;
-    if not GWinHttpSendRequest(Req, nil, 0, nil, 0, 0, 0) then
+    BodyLen := Length(JsonBody);
+    PostPtr := nil;
+    if BodyLen > 0 then
+      PostPtr := PAnsiChar(JsonBody);
+    WHeaders := '';
+    if Verb = 'POST' then
+      WHeaders := WideFromUtf8('Content-Type: application/json; charset=utf-8'#13#10 +
+        'Accept: application/json');
+    if Verb = 'POST' then
+    begin
+      if not GWinHttpSendRequest(Req, PWideChar(WHeaders), DWORD(-1), PostPtr,
+        DWORD(BodyLen), DWORD(BodyLen), 0) then
+      begin
+        Err := 'WinHttpSendRequest failed: ' + IntToStr(GetLastError);
+        Exit;
+      end;
+    end
+    else if not GWinHttpSendRequest(Req, nil, 0, nil, 0, 0, 0) then
     begin
       Err := 'WinHttpSendRequest failed: ' + IntToStr(GetLastError);
       Exit;
@@ -285,9 +305,26 @@ begin
   end;
 end;
 
+function FetchTextUrl(const Url: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
+begin
+  Result := RequestText('GET', Url, '', TimeoutMs, Body, Err);
+end;
+
+function PostJsonUrl(const Url, JsonBody: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
+begin
+  Result := RequestText('POST', Url, JsonBody, TimeoutMs, Body, Err);
+end;
+
 {$ELSE}
 
 function FetchTextUrl(const Url: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
+begin
+  Body := '';
+  Err := 'WinHTTP runtime sync is only available on Windows';
+  Result := False;
+end;
+
+function PostJsonUrl(const Url, JsonBody: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
 begin
   Body := '';
   Err := 'WinHTTP runtime sync is only available on Windows';
