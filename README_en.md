@@ -1,10 +1,10 @@
-# Z-Studio 2.6
+# Z-Studio 2.7
 
 > English version: [README_en.md](README_en.md) | 中文版：[README.md](README.md)
 >
 > **Official website (sole main entry):** [https://zpascal.net](https://zpascal.net). The ModelScope `z-studio-lab` page is a secondary showcase shell; every link there opens the official site.
 
-**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository/model download, demo launch, Python dependency preparation, C++ toolchain builds, knowledge lookup, Markdown import, and online site-data sync. Version 2.5 added one-click sharing; version 2.6 turns Z-Studio into an installed desktop experience launcher whose setup bundles Git, curl, 7-Zip, Python (with venv and pip), and pmmake, adds one-click GitHub/Gitee download-source switching with automatic fallback, combined project + companion-model downloads, ModelScope model downloads, and a multi-stage task progress card. MIT license.**
+**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository/model download, demo launch, Python dependency preparation, C++ toolchain builds, knowledge lookup, Markdown import, and online site-data sync. Version 2.5 added one-click sharing; version 2.6 turns Z-Studio into an installed desktop experience launcher whose setup bundles Git, curl, 7-Zip, Python (with venv and pip), and pmmake, adds one-click GitHub/Gitee download-source switching with automatic fallback, combined project + companion-model downloads, ModelScope model downloads, and a multi-stage task progress card; version 2.7 adds User Project Integration, linking a locally downloaded or cloned Pascal repository into an existing or new local project through PascalMake. MIT license.**
 
 ## What this tool solves
 
@@ -14,11 +14,12 @@
 - The latest site projects and updates live in the same database and search index. The desktop app can sync them online through WinHTTP, and maintenance scripts can fetch them and rebuild the seed database.
 - The public seed database stores only public-safe content and relative paths. Local paths, job logs, and imported knowledge live under `%LOCALAPPDATA%\ZStudio\`.
 
-## What version 2.6 covers
+## What version 2.7 covers
 
-- Database: SQLite schema 3, copied from the seed database to `%LOCALAPPDATA%\ZStudio\zstudio.db` on first run. Existing schema 2 local databases migrate in place to schema 3 on open while keeping local state and imported knowledge. On Windows it loads the system `winsqlite3.dll` and falls back to `sqlite3.dll` when missing.
+- Database: SQLite schema 4, copied from the seed database to `%LOCALAPPDATA%\ZStudio\zstudio.db` on first run. Existing older-schema local databases migrate in place on open while keeping local state and imported knowledge. On Windows it loads the system `winsqlite3.dll` and falls back to `sqlite3.dll` when missing.
 - Public data volume: 81 repositories, 935 demos, 77 ModelScope models, 95 public knowledge entries, 21 site projects, and 43 updates. Six featured demos include real screenshots captured from their running interfaces.
-- Tables: `repos`, `demos`, `models`, `knowledge`, `site_projects`, `site_updates`, `search_index`, `local_state`, `jobs`, and `meta`. Search uses a unified search index with multi-term AND substring matching that is stable for Chinese text, and every search result carries a `url` field.
+- Tables: `repos`, `demos`, `models`, `knowledge`, `site_projects`, `site_updates`, `search_index`, `local_state`, `jobs`, `user_projects`, and `meta`. Search uses a unified search index with multi-term AND substring matching that is stable for Chinese text, and every search result carries a `url` field.
+- User project integration (2.7): the “项目接入” toolbar button opens a wizard for the project name, project directory (existing project or new directory), and a locally downloaded repository directory. “一键接入” starts a background PascalMake (`pmmake`) job: new projects get a generated `pmmake.pms` plus `.lpi` / `.dproj`, while existing projects back up `pmmake.pms`, append relative `unitpath` entries, and regenerate project files. The result page states “已接入，现在可以用仓库代码了” and lists the project, repository, relative unit path, generated files, and a `uses` example. Moving the project or repository only requires rerunning the wizard to clean old references and refresh. Integration records live in `user_projects`.
 - Main window: dark Aurora and light self-drawn themes with a header “深色 / 浅色” segmented switch that applies instantly and persists to `[ui] theme` in `%LOCALAPPDATA%\ZStudio\settings.ini`; a `v2.6` pill and a wider, clearer subtitle sit beside the “Z-Studio” title, and KPI cards, search box, 7 kind filter chips, category dropdown, discovery list, detail card, status bar, settings overlay, and toasts all follow the theme. It creates no standard LCL visual controls; see [docs/UI_DESIGN.md](docs/UI_DESIGN.md) for the documented custom-drawn exception.
 - Run readiness and list tiers: the demo primary button is always “一键运行” with an adjacent hint — “已就绪，可直接运行” in green when a local executable exists, or “需下载后才能运行” in amber otherwise; clicking still runs the existing background download/prepare/launch pipeline. In the left list, locally runnable demos are highlighted (bright cyan-tinted row, bright title, green “可运行” badge) while demos that need downloading are dimmed (low-contrast row, muted text, amber “需下载” badge).
 - One-click sharing (2.5): with an entry selected, the “一键传播” toolbar button captures the current window as PNG, POSTs JSON and screenshot to `https://zpascal.net/api/share/create`, copies a share message with the share URL, live site update, Z-Studio download link, and project URL, then opens `https://zpascal.net/share.html?id=…`. The screenshot and text are also saved under `%LOCALAPPDATA%\ZStudio\share`. When offline, it falls back to the local screenshot plus a website-linked message without blocking the user.
@@ -35,7 +36,7 @@
 - ModelScope models: one-click download by `owner/name` into the local model directory, with optional `--include` filtering. Private repos require a local ModelScope login; a missing CLI triggers automatic managed-environment bootstrap.
 - Knowledge: 12 built-in guides, one summary page per code repository, and task-based model lists. Users can import their own Markdown directory into the local database copy without touching the public seed.
 - Settings: the top-right settings button opens an in-window self-drawn overlay to configure the demo root, repository directory, model directory, local knowledge directory, `pmmake`, `modelscope`, and Python executable paths. It includes Python / C++ / ModelScope diagnostics and a “准备模型环境” button; saved to `%LOCALAPPDATA%\ZStudio\settings.ini`.
-- CLI: `--check`, `--check-env`, `--prepare-env`, `--list`, `--search`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--download-bundle`, `--import-kb`, `--sync-site`, and `--smoke`, all emitting machine-readable JSON (prefer `--out=<file>`), plus `--tools-dir` and `--source=github|gitee`.
+- CLI: `--check`, `--check-env`, `--prepare-env`, `--list`, `--search`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--download-bundle`, `--integrate-project`, `--import-kb`, `--sync-site`, and `--smoke`, all emitting machine-readable JSON (prefer `--out=<file>`), plus `--tools-dir` and `--source=github|gitee`.
 
 ## Repository layout
 
@@ -112,6 +113,7 @@ Main window behavior:
 - Download source and companion models: demo and repository details show a “下载源 · GitHub / Gitee” pill that switches instantly; entries with a recommended companion model show its name and status. If a demo exe exists locally but its model is not ready, clicking “一键运行” downloads the model first and then launches. The repository primary button “项目+模型” downloads the repository and then the model in one background task.
 - Secondary actions vary by kind: “仅下载仓库” (or “下载模型” when a companion model exists) for demos, “下载配套模型” / “运行代表 Demo” for repositories, “复制命令” for models, “复制链接” for knowledge, “复制项目链接” for site projects, and “复制摘要” for updates. “打开目录” opens an existing local demo, repository, or model folder; “打开链接” opens the repository, model page, source, or original article according to kind.
 - The “一键传播” button captures the current Z-Studio window, copies the share message, and opens the public share page; recipients can view the screenshot, realtime site activity, open the website, download Z-Studio, and open the project URL.
+- The “项目接入” (2.7) toolbar button opens the project integration wizard: enter a project name, project directory, and repository directory (or click a locally downloaded repository on the right / browse for a folder), then click “一键接入 →”. On success the result page confirms “已接入，现在可以用仓库代码了” and offers Open Project Folder / Copy uses Example / Integrate Another Repository / Done. Rerun the wizard after moving the project or repository to refresh relative references. Requires `pmmake` (bundled in the installer or passed via `--pmmake`).
 - The top “同步站点” button fetches the latest site projects and updates via WinHTTP, then refreshes counts, categories, and the list while keeping the current selection when possible.
 - Downloads, builds, resolution, and launches run on a background thread; the task card shows multi-stage steps, a pulsing current step, detail, elapsed time, live speed, estimated time remaining, progress bar, and a cancel button, then refreshes local state when done.
 - “设置” opens an in-window self-drawn overlay for local and tool paths. Priority: command-line option, then environment variable, then settings file, then default directory. The lower panel shows live Python, C++, and ModelScope status; the “准备模型环境” button creates the managed ModelScope virtual environment in the background.
@@ -144,6 +146,7 @@ bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.js
 bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json
 bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
 bin/ZStudio.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json
+bin/ZStudio.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
 bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json
 bin/ZStudio.exe --sync-site --site-base=https://zpascal.net --out=sync.json
 bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json
@@ -160,6 +163,7 @@ bin/ZStudio.exe --version
 - `--run-repo <repo-id>`: downloads the repository; launches the primary demo when registered, otherwise downloads and builds; `--no-build` disables building.
 - `--download-model <owner/name>`: downloads a model through the ModelScope CLI; `--include=PATTERN` filters files.
 - `--download-bundle <repo-id>`: downloads a repository and its companion model in one run; `--source=github|gitee` selects the preferred source and `--include=PATTERN` limits model files.
+- `--integrate-project <repo-dir-or-id>`: links a local repository into a Pascal project with `--project-name` and `--project-dir` (optional `--repo-name`); generates or extends `pmmake.pms` references, runs `pmmake` to generate/refresh `.lpi` and `.dproj`, and emits an integration result JSON.
 - `--import-kb`: imports a local Markdown directory into the local database; use `--import-kb=<dir>` or configure the knowledge directory in settings first.
 - `--sync-site`: syncs site projects and updates online through WinHTTP into the local database; `--site-base=<url>` overrides the default site base `https://zpascal.net`.
 - `--smoke`: runs the GUI, verifies counts, demo search for “语音”, featured demo detail with companion-model hint, model detail, knowledge detail, site project detail, update detail, the settings overlay, theme switching, the demo run hint, and download-source switching (`bundle_model_hint=true`, `source_toggled=true`), and saves ten real client-area screenshots (including a multi-stage task card sample); step 10 verifies one-click share creation (`share_ok=true`; `share_remote=true` when online). Exits 0 when all checks pass.
@@ -237,7 +241,23 @@ Multi-stage task card: model-download stage for “TTS-LF Voice Studio”, showi
 
 ![Z-Studio multi-stage task card](docs/screenshots/zstudio_task.png)
 
-All ten screenshots were captured from real running windows by the `--smoke` flow, not from mockups. Public screenshots contain no local drive paths.
+User Project Integration wizard (2.7): enter the project name, project directory, and repository directory, pick a locally downloaded repository on the right, and let PascalMake generate and validate the project in one click.
+
+![Z-Studio project integration wizard](docs/screenshots/zstudio_integrate_wizard.png)
+
+Project integration result page (2.7): confirms “已接入，现在可以用仓库代码了” and lists the project, repository, relative `unitpath`, generated files, and `uses` example.
+
+![Z-Studio project integration result](docs/screenshots/zstudio_integrate_result.png)
+
+Project integration wizard in the light theme (2.7).
+
+![Z-Studio project integration wizard light](docs/screenshots/zstudio_integrate_wizard_light.png)
+
+Project integration result page in the light theme (2.7).
+
+![Z-Studio project integration result light](docs/screenshots/zstudio_integrate_result_light.png)
+
+Screenshots above are captured from real running windows by `--smoke`. Five additional promo compositions built from real UI captures live in `docs/promo/` (hero, six-demo showcase, project integration, light theme, share card) and power the public gallery and site promotion.
 
 ## About the Author
 

@@ -1,4 +1,4 @@
-# Z-Studio 2.6
+# Z-Studio 2.7
 
 > **Z 系开源项目导航**：本项目属于 Z 系开源生态。项目入口 [zpascal.net/zstudio.html](https://zpascal.net/zstudio.html) · 能力与下载总览 [zpascal.net](https://zpascal.net/) · 桌面工作台 [Z-Studio](https://zpascal.net/zstudio.html) · 开源主页 [GitHub @PassByYou888](https://github.com/PassByYou888) · 问题反馈 [Issues](https://github.com/PassByYou888/Z-Studio/issues)
 
@@ -7,7 +7,7 @@
 >
 > **官方入口**：正式网站与唯一主入口是 [https://zpascal.net](https://zpascal.net)；魔搭 `z-studio-lab` 为第二展示渠道的展示外壳，页面点击全部跳转官网。
 
-**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 新增“一键传播”；2.6 升级为安装版桌面体验启动器：安装包内嵌 Git、curl、7-Zip、Python（含 venv、pip）与 pmmake，用户安装后即可使用；支持 GitHub / Gitee 下载源一键切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载及多阶段任务进度卡。MIT 许可证。**
+**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 新增“一键传播”；2.6 升级为安装版桌面体验启动器：安装包内嵌 Git、curl、7-Zip、Python（含 venv、pip）与 pmmake，用户安装后即可使用；支持 GitHub / Gitee 下载源一键切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载及多阶段任务进度卡；2.7 新增“项目接入”：把本机已下载或克隆的 Pascal 仓库通过 PascalMake 一键接入用户现有或新建的本地工程。MIT 许可证。**
 
 ## 这个工具解决什么问题
 
@@ -17,11 +17,12 @@
 - 站点最新项目与更新动态已进入同一数据库与搜索索引；桌面端可通过 WinHTTP 在线同步，也可由维护脚本抓取后重建种子库。
 - 公开种子库只保存公开安全内容与相对路径；本机路径、任务日志与导入内容写入用户目录 `%LOCALAPPDATA%\ZStudio\`。
 
-## 2.6 能力范围
+## 2.7 能力范围
 
-- 数据库：SQLite Schema 3，默认从种子库复制到 `%LOCALAPPDATA%\ZStudio\zstudio.db`；已有 Schema 2 本机库打开时原地迁移到 Schema 3，保留本机状态与导入知识；Windows 使用系统自带的 `winsqlite3.dll`，缺失时回退 `sqlite3.dll`。
+- 数据库：SQLite Schema 4，默认从种子库复制到 `%LOCALAPPDATA%\ZStudio\zstudio.db`；已有旧 Schema 本机库打开时原地迁移，保留本机状态与导入知识；Windows 使用系统自带的 `winsqlite3.dll`，缺失时回退 `sqlite3.dll`。
 - 公开数据规模：仓库 81 个、Demo 935 个、ModelScope 模型 77 个、公开知识 95 条、站点项目 21 个、更新动态 43 条；其中 6 个精选 Demo 附带来自真实运行界面的截图。
-- 数据表：`repos`、`demos`、`models`、`knowledge`、`site_projects`、`site_updates`、`search_index`、`local_state`、`jobs`、`meta`；检索采用统一搜索索引加多词 AND 的子串匹配，对中文稳定；检索结果统一带 `url` 字段。
+- 数据表：`repos`、`demos`、`models`、`knowledge`、`site_projects`、`site_updates`、`search_index`、`local_state`、`jobs`、`user_projects`、`meta`；检索采用统一搜索索引加多词 AND 的子串匹配，对中文稳定；检索结果统一带 `url` 字段。
+- 用户项目接入（2.7）：工具栏“项目接入”打开向导，填写工程名、工程目录（已有工程或新建目录）与本机已下载仓库目录，点击“一键接入”后由后台任务调用 PascalMake（`pmmake`）：新建工程自动写入 `pmmake.pms` 并生成 `.lpi` / `.dproj`，已有工程备份 `pmmake.pms` 后追加相对 `unitpath` 引用并刷新工程文件；结果页明确提示“已接入，现在可以用仓库代码了”，列出工程、引用仓库、相对引用路径、生成文件与 `uses` 示例；移动工程或仓库后可重跑向导自动清理旧引用并刷新。接入记录保存在 `user_projects` 表。
 - 主界面：深色 Aurora 与浅色双主题自绘界面，头部“深色 / 浅色”分段胶囊一键换肤并写入 `%LOCALAPPDATA%\ZStudio\settings.ini` 的 `[ui] theme`；标题“Z-Studio”旁为 `v2.6` 胶囊与加宽副标题，6 个 KPI 统计卡、搜索框、7 个类型筛选 chip、分类下拉、发现列表、结构化详情卡、底部状态栏、设置弹层与 Toast 均随主题切换；不使用标准 LCL 可视控件，详见 [docs/UI_DESIGN.md](docs/UI_DESIGN.md)。
 - 运行提示与列表分级：Demo 主按钮固定显示“一键运行”，按钮旁提示“已就绪，可直接运行”（绿色）或“需下载后才能运行”（琥珀色），点击后仍按既有闭环在后台下载、准备环境并启动；左侧列表中本机已有可执行文件、可直接运行的项高亮（青色浅底、亮色标题与绿色“可运行”徽章），需下载才能运行的 Demo 低亮（低对比灰底、暗色文字与琥珀“需下载”徽章）。
 - 一键传播（2.5）：工具栏右侧“一键传播”按钮在选中条目后一键完成：截取当前实机界面 PNG → 调用 `POST https://zpascal.net/api/share/create` 上传截图与条目元数据 → 复制含分享页、实时运营动态、Z-Studio 下载与项目地址的传播文案 → 自动打开官网分享页 `https://zpascal.net/share.html?id=…`；截图与文案同时保存在 `%LOCALAPPDATA%\ZStudio\share`。网络不可用时自动退化为本地截图 + 官网链接备用文案，不阻断使用。
@@ -38,7 +39,7 @@
 - ModelScope 模型：按 `owner/name` 一键下载到本机模型目录，支持 `--include` 过滤；私有仓提示需要本机 ModelScope 登录态；缺少 CLI 时自动引导托管环境。
 - 知识：内置 12 篇使用指南、每个有代码仓库的摘要页与模型任务清单；支持导入用户本地 Markdown 目录到本机数据库副本，不影响公开种子库。
 - 设置：点击右上角设置按钮打开窗口内自绘设置层，可配置 Demo 根目录、仓库下载目录、模型目录、本地知识目录、`pmmake`、`modelscope` 与 Python 可执行文件路径，内置 Python / C++ / ModelScope 三行环境诊断与“准备模型环境”按钮，保存到 `%LOCALAPPDATA%\ZStudio\settings.ini`。
-- 命令行：`--check`、`--check-env`、`--prepare-env`、`--list`、`--search`、`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--download-bundle`、`--import-kb`、`--sync-site`、`--smoke`，全部输出机器可读 JSON（推荐 `--out=<file>`）；支持 `--tools-dir`、`--source=github|gitee`。
+- 命令行：`--check`、`--check-env`、`--prepare-env`、`--list`、`--search`、`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--download-bundle`、`--integrate-project`、`--import-kb`、`--sync-site`、`--smoke`，全部输出机器可读 JSON（推荐 `--out=<file>`）；支持 `--tools-dir`、`--source=github|gitee`。
 
 ## 仓库结构
 
@@ -115,6 +116,7 @@ bin/ZStudio.exe
 - 下载源与配套模型：Demo / 仓库详情右上角显示“下载源 · GitHub / Gitee”胶囊，点击即时切换；存在推荐配套模型的条目会显示模型名称与状态。Demo 在本机已有 exe 但模型未就绪时，点击“一键运行”会先补齐模型再启动；仓库主按钮“项目+模型”会在一个后台任务中先下载项目再下载模型。
 - 次级按钮随类型变化：Demo 为“仅下载仓库”，仓库为“运行代表 Demo”，模型为“复制命令”，知识为“复制链接”，站点项目为“复制项目链接”，更新动态为“复制摘要”；“打开目录”用于打开本机已存在的 Demo、仓库或模型目录；“打开链接”按类型打开仓库、模型页、来源或原文。
 - 工具栏右侧“一键传播”：选中目标方案后点击一次，自动截取当前窗口、复制传播文案并打开官网分享页；目标用户打开分享页即可看实机截图、官网实时运营信息，并一键打开网站、下载 Z-Studio 或打开项目地址。
+- 工具栏“项目接入”（2.7）：点击打开向导，工程名、工程目录、开源仓库目录三步填写；可从右侧“本机已下载仓库”点选，也可手动点“浏览”选择目录。点击“一键接入 →”后进入后台任务，成功即弹出结果页，告知“已接入，现在可以用仓库代码了”，提供“打开工程目录 / 复制 uses 示例 / 再接入一个仓库 / 完成”；移动工程或仓库后重跑向导即可刷新相对引用。需要本机具备 `pmmake`（安装版已内嵌，也可用 `--pmmake` 指定）。
 - 顶部“同步站点”按钮会通过 WinHTTP 拉取最新站点项目与更新动态，完成后刷新统计、分类与列表并尽量保留当前选中项。
 - 下载、构建、定位与启动都在后台线程执行；任务卡显示多阶段步骤、当前阶段脉冲、详情、耗时、实时速率、预计剩余时间、进度条和取消按钮，完成后自动刷新本机状态。
 - “设置”打开窗口内自绘设置层，可修改本机路径与工具路径；解析优先级为命令行参数高于环境变量，高于设置文件，高于默认目录。设置层下方实时显示 Python、C++、ModelScope 状态，“准备模型环境”按钮在后台创建托管 ModelScope 虚拟环境。
@@ -147,6 +149,7 @@ bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.js
 bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json
 bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
 bin/ZStudio.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json
+bin/ZStudio.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
 bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json
 bin/ZStudio.exe --sync-site --site-base=https://zpascal.net --out=sync.json
 bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json
@@ -163,6 +166,7 @@ bin/ZStudio.exe --version
 - `--run-repo <repo-id>`：下载仓库；有代表 Demo 时调用运行闭环，没有代表 Demo 时下载并构建；`--no-build` 可关闭构建。
 - `--download-model <owner/name>`：调用 ModelScope CLI 下载模型，支持 `--include=PATTERN` 过滤。
 - `--download-bundle <repo-id>`：一次下载项目与配套模型；`--source=github|gitee` 指定优先下载源，`--include=PATTERN` 可限制模型文件范围。
+- `--integrate-project <repo-dir-or-id>`：把本地仓库接入 Pascal 工程，配合 `--project-name`、`--project-dir`（可选 `--repo-name`）使用；自动生成或追加 `pmmake.pms` 引用并调用 `pmmake` 生成/刷新 `.lpi` / `.dproj`，输出接入结果 JSON。
 - `--import-kb`：把本机 Markdown 目录导入本机数据库；既可 `--import-kb=<dir>`，也可先用设置配置知识目录。
 - `--sync-site`：通过 WinHTTP 在线同步站点项目与更新动态到本机数据库；`--site-base=<url>` 可覆盖默认站点地址 `https://zpascal.net`。
 - `--smoke`：以 GUI 模式启动，验证计数、搜索“语音”筛出演示、精选 Demo 详情（配套模型提示）、模型详情、知识详情、站点项目详情、更新动态详情、设置页、主题切换、Demo 运行提示与下载源切换（`bundle_model_hint=true`、`source_toggled=true`），保存 10 张真实客户区截图（含多阶段任务卡样例）；第 10 步触发一键传播并验证截图、文案与分享页创建（`share_ok=true`；联网时 `share_remote=true`）。全部通过退出码 0。
@@ -239,7 +243,23 @@ Demo 详情：Z-Chart Overview 的真实截图、问题、场景、输入输出�
 
 ![Z-Studio 多阶段任务卡](docs/screenshots/zstudio_task.png)
 
-以上 10 张截图均由 Z-Studio 的 `--smoke` 流程从真实运行窗口采集，不是设计稿或概念图；公开截图不包含本机盘符路径。
+用户项目接入向导（2.7）：填写工程名、工程目录与本机已下载仓库，右侧点选本机仓库，一键接入由 PascalMake 完成生成与校验。
+
+![Z-Studio 项目接入向导](docs/screenshots/zstudio_integrate_wizard.png)
+
+项目接入结果页（2.7）：明确提示“已接入，现在可以用仓库代码了”，列出工程、引用仓库、相对 `unitpath`、生成文件与 `uses` 示例。
+
+![Z-Studio 项目接入结果](docs/screenshots/zstudio_integrate_result.png)
+
+项目接入向导（浅色主题 2.7）。
+
+![Z-Studio 项目接入向导浅色](docs/screenshots/zstudio_integrate_wizard_light.png)
+
+项目接入结果页（浅色主题 2.7）。
+
+![Z-Studio 项目接入结果浅色](docs/screenshots/zstudio_integrate_result_light.png)
+
+以上截图由 `--smoke` 流程从真实运行窗口采集；`docs/promo/` 下另存 5 张由真实实机截图合成的推广素材（主视觉、六大 Demo 合集、项目接入、浅色换肤、分享卡片），用于官网图库与传播。
 
 ## 授权与法律风险自评清单
 

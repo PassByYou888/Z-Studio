@@ -1,3 +1,22 @@
+# Z-Studio 2.7 验收记录
+
+日期：2026-12-24
+
+## 2.7 用户项目接入验收
+
+本版在 2.6 安装版、内嵌工具与组合下载基础上，新增「用户项目接入（PascalMake）」并把种子库升级为 Schema 4。
+
+- **构建**：`lazbuild src/zstudio.lpi` 退出码 0，`7734 lines compiled`，无 Fatal/Error；产物 `bin/zstudio.exe`（Z-Studio 2.7，Application.Title 与界面胶囊同步为 2.7）。
+- **种子库**：`python tools/build_db.py --seed-dir data/seed --out data/zstudio.db` 重建成功，3,579,904 字节；计数 81 / 935 / 77 / 95 / 21 / 43；`schema_version=4`、`app_version=2.7.0`；新增 `user_projects` 表。
+- **CLI 实测**：`--integrate-project <repo> --project-name CliApp --project-dir <dir> --pmmake=<pmmake.exe> --out=out.json` 返回 `ok=true`、`project_kind=created`、`unit_dir_count=1`、`unit_paths=..\repo\src;`、`sample_uses=uses foo;`、`generated_files=src\CliApp.lpi,` 与 `projects=1 dproj=0 lpi=1 failed=0 warnings=0`。
+- **GUI 冒烟**：`zstudio.exe --smoke --shot-dir=<shots> --out=<smoke.json> --pmmake=<pmmake.exe>` 退出码 0；`ok=true`、`errors=[]`；`repo_count=81`、`demo_count=935`、`model_count=77`、`knowledge_count=95`、`project_count=21`、`update_count=43`；保留 `share_ok=true`、`share_remote=true`、`bundle_model_hint=true`、`source_toggled=true` 等既有断言，并新增 `integrate_wizard_opened=true`、`integrate_ok=true`、`integrate_project=SmokeApp`、`integrate_repo=SmokeRepo`。
+- **真实接入闭环**：冒烟在临时目录创建含 `SmokeMath.pas` / `SmokeText.pas` 的 `SmokeRepo` 与 `SmokeApp` 工程，打开向导并截图，触发后台 `integrate-project` 任务，由真实 `pmmake` 生成 `pmmake.pms`、`src\SmokeApp.lpi`、`src\SmokeApp.lpr` 与 `.zstudio\project_links.ini`，校验数据库 `user_projects` 记录并截图结果页；浅色主题下再验证结果页与向导。
+- **界面截图**：生成 14 张 1280×860 真实客户区截图，新增 `zstudio_integrate_wizard.png`、`zstudio_integrate_result.png`、`zstudio_integrate_wizard_light.png`、`zstudio_integrate_result_light.png`；目检深/浅向导和结果页无文字重叠、无截断，字段标签与副标题已分离，结果页明确显示“已接入，现在可以用仓库代码了”与 `uses SmokeMath, SmokeText;`。
+- **推广素材**：用真实实机截图通过脚本合成 5 张推广图（`docs/promo/zstudio-promo-hero.jpg`、`zstudio-promo-showcase.jpg`、`zstudio-promo-integrate.jpg`、`zstudio-promo-light.jpg`、`zstudio-promo-social.jpg`），连同 4 张 2.7 实机截图上传官网图库并写入更新日志；公网回读确认 9 张图均 200 可打开、更新动态 `update-my1bjurq-93f4c8` 进入 live 流。
+- **边界**：2.7 安装包尚未重新打包（当前公开安装包仍为 `ZStudio-Setup-2.6.0.exe`）；2.7 变更已源码级验收并提交仓库，安装包重打包列入下一发布动作。
+
+---
+
 # Z-Studio 2.6 验收记录
 
 日期：2026-12-24

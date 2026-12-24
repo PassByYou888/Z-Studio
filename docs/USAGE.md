@@ -1,8 +1,8 @@
-Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.6 起以安装版分发，安装包内嵌 Git、curl、7-Zip、Python 3.12（含 venv/pip）与 pmmake；支持 GitHub / Gitee 下载源切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载、多阶段任务进度卡，并保留 2.5 的一键传播与 2.4 双主题。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。# Z-Studio 2.6 使用说明
+# Z-Studio 2.7 使用说明
 
 ## 定位
 
-Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.5 在单 `TForm` 全自绘界面（无标准 LCL 可视控件与 `.lfm` 文件，说明见 `docs/UI_DESIGN.md`）、2.4 双主题与就绪分级、2.3 运行环境集成基础上，新增“一键传播”：选中方案后一键截取实机界面、复制传播文案并生成含实时运营动态、官网入口与下载链接的分享落地页。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
+Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.6 起以安装版分发，安装包内嵌 Git、curl、7-Zip、Python 3.12（含 venv/pip）与 pmmake；支持 GitHub / Gitee 下载源切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载、多阶段任务进度卡；2.7 新增“项目接入”，通过 PascalMake 把本机已下载或克隆的 Pascal 仓库一键接入用户现有或新建的本地工程，并给出“已接入，现在可以用仓库代码了”的结果页。公开种子数据库是 `data/zstudio.db`（Schema 4），本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
 
 ## 构建
 
@@ -125,6 +125,18 @@ bin/ZStudio.exe
 - “同步站点”：位于主界面工具条右侧，通过 WinHTTP 拉取 `https://zpascal.net/api/site/projects.json` 与 `updates.json`，在事务内更新 `site_projects`、`site_updates` 与搜索索引；完成后刷新统计、分类与列表，并尽量保留当前选中项。
 - 后台任务卡：按钮执行后进入后台线程，底部任务卡显示任务图标、标题、多阶段步骤节点（项目 / 模型 / 环境 / 启动等，当前步骤脉冲高亮、完成步骤打勾）、详情、已用时间、实时速率、预计剩余时间、流光进度条与“取消”按钮；模型下载成功后在模型目录写入 `.zstudio-ready`，再次运行不会重复下载。界面在任务期间保持可搜索、滚动和查看设置。任务记录写入数据库 `jobs` 表，本机状态写入 `local_state` 表，Toast 显示结果。
 
+## 用户项目接入（2.7）
+
+面向“已经把仓库下载/克隆到本机，想在我的 Pascal 工程里直接使用它”的场景，工具栏“项目接入”提供傻瓜化向导：
+
+1. 点击工具条上的“项目接入”打开模态向导；首次进入会预填上次接过的工程（目录仍存在时），否则根据当前选中 Demo/仓库或本机已下载仓库给出默认工程名与目录。
+2. 填写**工程名**、**工程目录**（已有工程目录或尚未存在的新目录）与**开源仓库目录**（已下载/已克隆的本地仓库根目录）。右侧“本机已下载仓库”列出数据库中已下载到本机的仓库，点一下即可自动填入仓库目录；也可以点“浏览”手动选择目录。
+3. 点击“一键接入 →”。后台线程调用 PascalMake（`pmmake`）：新建工程自动写入 `pmmake.pms` 并生成 `.lpi` / `.dproj`；已有工程自动备份 `pmmake.pms` 为 `pmmake.pms.zstudio.bak` 后追加相对 `unitpath` 引用并刷新工程文件；自动扫描仓库下包含 `.pas` 的单元目录，写入相对路径引用。
+4. 成功后显示结果页：提示“已接入，现在可以用仓库代码了”，列出工程名、工程目录、引用仓库、相对引用路径、生成文件与可直接粘贴的 `uses` 示例；提供“打开工程目录 / 复制 uses 示例 / 再接入一个仓库 / 完成”。
+5. 如果以后移动了工程或仓库目录，再次点击“项目接入”，选择新路径重跑向导即可自动清理旧引用并刷新工程文件，无需手工编辑 `pmmake.pms`。接入记录保存在本机数据库 `user_projects` 表。
+
+命令行等价入口：`--integrate-project <repo-dir-or-id> --project-name NAME --project-dir DIR [--repo-name NAME] [--pmmake=<pmmake.exe>] --out=integrate.json`。
+
 ## 本机精选 Demo 相对路径
 
 目录数据使用相对路径，Demo 根目录由使用者自行选择：
@@ -160,6 +172,7 @@ bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.js
 bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --pmmake="<pmmake.exe>" --out=runrepo.json
 bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
 bin/ZStudio.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json
+bin/ZStudio.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
 bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json
 bin/ZStudio.exe --sync-site --site-base="https://zpascal.net" --out=sync.json
 bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json
@@ -179,9 +192,10 @@ bin/ZStudio.exe --help
 - `--run-repo <repo-id>`：下载仓库；有代表 Demo 时执行与 GUI 一键运行一致的闭环，没有代表 Demo 时下载并构建（存在 `pmmake.pms` 且 `--no-build` 未指定时）；`--no-build` 关闭构建。
 - `--download-model <owner/name>`：调用 ModelScope CLI 下载模型；`--include=PATTERN` 可只下载匹配文件。
 - `--download-bundle <repo-id>`：一次下载项目与配套模型；`--source=github|gitee` 指定优先下载源，`--include=PATTERN` 可限制模型文件范围；`--force` 强制重下。
+- `--integrate-project <repo-dir-or-id>`：把本地仓库接入 Pascal 工程，配合 `--project-name`、`--project-dir`（可选 `--repo-name`）；生成或追加 `pmmake.pms` 引用并调用 `pmmake` 生成/刷新 `.lpi` / `.dproj`，输出 `ok`、`project_name`、`project_dir`、`project_kind`、`unit_dir_count`、`unit_paths`、`sample_uses`、`generated_files`、`message`、`log_tail`。
 - `--import-kb`：把本机 Markdown 目录导入本机数据库；`--import-kb=<dir>` 或使用设置中的知识目录。
 - `--sync-site`：通过 WinHTTP 在线同步站点项目与更新动态到本机数据库；已有 Schema 2 本机库会先原地迁移到 Schema 3；`--site-base=<url>` 可覆盖默认站点地址 `https://zpascal.net`。
-- `--smoke`：GUI 冒烟；验证默认列表、演示分类搜索“语音”、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情与设置层、主题切换与 Demo 运行提示，并验证配套模型提示与下载源切换，把 10 张客户区截图（含多阶段任务卡样例）保存到 `--shot-dir`；通过退出码 0。
+- `--smoke`：GUI 冒烟；验证默认列表、演示分类搜索“语音”、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情与设置层、主题切换与 Demo 运行提示，并验证配套模型提示与下载源切换；2.7 追加真实本地仓库 + 工程接入向导点击、后台 pmmake 任务、数据库 `user_projects` 记录与结果页截图，把 14 张客户区截图（含深浅主题的项目接入向导与结果页）保存到 `--shot-dir`；通过退出码 0。
 - `--db=<file>`：指定本机数据库路径；`--seed-db=<file>`：指定种子库；`--reset-db`：用种子库重置本机库。
 - `--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`：临时覆盖本机目录。
 - `--pmmake=<file>`、`--modelscope=<file>`、`--python=<file>`：临时指定工具路径；`--tools-dir=<dir>`：临时指定内嵌工具根目录。
