@@ -12,7 +12,7 @@
     "license": "未标注",
     "summary": "StableDiffusion4P 方向的图像生成模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sd-models sd-models 图像生成 StableDiffusion4P ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sd-models sd-models 图像生成 StableDiffusion4P public 未标注 StableDiffusion4P 方向的图像生成模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sd-models sd-models 图像生成 StableDiffusion4P ModelScope 模型 下载 权重"
   },
   {
@@ -28,7 +28,7 @@
     "license": "apache-2.0",
     "summary": "LayaForPascal 方向的决策模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/laya-typed-decisions laya-typed-decisions 决策模型 LayaForPascal ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/laya-typed-decisions laya-typed-decisions 决策模型 LayaForPascal public apache-2.0 LayaForPascal 方向的决策模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/laya-typed-decisions laya-typed-decisions 决策模型 LayaForPascal ModelScope 模型 下载 权重"
   },
   {
@@ -44,7 +44,7 @@
     "license": "未标注",
     "summary": "StableDiffusion4P 方向的图像生成模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sd-models-batch2 sd-models-batch2 图像生成 StableDiffusion4P ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sd-models-batch2 sd-models-batch2 图像生成 StableDiffusion4P public 未标注 StableDiffusion4P 方向的图像生成模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sd-models-batch2 sd-models-batch2 图像生成 StableDiffusion4P ModelScope 模型 下载 权重"
   },
   {
@@ -60,7 +60,7 @@
     "license": "apache-2.0",
     "summary": "SAM3.Pascal 方向的图像分割模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sam3-gguf sam3-gguf 图像分割 SAM3.Pascal ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sam3-gguf sam3-gguf 图像分割 SAM3.Pascal public apache-2.0 SAM3.Pascal 方向的图像分割模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sam3-gguf sam3-gguf 图像分割 SAM3.Pascal ModelScope 模型 下载 权重"
   },
   {
@@ -76,7 +76,7 @@
     "license": "apache-2.0",
     "summary": "LayaForPascal 方向的决策模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/laya laya 决策模型 LayaForPascal ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/laya laya 决策模型 LayaForPascal public apache-2.0 LayaForPascal 方向的决策模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/laya laya 决策模型 LayaForPascal ModelScope 模型 下载 权重"
   },
   {
@@ -92,7 +92,7 @@
     "license": "apache-2.0",
     "summary": "LayaForPascal 方向的决策模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/laya-multilingual laya-multilingual 决策模型 LayaForPascal ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/laya-multilingual laya-multilingual 决策模型 LayaForPascal public apache-2.0 LayaForPascal 方向的决策模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/laya-multilingual laya-multilingual 决策模型 LayaForPascal ModelScope 模型 下载 权重"
   },
   {
@@ -108,7 +108,7 @@
     "license": "未标注",
     "summary": "CTranslate2-LF 方向的机器翻译模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/ctranslate2-lf-models ctranslate2-lf-models 机器翻译 CTranslate2-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/ctranslate2-lf-models ctranslate2-lf-models 机器翻译 CTranslate2-LF public 未标注 CTranslate2-LF 方向的机器翻译模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/ctranslate2-lf-models ctranslate2-lf-models 机器翻译 CTranslate2-LF ModelScope 模型 下载 权重"
   },
   {
@@ -124,7 +124,7 @@
     "license": "apache-2.0",
     "summary": "StableDiffusion4P 方向的图像生成模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sd-models-test sd-models-test 图像生成 StableDiffusion4P ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sd-models-test sd-models-test 图像生成 StableDiffusion4P public apache-2.0 StableDiffusion4P 方向的图像生成模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sd-models-test sd-models-test 图像生成 StableDiffusion4P ModelScope 模型 下载 权重"
   },
   {
@@ -140,7 +140,7 @@
     "license": "apache-2.0",
     "summary": "zASR-Qwen3-ASR 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/Qwen3-ForcedAligner-0.6B Qwen3-ForcedAligner-0.6B 语音转文字 zASR-Qwen3-ASR ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/Qwen3-ForcedAligner-0.6B Qwen3-ForcedAligner-0.6B 语音转文字 zASR-Qwen3-ASR public apache-2.0 zASR-Qwen3-ASR 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/Qwen3-ForcedAligner-0.6B Qwen3-ForcedAligner-0.6B 语音转文字 zASR-Qwen3-ASR ModelScope 模型 下载 权重"
   },
   {
@@ -156,7 +156,7 @@
     "license": "apache-2.0",
     "summary": "zASR-Qwen3-ASR 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/Qwen3-ASR-1.7B Qwen3-ASR-1.7B 语音转文字 zASR-Qwen3-ASR ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/Qwen3-ASR-1.7B Qwen3-ASR-1.7B 语音转文字 zASR-Qwen3-ASR public apache-2.0 zASR-Qwen3-ASR 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/Qwen3-ASR-1.7B Qwen3-ASR-1.7B 语音转文字 zASR-Qwen3-ASR ModelScope 模型 下载 权重"
   },
   {
@@ -172,7 +172,7 @@
     "license": "mit",
     "summary": "zTTS-MeloTTS 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-melotts tts-lf-melotts 文字转语音 zTTS-MeloTTS ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-melotts tts-lf-melotts 文字转语音 zTTS-MeloTTS public mit zTTS-MeloTTS 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-melotts tts-lf-melotts 文字转语音 zTTS-MeloTTS ModelScope 模型 下载 权重"
   },
   {
@@ -188,7 +188,7 @@
     "license": "未标注",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-indextts2 tts-lf-indextts2 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-indextts2 tts-lf-indextts2 文字转语音 TTS-LF public 未标注 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-indextts2 tts-lf-indextts2 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -204,7 +204,7 @@
     "license": "apache-2.0",
     "summary": "zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/SenseVoiceSmall SenseVoiceSmall 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/SenseVoiceSmall SenseVoiceSmall 语音转文字 zASR-SenseVoice public apache-2.0 zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/SenseVoiceSmall SenseVoiceSmall 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重"
   },
   {
@@ -220,7 +220,7 @@
     "license": "未标注",
     "summary": "zTTS-Kokoro 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-kokoro tts-lf-kokoro 文字转语音 zTTS-Kokoro ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-kokoro tts-lf-kokoro 文字转语音 zTTS-Kokoro public 未标注 zTTS-Kokoro 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-kokoro tts-lf-kokoro 文字转语音 zTTS-Kokoro ModelScope 模型 下载 权重"
   },
   {
@@ -236,7 +236,7 @@
     "license": "apache-2.0",
     "summary": "zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/FireRedLID FireRedLID 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/FireRedLID FireRedLID 语音转文字 zASR-FireRedASR2 public apache-2.0 zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/FireRedLID FireRedLID 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重"
   },
   {
@@ -252,7 +252,7 @@
     "license": "mit",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-chatterbox tts-lf-chatterbox 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-chatterbox tts-lf-chatterbox 文字转语音 TTS-LF public mit TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-chatterbox tts-lf-chatterbox 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -268,7 +268,7 @@
     "license": "未标注",
     "summary": "StableDiffusion4P 方向的图像生成模型仓，当前为private仓，需要先登录且具备权限后才能下载。",
     "keywords": "PassByYou888/sd-models-batch3 sd-models-batch3 图像生成 StableDiffusion4P ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sd-models-batch3 sd-models-batch3 图像生成 StableDiffusion4P private 未标注 StableDiffusion4P 方向的图像生成模型仓，当前为private仓，需要先登录且具备权限后才能下载。 PassByYou888/sd-models-batch3 sd-models-batch3 图像生成 StableDiffusion4P ModelScope 模型 下载 权重"
   },
   {
@@ -284,7 +284,7 @@
     "license": "other",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-models tts-lf-models 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-models tts-lf-models 文字转语音 TTS-LF public other TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-models tts-lf-models 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -300,7 +300,7 @@
     "license": "apache-2.0",
     "summary": "zASR-Qwen3-ASR 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/Qwen3-ASR-0.6B Qwen3-ASR-0.6B 语音转文字 zASR-Qwen3-ASR ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/Qwen3-ASR-0.6B Qwen3-ASR-0.6B 语音转文字 zASR-Qwen3-ASR public apache-2.0 zASR-Qwen3-ASR 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/Qwen3-ASR-0.6B Qwen3-ASR-0.6B 语音转文字 zASR-Qwen3-ASR ModelScope 模型 下载 权重"
   },
   {
@@ -316,7 +316,7 @@
     "license": "mit",
     "summary": "zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/whisper-large-v3-turbo whisper-large-v3-turbo 语音转文字 zASR-Whisper ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/whisper-large-v3-turbo whisper-large-v3-turbo 语音转文字 zASR-Whisper public mit zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/whisper-large-v3-turbo whisper-large-v3-turbo 语音转文字 zASR-Whisper ModelScope 模型 下载 权重"
   },
   {
@@ -332,7 +332,7 @@
     "license": "未标注",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-s2-pro tts-lf-s2-pro 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-s2-pro tts-lf-s2-pro 文字转语音 TTS-LF public 未标注 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-s2-pro tts-lf-s2-pro 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -348,7 +348,7 @@
     "license": "apache-2.0",
     "summary": "zTTS-CosyVoice2 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-cosyvoice2 tts-lf-cosyvoice2 文字转语音 zTTS-CosyVoice2 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-cosyvoice2 tts-lf-cosyvoice2 文字转语音 zTTS-CosyVoice2 public apache-2.0 zTTS-CosyVoice2 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-cosyvoice2 tts-lf-cosyvoice2 文字转语音 zTTS-CosyVoice2 ModelScope 模型 下载 权重"
   },
   {
@@ -364,7 +364,7 @@
     "license": "apache-2.0",
     "summary": "zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/fsmn-vad-GGUF fsmn-vad-GGUF 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/fsmn-vad-GGUF fsmn-vad-GGUF 语音转文字 zASR-SenseVoice public apache-2.0 zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/fsmn-vad-GGUF fsmn-vad-GGUF 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重"
   },
   {
@@ -380,7 +380,7 @@
     "license": "apache-2.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-cosyvoice3 tts-lf-cosyvoice3 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-cosyvoice3 tts-lf-cosyvoice3 文字转语音 TTS-LF public apache-2.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-cosyvoice3 tts-lf-cosyvoice3 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -396,7 +396,7 @@
     "license": "other",
     "summary": "zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/Fun-ASR-MLT-Nano-2512 Fun-ASR-MLT-Nano-2512 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/Fun-ASR-MLT-Nano-2512 Fun-ASR-MLT-Nano-2512 语音转文字 zASR-SenseVoice public other zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/Fun-ASR-MLT-Nano-2512 Fun-ASR-MLT-Nano-2512 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重"
   },
   {
@@ -412,7 +412,7 @@
     "license": "mit",
     "summary": "zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/faster-whisper-large-v3-turbo faster-whisper-large-v3-turbo 语音转文字 zASR-Whisper ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/faster-whisper-large-v3-turbo faster-whisper-large-v3-turbo 语音转文字 zASR-Whisper public mit zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/faster-whisper-large-v3-turbo faster-whisper-large-v3-turbo 语音转文字 zASR-Whisper ModelScope 模型 下载 权重"
   },
   {
@@ -428,7 +428,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue sherpa-onnx-sense-voice-zh-en-ja-ko-yue 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue sherpa-onnx-sense-voice-zh-en-ja-ko-yue 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue sherpa-onnx-sense-voice-zh-en-ja-ko-yue 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -444,7 +444,7 @@
     "license": "mit",
     "summary": "zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/faster-whisper-small faster-whisper-small 语音转文字 zASR-Whisper ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/faster-whisper-small faster-whisper-small 语音转文字 zASR-Whisper public mit zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/faster-whisper-small faster-whisper-small 语音转文字 zASR-Whisper ModelScope 模型 下载 权重"
   },
   {
@@ -460,7 +460,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-paraformer-zh-small sherpa-onnx-paraformer-zh-small 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-paraformer-zh-small sherpa-onnx-paraformer-zh-small 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-paraformer-zh-small sherpa-onnx-paraformer-zh-small 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -476,7 +476,7 @@
     "license": "mit",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-gpt-sovits tts-lf-gpt-sovits 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-gpt-sovits tts-lf-gpt-sovits 文字转语音 TTS-LF public mit TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-gpt-sovits tts-lf-gpt-sovits 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -492,7 +492,7 @@
     "license": "apache-2.0",
     "summary": "zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/ofa-cn-caption-base ofa-cn-caption-base 图像描述 zCaption-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/ofa-cn-caption-base ofa-cn-caption-base 图像描述 zCaption-LF public apache-2.0 zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/ofa-cn-caption-base ofa-cn-caption-base 图像描述 zCaption-LF ModelScope 模型 下载 权重"
   },
   {
@@ -508,7 +508,7 @@
     "license": "apache-2.0",
     "summary": "zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/FireRedASR2-AED FireRedASR2-AED 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/FireRedASR2-AED FireRedASR2-AED 语音转文字 zASR-FireRedASR2 public apache-2.0 zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/FireRedASR2-AED FireRedASR2-AED 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重"
   },
   {
@@ -524,7 +524,7 @@
     "license": "apache-2.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-customvoice tts-lf-qwen3-tts-12hz-0.6b-customvoice 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-customvoice tts-lf-qwen3-tts-12hz-0.6b-customvoice 文字转语音 TTS-LF public apache-2.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-customvoice tts-lf-qwen3-tts-12hz-0.6b-customvoice 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -540,7 +540,7 @@
     "license": "apache-2.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-base tts-lf-qwen3-tts-12hz-1.7b-base 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-base tts-lf-qwen3-tts-12hz-1.7b-base 文字转语音 TTS-LF public apache-2.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-base tts-lf-qwen3-tts-12hz-1.7b-base 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -556,7 +556,7 @@
     "license": "apache-2.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-voxcpm2 tts-lf-voxcpm2 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-voxcpm2 tts-lf-voxcpm2 文字转语音 TTS-LF public apache-2.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-voxcpm2 tts-lf-voxcpm2 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -572,7 +572,7 @@
     "license": "未标注",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-chattts tts-lf-chattts 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-chattts tts-lf-chattts 文字转语音 TTS-LF public 未标注 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-chattts tts-lf-chattts 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -588,7 +588,7 @@
     "license": "cc-by-nc-4.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-f5-tts tts-lf-f5-tts 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-f5-tts tts-lf-f5-tts 文字转语音 TTS-LF public cc-by-nc-4.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-f5-tts tts-lf-f5-tts 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -604,7 +604,7 @@
     "license": "cc-by-nc-sa-4.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-spark-tts tts-lf-spark-tts 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-spark-tts tts-lf-spark-tts 文字转语音 TTS-LF public cc-by-nc-sa-4.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-spark-tts tts-lf-spark-tts 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -620,7 +620,7 @@
     "license": "apache-2.0",
     "summary": "zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/SenseVoiceSmall-GGUF SenseVoiceSmall-GGUF 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/SenseVoiceSmall-GGUF SenseVoiceSmall-GGUF 语音转文字 zASR-SenseVoice public apache-2.0 zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/SenseVoiceSmall-GGUF SenseVoiceSmall-GGUF 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重"
   },
   {
@@ -636,7 +636,7 @@
     "license": "apache-2.0",
     "summary": "zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/mplug-image-captioning-coco-base-zh mplug-image-captioning-coco-base-zh 图像描述 zCaption-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/mplug-image-captioning-coco-base-zh mplug-image-captioning-coco-base-zh 图像描述 zCaption-LF public apache-2.0 zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/mplug-image-captioning-coco-base-zh mplug-image-captioning-coco-base-zh 图像描述 zCaption-LF ModelScope 模型 下载 权重"
   },
   {
@@ -652,7 +652,7 @@
     "license": "apache-2.0",
     "summary": "zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/FireRedPunc FireRedPunc 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/FireRedPunc FireRedPunc 语音转文字 zASR-FireRedASR2 public apache-2.0 zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/FireRedPunc FireRedPunc 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重"
   },
   {
@@ -668,7 +668,7 @@
     "license": "apache-2.0",
     "summary": "zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/FireRedChat-pvad FireRedChat-pvad 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/FireRedChat-pvad FireRedChat-pvad 语音转文字 zASR-FireRedASR2 public apache-2.0 zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/FireRedChat-pvad FireRedChat-pvad 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重"
   },
   {
@@ -684,7 +684,7 @@
     "license": "apache-2.0",
     "summary": "zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/FireRedVAD FireRedVAD 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/FireRedVAD FireRedVAD 语音转文字 zASR-FireRedASR2 public apache-2.0 zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/FireRedVAD FireRedVAD 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重"
   },
   {
@@ -700,7 +700,7 @@
     "license": "apache-2.0",
     "summary": "zASR-vosk-api 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/vosk-model-small-cn-0.22 vosk-model-small-cn-0.22 语音转文字 zASR-vosk-api ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/vosk-model-small-cn-0.22 vosk-model-small-cn-0.22 语音转文字 zASR-vosk-api public apache-2.0 zASR-vosk-api 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/vosk-model-small-cn-0.22 vosk-model-small-cn-0.22 语音转文字 zASR-vosk-api ModelScope 模型 下载 权重"
   },
   {
@@ -716,7 +716,7 @@
     "license": "mit",
     "summary": "zASR-WhisperCPP 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/whisper-large-v3-turbo-ggml whisper-large-v3-turbo-ggml 语音转文字 zASR-WhisperCPP ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/whisper-large-v3-turbo-ggml whisper-large-v3-turbo-ggml 语音转文字 zASR-WhisperCPP public mit zASR-WhisperCPP 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/whisper-large-v3-turbo-ggml whisper-large-v3-turbo-ggml 语音转文字 zASR-WhisperCPP ModelScope 模型 下载 权重"
   },
   {
@@ -732,7 +732,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -748,7 +748,7 @@
     "license": "mit",
     "summary": "zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/faster-whisper-medium faster-whisper-medium 语音转文字 zASR-Whisper ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/faster-whisper-medium faster-whisper-medium 语音转文字 zASR-Whisper public mit zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/faster-whisper-medium faster-whisper-medium 语音转文字 zASR-Whisper ModelScope 模型 下载 权重"
   },
   {
@@ -764,7 +764,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-whisper-turbo sherpa-onnx-whisper-turbo 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-whisper-turbo sherpa-onnx-whisper-turbo 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-whisper-turbo sherpa-onnx-whisper-turbo 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -780,7 +780,7 @@
     "license": "mit",
     "summary": "zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/faster-whisper-large-v3 faster-whisper-large-v3 语音转文字 zASR-Whisper ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/faster-whisper-large-v3 faster-whisper-large-v3 语音转文字 zASR-Whisper public mit zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/faster-whisper-large-v3 faster-whisper-large-v3 语音转文字 zASR-Whisper ModelScope 模型 下载 权重"
   },
   {
@@ -796,7 +796,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-paraformer-zh sherpa-onnx-paraformer-zh 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-paraformer-zh sherpa-onnx-paraformer-zh 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-paraformer-zh sherpa-onnx-paraformer-zh 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -812,7 +812,7 @@
     "license": "mit",
     "summary": "zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/git-base-coco git-base-coco 图像描述 zCaption-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/git-base-coco git-base-coco 图像描述 zCaption-LF public mit zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/git-base-coco git-base-coco 图像描述 zCaption-LF ModelScope 模型 下载 权重"
   },
   {
@@ -828,7 +828,7 @@
     "license": "mit",
     "summary": "zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/faster-whisper-tiny faster-whisper-tiny 语音转文字 zASR-Whisper ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/faster-whisper-tiny faster-whisper-tiny 语音转文字 zASR-Whisper public mit zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/faster-whisper-tiny faster-whisper-tiny 语音转文字 zASR-Whisper ModelScope 模型 下载 权重"
   },
   {
@@ -844,7 +844,7 @@
     "license": "other",
     "summary": "zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/Fun-ASR-Nano-2512 Fun-ASR-Nano-2512 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/Fun-ASR-Nano-2512 Fun-ASR-Nano-2512 语音转文字 zASR-SenseVoice public other zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/Fun-ASR-Nano-2512 Fun-ASR-Nano-2512 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重"
   },
   {
@@ -860,7 +860,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-whisper-small sherpa-onnx-whisper-small 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-whisper-small sherpa-onnx-whisper-small 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-whisper-small sherpa-onnx-whisper-small 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -876,7 +876,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-paraformer-trilingual-zh-cantonese-en sherpa-onnx-paraformer-trilingual-zh-cantonese-en 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-paraformer-trilingual-zh-cantonese-en sherpa-onnx-paraformer-trilingual-zh-cantonese-en 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-paraformer-trilingual-zh-cantonese-en sherpa-onnx-paraformer-trilingual-zh-cantonese-en 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -892,7 +892,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-streaming-paraformer-bilingual-zh-en sherpa-onnx-streaming-paraformer-bilingual-zh-en 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-streaming-paraformer-bilingual-zh-en sherpa-onnx-streaming-paraformer-bilingual-zh-en 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-streaming-paraformer-bilingual-zh-en sherpa-onnx-streaming-paraformer-bilingual-zh-en 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -908,7 +908,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-streaming-zipformer-bilingual-zh-en sherpa-onnx-streaming-zipformer-bilingual-zh-en 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-streaming-zipformer-bilingual-zh-en sherpa-onnx-streaming-zipformer-bilingual-zh-en 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-streaming-zipformer-bilingual-zh-en sherpa-onnx-streaming-zipformer-bilingual-zh-en 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -924,7 +924,7 @@
     "license": "apache-2.0",
     "summary": "zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/FireRedChat-turn-detector FireRedChat-turn-detector 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/FireRedChat-turn-detector FireRedChat-turn-detector 语音转文字 zASR-FireRedASR2 public apache-2.0 zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/FireRedChat-turn-detector FireRedChat-turn-detector 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重"
   },
   {
@@ -940,7 +940,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/sherpa-onnx-whisper-tiny sherpa-onnx-whisper-tiny 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/sherpa-onnx-whisper-tiny sherpa-onnx-whisper-tiny 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/sherpa-onnx-whisper-tiny sherpa-onnx-whisper-tiny 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -956,7 +956,7 @@
     "license": "mit",
     "summary": "zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/faster-whisper-base faster-whisper-base 语音转文字 zASR-Whisper ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/faster-whisper-base faster-whisper-base 语音转文字 zASR-Whisper public mit zASR-Whisper 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/faster-whisper-base faster-whisper-base 语音转文字 zASR-Whisper ModelScope 模型 下载 权重"
   },
   {
@@ -972,7 +972,7 @@
     "license": "apache-2.0",
     "summary": "zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/ofa-cn-caption-large ofa-cn-caption-large 图像描述 zCaption-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/ofa-cn-caption-large ofa-cn-caption-large 图像描述 zCaption-LF public apache-2.0 zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/ofa-cn-caption-large ofa-cn-caption-large 图像描述 zCaption-LF ModelScope 模型 下载 权重"
   },
   {
@@ -988,7 +988,7 @@
     "license": "bsd-3-clause",
     "summary": "zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/blip-image-captioning-base blip-image-captioning-base 图像描述 zCaption-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/blip-image-captioning-base blip-image-captioning-base 图像描述 zCaption-LF public bsd-3-clause zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/blip-image-captioning-base blip-image-captioning-base 图像描述 zCaption-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1004,7 +1004,7 @@
     "license": "未标注",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-openvoice-v2 tts-lf-openvoice-v2 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-openvoice-v2 tts-lf-openvoice-v2 文字转语音 TTS-LF public 未标注 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-openvoice-v2 tts-lf-openvoice-v2 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1020,7 +1020,7 @@
     "license": "未标注",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-fish-speech-1.5 tts-lf-fish-speech-1.5 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-fish-speech-1.5 tts-lf-fish-speech-1.5 文字转语音 TTS-LF public 未标注 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-fish-speech-1.5 tts-lf-fish-speech-1.5 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1036,7 +1036,7 @@
     "license": "未标注",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-openaudio-s1-mini tts-lf-openaudio-s1-mini 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-openaudio-s1-mini tts-lf-openaudio-s1-mini 文字转语音 TTS-LF public 未标注 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-openaudio-s1-mini tts-lf-openaudio-s1-mini 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1052,7 +1052,7 @@
     "license": "apache-2.0",
     "summary": "zOCR 方向的图像文字识别模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/deepseek-ocr-2 deepseek-ocr-2 图像文字识别 zOCR ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/deepseek-ocr-2 deepseek-ocr-2 图像文字识别 zOCR public apache-2.0 zOCR 方向的图像文字识别模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/deepseek-ocr-2 deepseek-ocr-2 图像文字识别 zOCR ModelScope 模型 下载 权重"
   },
   {
@@ -1068,7 +1068,7 @@
     "license": "other",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-drama-3 tts-lf-drama-3 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-drama-3 tts-lf-drama-3 文字转语音 TTS-LF public other TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-drama-3 tts-lf-drama-3 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1084,7 +1084,7 @@
     "license": "apache-2.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-base tts-lf-qwen3-tts-12hz-0.6b-base 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-base tts-lf-qwen3-tts-12hz-0.6b-base 文字转语音 TTS-LF public apache-2.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-base tts-lf-qwen3-tts-12hz-0.6b-base 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1100,7 +1100,7 @@
     "license": "apache-2.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-customvoice tts-lf-qwen3-tts-12hz-1.7b-customvoice 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-customvoice tts-lf-qwen3-tts-12hz-1.7b-customvoice 文字转语音 TTS-LF public apache-2.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-customvoice tts-lf-qwen3-tts-12hz-1.7b-customvoice 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1116,7 +1116,7 @@
     "license": "apache-2.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-voicedesign tts-lf-qwen3-tts-12hz-1.7b-voicedesign 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-voicedesign tts-lf-qwen3-tts-12hz-1.7b-voicedesign 文字转语音 TTS-LF public apache-2.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-voicedesign tts-lf-qwen3-tts-12hz-1.7b-voicedesign 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1132,7 +1132,7 @@
     "license": "mit",
     "summary": "zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/git-large-coco git-large-coco 图像描述 zCaption-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/git-large-coco git-large-coco 图像描述 zCaption-LF public mit zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/git-large-coco git-large-coco 图像描述 zCaption-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1148,7 +1148,7 @@
     "license": "bsd-3-clause",
     "summary": "zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/blip-image-captioning-large blip-image-captioning-large 图像描述 zCaption-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/blip-image-captioning-large blip-image-captioning-large 图像描述 zCaption-LF public bsd-3-clause zCaption-LF 方向的图像描述模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/blip-image-captioning-large blip-image-captioning-large 图像描述 zCaption-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1164,7 +1164,7 @@
     "license": "mit",
     "summary": "通用 方向的其他模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/Florence-2-large-ft Florence-2-large-ft 其他模型  ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/Florence-2-large-ft Florence-2-large-ft 其他模型  public mit 通用 方向的其他模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/Florence-2-large-ft Florence-2-large-ft 其他模型  ModelScope 模型 下载 权重"
   },
   {
@@ -1180,7 +1180,7 @@
     "license": "mit",
     "summary": "通用 方向的其他模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/Florence-2-base-ft Florence-2-base-ft 其他模型  ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/Florence-2-base-ft Florence-2-base-ft 其他模型  public mit 通用 方向的其他模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/Florence-2-base-ft Florence-2-base-ft 其他模型  ModelScope 模型 下载 权重"
   },
   {
@@ -1196,7 +1196,7 @@
     "license": "apache-2.0",
     "summary": "zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/Fun-ASR-Nano-GGUF Fun-ASR-Nano-GGUF 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/Fun-ASR-Nano-GGUF Fun-ASR-Nano-GGUF 语音转文字 zASR-SenseVoice public apache-2.0 zASR-SenseVoice 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/Fun-ASR-Nano-GGUF Fun-ASR-Nano-GGUF 语音转文字 zASR-SenseVoice ModelScope 模型 下载 权重"
   },
   {
@@ -1212,7 +1212,7 @@
     "license": "apache-2.0",
     "summary": "TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/tts-lf-qwen3-tts-tokenizer-12hz tts-lf-qwen3-tts-tokenizer-12hz 文字转语音 TTS-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/tts-lf-qwen3-tts-tokenizer-12hz tts-lf-qwen3-tts-tokenizer-12hz 文字转语音 TTS-LF public apache-2.0 TTS-LF 方向的文字转语音模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/tts-lf-qwen3-tts-tokenizer-12hz tts-lf-qwen3-tts-tokenizer-12hz 文字转语音 TTS-LF ModelScope 模型 下载 权重"
   },
   {
@@ -1228,7 +1228,7 @@
     "license": "apache-2.0",
     "summary": "zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/Paraformer-GGUF Paraformer-GGUF 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/Paraformer-GGUF Paraformer-GGUF 语音转文字 zASR-sherpa-onnx public apache-2.0 zASR-sherpa-onnx 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/Paraformer-GGUF Paraformer-GGUF 语音转文字 zASR-sherpa-onnx ModelScope 模型 下载 权重"
   },
   {
@@ -1244,8 +1244,72 @@
     "license": "apache-2.0",
     "summary": "Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/qwen3-vl-4b-instruct-gguf qwen3-vl-4b-instruct-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/qwen3-vl-4b-instruct-gguf qwen3-vl-4b-instruct-gguf 视觉语言大模型 Z-AgentHub public apache-2.0 Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/qwen3-vl-4b-instruct-gguf qwen3-vl-4b-instruct-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重"
+  },
+  {
+    "id": "PassByYou888/qwen2.5-vl-3b-instruct-gguf",
+    "owner": "PassByYou888",
+    "name": "qwen2.5-vl-3b-instruct-gguf",
+    "url": "https://www.modelscope.cn/models/PassByYou888/qwen2.5-vl-3b-instruct-gguf",
+    "visibility": "public",
+    "task": "视觉语言大模型",
+    "project_id": "Z-AgentHub",
+    "downloads": 2,
+    "likes": 0,
+    "license": "other",
+    "summary": "Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
+    "keywords": "PassByYou888/qwen2.5-vl-3b-instruct-gguf qwen2.5-vl-3b-instruct-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重",
+    "updated_at": "2026-12-25",
+    "search_text": "PassByYou888/qwen2.5-vl-3b-instruct-gguf qwen2.5-vl-3b-instruct-gguf 视觉语言大模型 Z-AgentHub public other Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/qwen2.5-vl-3b-instruct-gguf qwen2.5-vl-3b-instruct-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重"
+  },
+  {
+    "id": "PassByYou888/qwen3-embedding-0.6b-gguf",
+    "owner": "PassByYou888",
+    "name": "qwen3-embedding-0.6b-gguf",
+    "url": "https://www.modelscope.cn/models/PassByYou888/qwen3-embedding-0.6b-gguf",
+    "visibility": "public",
+    "task": "文本向量",
+    "project_id": "Z-AgentHub",
+    "downloads": 2,
+    "likes": 0,
+    "license": "apache-2.0",
+    "summary": "Z-AgentHub 方向的文本向量模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
+    "keywords": "PassByYou888/qwen3-embedding-0.6b-gguf qwen3-embedding-0.6b-gguf 文本向量 Z-AgentHub ModelScope 模型 下载 权重",
+    "updated_at": "2026-12-25",
+    "search_text": "PassByYou888/qwen3-embedding-0.6b-gguf qwen3-embedding-0.6b-gguf 文本向量 Z-AgentHub public apache-2.0 Z-AgentHub 方向的文本向量模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/qwen3-embedding-0.6b-gguf qwen3-embedding-0.6b-gguf 文本向量 Z-AgentHub ModelScope 模型 下载 权重"
+  },
+  {
+    "id": "PassByYou888/bge-large-zh-v1.5-gguf",
+    "owner": "PassByYou888",
+    "name": "bge-large-zh-v1.5-gguf",
+    "url": "https://www.modelscope.cn/models/PassByYou888/bge-large-zh-v1.5-gguf",
+    "visibility": "public",
+    "task": "文本向量",
+    "project_id": "Z-Studio",
+    "downloads": 2,
+    "likes": 0,
+    "license": "mit",
+    "summary": "Z-Studio 方向的文本向量模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
+    "keywords": "PassByYou888/bge-large-zh-v1.5-gguf bge-large-zh-v1.5-gguf 文本向量 Z-Studio ModelScope 模型 下载 权重",
+    "updated_at": "2026-12-25",
+    "search_text": "PassByYou888/bge-large-zh-v1.5-gguf bge-large-zh-v1.5-gguf 文本向量 Z-Studio public mit Z-Studio 方向的文本向量模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/bge-large-zh-v1.5-gguf bge-large-zh-v1.5-gguf 文本向量 Z-Studio ModelScope 模型 下载 权重"
+  },
+  {
+    "id": "PassByYou888/bge-reranker-v2-m3-gguf",
+    "owner": "PassByYou888",
+    "name": "bge-reranker-v2-m3-gguf",
+    "url": "https://www.modelscope.cn/models/PassByYou888/bge-reranker-v2-m3-gguf",
+    "visibility": "public",
+    "task": "文本重排序",
+    "project_id": "Z-AgentHub",
+    "downloads": 2,
+    "likes": 0,
+    "license": "apache-2.0",
+    "summary": "Z-AgentHub 方向的文本重排序模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
+    "keywords": "PassByYou888/bge-reranker-v2-m3-gguf bge-reranker-v2-m3-gguf 文本重排序 Z-AgentHub ModelScope 模型 下载 权重",
+    "updated_at": "2026-12-25",
+    "search_text": "PassByYou888/bge-reranker-v2-m3-gguf bge-reranker-v2-m3-gguf 文本重排序 Z-AgentHub public apache-2.0 Z-AgentHub 方向的文本重排序模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/bge-reranker-v2-m3-gguf bge-reranker-v2-m3-gguf 文本重排序 Z-AgentHub ModelScope 模型 下载 权重"
   },
   {
     "id": "PassByYou888/paddleocr-vl-1.8-gguf",
@@ -1260,7 +1324,7 @@
     "license": "apache-2.0",
     "summary": "zOCR 方向的图像文字识别模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/paddleocr-vl-1.8-gguf paddleocr-vl-1.8-gguf 图像文字识别 zOCR ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/paddleocr-vl-1.8-gguf paddleocr-vl-1.8-gguf 图像文字识别 zOCR public apache-2.0 zOCR 方向的图像文字识别模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/paddleocr-vl-1.8-gguf paddleocr-vl-1.8-gguf 图像文字识别 zOCR ModelScope 模型 下载 权重"
   },
   {
@@ -1276,7 +1340,7 @@
     "license": "mit",
     "summary": "Z-AgentHub 方向的文本向量模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/bge-m3-gguf bge-m3-gguf 文本向量 Z-AgentHub ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/bge-m3-gguf bge-m3-gguf 文本向量 Z-AgentHub public mit Z-AgentHub 方向的文本向量模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/bge-m3-gguf bge-m3-gguf 文本向量 Z-AgentHub ModelScope 模型 下载 权重"
   },
   {
@@ -1292,7 +1356,7 @@
     "license": "apache-2.0",
     "summary": "LingoFuse-pasAgent-v3 方向的文本向量模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/nomic-embed-text-v1.5-gguf nomic-embed-text-v1.5-gguf 文本向量 LingoFuse-pasAgent-v3 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/nomic-embed-text-v1.5-gguf nomic-embed-text-v1.5-gguf 文本向量 LingoFuse-pasAgent-v3 public apache-2.0 LingoFuse-pasAgent-v3 方向的文本向量模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/nomic-embed-text-v1.5-gguf nomic-embed-text-v1.5-gguf 文本向量 LingoFuse-pasAgent-v3 ModelScope 模型 下载 权重"
   },
   {
@@ -1308,7 +1372,7 @@
     "license": "apache-2.0",
     "summary": "Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/qwen2.5-vl-7b-instruct-gguf qwen2.5-vl-7b-instruct-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/qwen2.5-vl-7b-instruct-gguf qwen2.5-vl-7b-instruct-gguf 视觉语言大模型 Z-AgentHub public apache-2.0 Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/qwen2.5-vl-7b-instruct-gguf qwen2.5-vl-7b-instruct-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重"
   },
   {
@@ -1324,7 +1388,7 @@
     "license": "apache-2.0",
     "summary": "Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/qwen3-vl-8b-instruct-gguf qwen3-vl-8b-instruct-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/qwen3-vl-8b-instruct-gguf qwen3-vl-8b-instruct-gguf 视觉语言大模型 Z-AgentHub public apache-2.0 Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/qwen3-vl-8b-instruct-gguf qwen3-vl-8b-instruct-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重"
   },
   {
@@ -1340,7 +1404,7 @@
     "license": "apache-2.0",
     "summary": "Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/qwen3.5-9b-gguf qwen3.5-9b-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/qwen3.5-9b-gguf qwen3.5-9b-gguf 视觉语言大模型 Z-AgentHub public apache-2.0 Z-AgentHub 方向的视觉语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/qwen3.5-9b-gguf qwen3.5-9b-gguf 视觉语言大模型 Z-AgentHub ModelScope 模型 下载 权重"
   },
   {
@@ -1356,7 +1420,7 @@
     "license": "apache-2.0",
     "summary": "LingoFuse-pasAgent-v3 方向的语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/qwen3-4b-instruct-2507-gguf qwen3-4b-instruct-2507-gguf 语言大模型 LingoFuse-pasAgent-v3 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/qwen3-4b-instruct-2507-gguf qwen3-4b-instruct-2507-gguf 语言大模型 LingoFuse-pasAgent-v3 public apache-2.0 LingoFuse-pasAgent-v3 方向的语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/qwen3-4b-instruct-2507-gguf qwen3-4b-instruct-2507-gguf 语言大模型 LingoFuse-pasAgent-v3 ModelScope 模型 下载 权重"
   },
   {
@@ -1372,8 +1436,88 @@
     "license": "apache-2.0",
     "summary": "zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/FireRedASR2-LLM FireRedASR2-LLM 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/FireRedASR2-LLM FireRedASR2-LLM 语音转文字 zASR-FireRedASR2 public apache-2.0 zASR-FireRedASR2 方向的语音转文字模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/FireRedASR2-LLM FireRedASR2-LLM 语音转文字 zASR-FireRedASR2 ModelScope 模型 下载 权重"
+  },
+  {
+    "id": "PassByYou888/qwen3-0.6b-gguf",
+    "owner": "PassByYou888",
+    "name": "qwen3-0.6b-gguf",
+    "url": "https://www.modelscope.cn/models/PassByYou888/qwen3-0.6b-gguf",
+    "visibility": "public",
+    "task": "语言大模型",
+    "project_id": "Z-AgentHub",
+    "downloads": 1,
+    "likes": 0,
+    "license": "apache-2.0",
+    "summary": "Z-AgentHub 方向的语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
+    "keywords": "PassByYou888/qwen3-0.6b-gguf qwen3-0.6b-gguf 语言大模型 Z-AgentHub ModelScope 模型 下载 权重",
+    "updated_at": "2026-12-25",
+    "search_text": "PassByYou888/qwen3-0.6b-gguf qwen3-0.6b-gguf 语言大模型 Z-AgentHub public apache-2.0 Z-AgentHub 方向的语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/qwen3-0.6b-gguf qwen3-0.6b-gguf 语言大模型 Z-AgentHub ModelScope 模型 下载 权重"
+  },
+  {
+    "id": "PassByYou888/qwen3-8b-gguf",
+    "owner": "PassByYou888",
+    "name": "qwen3-8b-gguf",
+    "url": "https://www.modelscope.cn/models/PassByYou888/qwen3-8b-gguf",
+    "visibility": "public",
+    "task": "语言大模型",
+    "project_id": "Z-AgentHub",
+    "downloads": 1,
+    "likes": 0,
+    "license": "apache-2.0",
+    "summary": "Z-AgentHub 方向的语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
+    "keywords": "PassByYou888/qwen3-8b-gguf qwen3-8b-gguf 语言大模型 Z-AgentHub ModelScope 模型 下载 权重",
+    "updated_at": "2026-12-25",
+    "search_text": "PassByYou888/qwen3-8b-gguf qwen3-8b-gguf 语言大模型 Z-AgentHub public apache-2.0 Z-AgentHub 方向的语言大模型模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/qwen3-8b-gguf qwen3-8b-gguf 语言大模型 Z-AgentHub ModelScope 模型 下载 权重"
+  },
+  {
+    "id": "PassByYou888/pp-doclayout-v4",
+    "owner": "PassByYou888",
+    "name": "pp-doclayout-v4",
+    "url": "https://www.modelscope.cn/models/PassByYou888/pp-doclayout-v4",
+    "visibility": "public",
+    "task": "文档版面分析",
+    "project_id": "zOCR",
+    "downloads": 0,
+    "likes": 0,
+    "license": "apache-2.0",
+    "summary": "zOCR 方向的文档版面分析模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
+    "keywords": "PassByYou888/pp-doclayout-v4 pp-doclayout-v4 文档版面分析 zOCR ModelScope 模型 下载 权重",
+    "updated_at": "2026-12-25",
+    "search_text": "PassByYou888/pp-doclayout-v4 pp-doclayout-v4 文档版面分析 zOCR public apache-2.0 zOCR 方向的文档版面分析模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/pp-doclayout-v4 pp-doclayout-v4 文档版面分析 zOCR ModelScope 模型 下载 权重"
+  },
+  {
+    "id": "PassByYou888/campplus-3dspeaker-16k",
+    "owner": "PassByYou888",
+    "name": "campplus-3dspeaker-16k",
+    "url": "https://www.modelscope.cn/models/PassByYou888/campplus-3dspeaker-16k",
+    "visibility": "public",
+    "task": "声纹识别",
+    "project_id": "zASR",
+    "downloads": 0,
+    "likes": 0,
+    "license": "apache-2.0",
+    "summary": "zASR 方向的声纹识别模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
+    "keywords": "PassByYou888/campplus-3dspeaker-16k campplus-3dspeaker-16k 声纹识别 zASR ModelScope 模型 下载 权重",
+    "updated_at": "2026-12-25",
+    "search_text": "PassByYou888/campplus-3dspeaker-16k campplus-3dspeaker-16k 声纹识别 zASR public apache-2.0 zASR 方向的声纹识别模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/campplus-3dspeaker-16k campplus-3dspeaker-16k 声纹识别 zASR ModelScope 模型 下载 权重"
+  },
+  {
+    "id": "PassByYou888/chinese-clip-vit-base-patch16",
+    "owner": "PassByYou888",
+    "name": "chinese-clip-vit-base-patch16",
+    "url": "https://www.modelscope.cn/models/PassByYou888/chinese-clip-vit-base-patch16",
+    "visibility": "public",
+    "task": "图文匹配",
+    "project_id": "Z-Studio",
+    "downloads": 0,
+    "likes": 0,
+    "license": "mit",
+    "summary": "Z-Studio 方向的图文匹配模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
+    "keywords": "PassByYou888/chinese-clip-vit-base-patch16 chinese-clip-vit-base-patch16 图文匹配 Z-Studio ModelScope 模型 下载 权重",
+    "updated_at": "2026-12-25",
+    "search_text": "PassByYou888/chinese-clip-vit-base-patch16 chinese-clip-vit-base-patch16 图文匹配 Z-Studio public mit Z-Studio 方向的图文匹配模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/chinese-clip-vit-base-patch16 chinese-clip-vit-base-patch16 图文匹配 Z-Studio ModelScope 模型 下载 权重"
   },
   {
     "id": "PassByYou888/nllb-200-distilled-600m-ct2-int8",
@@ -1388,7 +1532,7 @@
     "license": "cc-by-nc-4.0",
     "summary": "CTranslate2-LF 方向的机器翻译模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。",
     "keywords": "PassByYou888/nllb-200-distilled-600m-ct2-int8 nllb-200-distilled-600m-ct2-int8 机器翻译 CTranslate2-LF ModelScope 模型 下载 权重",
-    "updated_at": "2026-12-24",
+    "updated_at": "2026-12-25",
     "search_text": "PassByYou888/nllb-200-distilled-600m-ct2-int8 nllb-200-distilled-600m-ct2-int8 机器翻译 CTranslate2-LF public cc-by-nc-4.0 CTranslate2-LF 方向的机器翻译模型仓，公开托管在 ModelScope，可用 modelscope download 一键下载到本机。 PassByYou888/nllb-200-distilled-600m-ct2-int8 nllb-200-distilled-600m-ct2-int8 机器翻译 CTranslate2-LF ModelScope 模型 下载 权重"
   }
 ]

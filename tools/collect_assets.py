@@ -24,7 +24,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-TODAY = "2026-12-24"
+TODAY = "2026-12-25"
 
 OWN_REPOS = [
     "Z-CVTool", "zVision", "Z-Chart", "Z-NLP", "zNetV2", "zAnalysis", "Z-MQTT",
@@ -634,7 +634,28 @@ def map_model(name: str) -> tuple[str, str]:
             project = "zTTS-CosyVoice2"
         else:
             project = "TTS-LF"
-    if low.startswith("qwen3-4b-instruct") or low.startswith("nomic-embed"):
+    if low.startswith("bge-reranker") or low.startswith("qwen3-reranker"):
+        task = "文本重排序"
+        project = "Z-AgentHub"
+    elif low.startswith("bge-large-zh"):
+        task = "文本向量"
+        project = "Z-Studio"
+    elif low.startswith("qwen3-embedding"):
+        task = "文本向量"
+        project = "Z-AgentHub"
+    elif low.startswith("chinese-clip"):
+        task = "图文匹配"
+        project = "Z-Studio"
+    elif low.startswith("campplus"):
+        task = "声纹识别"
+        project = "zASR"
+    elif low.startswith("pp-doclayout"):
+        task = "文档版面分析"
+        project = "zOCR"
+    elif low.startswith("qwen3-8b") or low.startswith("qwen3-0.6b"):
+        task = "语言大模型"
+        project = "Z-AgentHub"
+    elif low.startswith("qwen3-4b-instruct") or low.startswith("nomic-embed"):
         task = "语言大模型" if low.startswith("qwen3-4b-instruct") else "文本向量"
         project = "LingoFuse-pasAgent-v3"
     elif low.startswith("qwen3.5-9b") or low.startswith("qwen3-vl") or low.startswith("qwen2.5-vl"):
