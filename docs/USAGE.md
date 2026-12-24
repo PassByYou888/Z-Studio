@@ -4,6 +4,16 @@
 
 Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.6 起以安装版分发，安装包内嵌 Git、curl、7-Zip、Python 3.12（含 venv/pip）与 pmmake；支持 GitHub / Gitee 下载源切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载、多阶段任务进度卡；2.7 新增“项目接入”，通过 PascalMake 把本机已下载或克隆的 Pascal 仓库一键接入用户现有或新建的本地工程，并给出“已接入，现在可以用仓库代码了”的结果页。公开种子数据库是 `data/zstudio.db`（Schema 4），本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
 
+## 三套一键下载通道
+
+Demo、仓库与站点项目详情页在命中已配置下载包（当前为 Z-Chart 快速包）时，会在正文顶部显示三枚“一键下载”按钮，点击即由默认浏览器打开对应直链开始下载：
+
+- `zpascal.net 站内下载`：`https://zpascal.net/download/zchart-quickstart-win64-v1.0.0.zip`
+- `GitHub Releases 下载`：`https://github.com/PassByYou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`
+- `Gitee Releases 下载`：`https://gitee.com/passbyyou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`
+
+规范要求：所有面向用户的直接下载入口必须同时给出三套一键直链；Gitee 不可用时至少保留 zpascal.net + GitHub 两套。当前快速包仅含 285 十一宫格；其他 Demo 仍可点“一键运行”自动下载仓库并定位/构建。
+
 ## 构建
 
 在仓库根目录执行：
