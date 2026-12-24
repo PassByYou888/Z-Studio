@@ -8,6 +8,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 
 ## 快速事实
 
+- 官方入口：正式网站与唯一主入口是 https://zpascal.net；魔搭 z-studio-lab 为第二展示渠道的展示外壳，页面点击全部跳转官网。
 - 语言与框架：Pascal，Lazarus + FPC，单 TForm 全自绘（GDI+ 双缓冲渲染层，无标准 LCL 可视控件、无 .lfm）；SQLite 动态库；WinHTTP 动态库；Python 3 维护脚本。
 - 版本与 Schema：Z-Studio 2.5.0，SQLite Schema 3（已有 Schema 2 本机库打开时原地迁移，保留本机状态与导入知识）。
 - 已验证环境：Windows、Lazarus 4.8、FPC 3.2.2；Release 构建通过。

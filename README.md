@@ -1,6 +1,8 @@
 # Z-Studio 2.5
 
 > 中文版：[README.md](README.md) | English version: [README_en.md](README_en.md)
+>
+> **官方入口**：正式网站与唯一主入口是 [https://zpascal.net](https://zpascal.net)；魔搭 `z-studio-lab` 为第二展示渠道的展示外壳，页面点击全部跳转官网。
 
 **一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 在 2.4 双主题与就绪分级基础上新增“一键传播”：选中任意方案点击一次，即自动截取当前实机界面、复制传播文案，并生成包含实时运营动态、官网入口、Z-Studio 下载链接与项目地址的分享落地页；离线时自动退化为本地截图与备用文案。MIT 许可证。**
 
@@ -216,5 +218,6 @@ Demo 详情：Z-Chart Overview 的真实截图、问题、场景、输入输出�
 老张（QQ: 600585）
 
 - GitHub 主页：[https://github.com/PassByYou888](https://github.com/PassByYou888)
+- 正式网站（唯一主入口）：[https://zpascal.net](https://zpascal.net)
 - 初衷：把多而散的真实技术能力收进一个数据库驱动、可搜索、可执行、可扩展的统一入口；欢迎 Issue 与 Pull Request。
 - 采用前请自行在本机完成编译与 Demo 运行验证；项目从 2026 年开始维护。

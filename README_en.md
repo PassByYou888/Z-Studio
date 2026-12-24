@@ -1,6 +1,8 @@
 # Z-Studio 2.5
 
 > English version: [README_en.md](README_en.md) | 中文版：[README.md](README.md)
+>
+> **Official website (sole main entry):** [https://zpascal.net](https://zpascal.net). The ModelScope `z-studio-lab` page is a secondary showcase shell; every link there opens the official site.
 
 **A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository/model download, demo launch, Python dependency preparation, C++ toolchain builds, knowledge lookup, Markdown import, and online site-data sync. Version 2.5 adds one-click sharing on top of the 2.4 dual themes and readiness-aware UI: select any entry, click “一键传播”, and Z-Studio captures the live window, copies a ready-to-send message, and publishes a share page with the screenshot, realtime site activity, website entry, direct Z-Studio download, and project URL; offline it degrades to a local screenshot plus fallback message. MIT license.**
 
@@ -217,5 +219,6 @@ All nine screenshots were captured from real running windows by the `--smoke` fl
 Lao Zhang (QQ: 600585)
 
 - GitHub profile: [https://github.com/PassByYou888](https://github.com/PassByYou888)
+- Official website (sole main entry): [https://zpascal.net](https://zpascal.net)
 - Goal: bring scattered, real technical capabilities into one database-driven, searchable, executable, extensible entry point. Issues and pull requests are welcome.
 - Please compile and verify demo behavior locally before adoption. The project has been maintained since 2026.
