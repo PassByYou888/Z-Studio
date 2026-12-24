@@ -6,11 +6,11 @@ uses
   Interfaces, Forms,
   SysUtils, Classes,
   fpjson,
-  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Main, ZStudio.Online;
+  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Main, ZStudio.Online;
 
 const
-  ZSTUDIO_VERSION = '2.2.0';
-  ZSTUDIO_BUILD = '2026-12-23';
+  ZSTUDIO_VERSION = '2.3.0';
+  ZSTUDIO_BUILD = '2026-12-24';
 
 var
   ParseErrorText: string;
@@ -22,6 +22,9 @@ begin
   WriteLn('Usage:');
   WriteLn('  ZStudio.exe                              启动图形界面');
   WriteLn('  ZStudio.exe --check [--out=FILE]         检查数据库、计数、截图资产与本机工具');
+  WriteLn('  ZStudio.exe --check-env [--out=FILE]     检查 Python / C++ / ModelScope 工具链（JSON）');
+  WriteLn('  ZStudio.exe --prepare-env [--target=REPO_OR_DIR] [--out=FILE]');
+  WriteLn('                                           准备模型下载环境；指定目录或仓库时同时准备 Python 环境并构建');
   WriteLn('  ZStudio.exe --list [--kind=K] [--category=C] [--limit=N] [--out=FILE]');
   WriteLn('                                           列出数据库条目（JSON）');
   WriteLn('  ZStudio.exe --search <query> [--kind=K] [--category=C] [--limit=N] [--out=FILE]');
@@ -51,6 +54,7 @@ begin
   WriteLn('  --knowledge-root=<dir> 本地知识 Markdown 目录');
   WriteLn('  --pmmake=<file>       pmmake 可执行文件');
   WriteLn('  --modelscope=<file>   modelscope 可执行文件');
+  WriteLn('  --python=<file>       Python 解释器（默认从 PATH 查找）');
   WriteLn('  --site-base=<url>     站点数据源地址（默认 https://zpascal.net）');
   WriteLn('  --out=<file>          把 JSON 结果写入文件');
   WriteLn('  --version             显示版本');
@@ -197,6 +201,10 @@ begin
     end
     else if Arg = '--check' then
       SetMode(zmCheck)
+    else if Arg = '--check-env' then
+      SetMode(zmCheckEnv)
+    else if Arg = '--prepare-env' then
+      SetMode(zmPrepareEnv)
     else if Arg = '--list' then
       SetMode(zmList)
     else if Arg = '--smoke' then
@@ -305,6 +313,8 @@ begin
       GOptions.PmmakeOverride := NextValue
     else if Arg = '--modelscope' then
       GOptions.ModelscopeOverride := NextValue
+    else if Arg = '--python' then
+      GOptions.PythonOverride := NextValue
     else
     begin
       EqPos := Pos('=', Arg);
@@ -328,6 +338,8 @@ begin
           GOptions.PmmakeOverride := Value
         else if Key = '--modelscope' then
           GOptions.ModelscopeOverride := Value
+        else if Key = '--python' then
+          GOptions.PythonOverride := Value
         else if Key = '--out' then
           GOptions.OutFile := Value
         else if Key = '--site-base' then
@@ -431,6 +443,7 @@ var
   It: TSearchItem;
   ImgPath: string;
   Ok: Boolean;
+  EnvInfo: TZStudioEnvInfo;
 begin
   Result := 1;
   if not OpenStore(Store, 'check') then
@@ -485,6 +498,16 @@ begin
       DemoObj.Add('models_root_configured', Trim(Paths.ModelsRoot) <> '');
       DemoObj.Add('pmmake_found', (Paths.PmmakeExe <> '') and FileExists(Paths.PmmakeExe));
       DemoObj.Add('modelscope_found', (Paths.ModelscopeExe <> '') and FileExists(Paths.ModelscopeExe));
+      EnvInfo := DetectEnv(Paths);
+      DemoObj.Add('python_found', (EnvInfo.PythonExe <> '') and FileExists(EnvInfo.PythonExe));
+      if EnvInfo.PythonExe <> '' then
+        DemoObj.Add('python_exe', StrToU8(EnvInfo.PythonExe));
+      if EnvInfo.CMakeExe <> '' then
+        DemoObj.Add('cmake_exe', StrToU8(EnvInfo.CMakeExe));
+      DemoObj.Add('cpp_compiler_found', (EnvInfo.GppExe <> '') or (EnvInfo.ClangPpExe <> '') or
+        ((EnvInfo.ClExe <> '') and FileExists(EnvInfo.ClExe)));
+      DemoObj.Add('msbuild_found', (EnvInfo.MSBuildExe <> '') and FileExists(EnvInfo.MSBuildExe));
+      DemoObj.Add('managed_modelscope_found', FileExists(ManagedModelscopeExe));
       Obj.Add('environment', DemoObj);
       EmitJson(Obj, GOptions.OutFile);
       if Ok then
@@ -493,6 +516,199 @@ begin
         Result := 1;
     finally
       Obj.Free;
+    end;
+  finally
+    Store.Free;
+  end;
+end;
+
+procedure AddEnvDiagnostics(Obj: TJSONObject; const E: TZStudioEnvInfo);
+begin
+  Obj.Add('python_found', (E.PythonExe <> '') and FileExists(E.PythonExe));
+  Obj.Add('python_exe', StrToU8(E.PythonExe));
+  Obj.Add('python_launcher', SameText(ExtractFileName(E.PythonExe), 'py.exe'));
+  Obj.Add('git_exe', StrToU8(E.GitExe));
+  Obj.Add('cmake_found', (E.CMakeExe <> '') and FileExists(E.CMakeExe));
+  Obj.Add('cmake_exe', StrToU8(E.CMakeExe));
+  Obj.Add('gpp_exe', StrToU8(E.GppExe));
+  Obj.Add('clangxx_exe', StrToU8(E.ClangPpExe));
+  Obj.Add('msvc_cl_exe', StrToU8(E.ClExe));
+  Obj.Add('msbuild_exe', StrToU8(E.MSBuildExe));
+  Obj.Add('make_exe', StrToU8(E.MakeExe));
+  Obj.Add('ninja_exe', StrToU8(E.NinjaExe));
+  Obj.Add('vs_generator', StrToU8(E.VSGenerator));
+  Obj.Add('cpp_compiler_found', (E.GppExe <> '') or (E.ClangPpExe <> '') or
+    ((E.ClExe <> '') and FileExists(E.ClExe)));
+  Obj.Add('cpp_build_tools_found', ((E.CMakeExe <> '') and FileExists(E.CMakeExe)) and
+    ((E.VSGenerator <> '') or (E.GppExe <> '') or (E.ClangPpExe <> '') or
+     ((E.MSBuildExe <> '') and FileExists(E.MSBuildExe))));
+  Obj.Add('pmmake_exe', StrToU8(E.PmmakeExe));
+  Obj.Add('modelscope_exe', StrToU8(E.ModelscopeExe));
+  Obj.Add('managed_modelscope_exe', StrToU8(E.ManagedModelscopeExe));
+end;
+
+function RunCheckEnv: Integer;
+var
+  Paths: TZStudioPaths;
+  E: TZStudioEnvInfo;
+  Obj: TJSONObject;
+  Ok, PyOk, CppOk, ModelOk: Boolean;
+begin
+  Result := 1;
+  Paths := ResolvePaths(GOptions);
+  E := DetectEnv(Paths);
+  PyOk := (E.PythonExe <> '') and FileExists(E.PythonExe);
+  CppOk := ((E.CMakeExe <> '') and FileExists(E.CMakeExe)) and
+    ((E.GppExe <> '') or (E.ClangPpExe <> '') or ((E.ClExe <> '') and FileExists(E.ClExe)) or
+     ((E.MSBuildExe <> '') and FileExists(E.MSBuildExe)));
+  ModelOk := FileExists(ManagedModelscopeExe) or
+    ((E.ModelscopeExe <> '') and FileExists(E.ModelscopeExe));
+  Ok := PyOk and CppOk;
+  Obj := TJSONObject.Create;
+  try
+    Obj.Add('ok', Ok);
+    Obj.Add('command', 'check-env');
+    Obj.Add('version', StrToU8(ZSTUDIO_VERSION));
+    AddEnvDiagnostics(Obj, E);
+    Obj.Add('python_ok', PyOk);
+    Obj.Add('cpp_ok', CppOk);
+    Obj.Add('modelscope_ready', ModelOk);
+    EmitJson(Obj, GOptions.OutFile);
+  finally
+    Obj.Free;
+  end;
+  if Ok then
+    Result := 0;
+end;
+
+function PrepareEnvAtPath(const RepoPath: string; const Paths: TZStudioPaths; const LogFile: string;
+  out PyOk, BuildOk: Boolean; out PyLog, BuildLog: string): Boolean;
+begin
+  PyLog := '';
+  BuildLog := '';
+  PyOk := PreparePythonEnvironment(RepoPath, Paths, LogFile, 5, 35, PyLog);
+  BuildOk := False;
+  if PyOk then
+    BuildOk := BuildRepo(RepoPath, Paths, LogFile, BuildLog);
+  Result := PyOk and BuildOk;
+end;
+
+function RunPrepareEnv: Integer;
+var
+  Store: TZStudioStore;
+  Paths: TZStudioPaths;
+  Target, RepoPath, LogFile, Log, PyLog, BuildLog, Cli, TailText: string;
+  Ok, PyOk, BuildOk, DownloadOk, HasBuild: Boolean;
+  Repo: TSearchItem;
+  Obj: TJSONObject;
+begin
+  Result := 1;
+  Paths := ResolvePaths(GOptions);
+  Target := Trim(GOptions.Target);
+  if Target = '' then
+  begin
+    LogFile := NewLogFile('prepare-env', 'modelscope');
+    AppendLog(LogFile, '=== Z-Studio prepare-env modelscope ===');
+    Ok := ResolveModelscopeCLI(Paths, LogFile, True, 5, 85, Cli, Log);
+    Obj := TJSONObject.Create;
+    try
+      Obj.Add('ok', Ok);
+      Obj.Add('command', 'prepare-env');
+      Obj.Add('target', 'modelscope');
+      Obj.Add('tool_path', StrToU8(Cli));
+      Obj.Add('log_file', StrToU8(LogFile));
+      Obj.Add('log_tail', StrToU8(LogTail(Log, 800)));
+      EmitJson(Obj, GOptions.OutFile);
+    finally
+      Obj.Free;
+    end;
+    if Ok then
+      Result := 0;
+    Exit;
+  end;
+  if DirectoryExists(Target) then
+  begin
+    RepoPath := ExpandFileName(ExcludeTrailingPathDelimiter(Target));
+    LogFile := NewLogFile('prepare-env', ExtractFileName(RepoPath));
+    AppendLog(LogFile, '=== Z-Studio prepare-env ' + RepoPath + ' ===');
+    Ok := PrepareEnvAtPath(RepoPath, Paths, LogFile, PyOk, BuildOk, PyLog, BuildLog);
+    HasBuild := HasBuildConfig(RepoPath);
+    TailText := LogTail(PyLog + LineEnding + BuildLog, 1000);
+    Obj := TJSONObject.Create;
+    try
+      Obj.Add('ok', Ok);
+      Obj.Add('command', 'prepare-env');
+      Obj.Add('target', StrToU8(RepoPath));
+      Obj.Add('repo_path', StrToU8(RepoPath));
+      Obj.Add('python_env_success', PyOk);
+      Obj.Add('build_success', BuildOk);
+      Obj.Add('has_build_config', HasBuild);
+      Obj.Add('log_file', StrToU8(LogFile));
+      Obj.Add('log_tail', StrToU8(TailText));
+      EmitJson(Obj, GOptions.OutFile);
+    finally
+      Obj.Free;
+    end;
+    if Ok then
+      Result := 0;
+    Exit;
+  end;
+  if not OpenStore(Store, 'prepare-env') then
+    Exit;
+  try
+    Repo := Store.GetItem('repo', Target);
+    if Repo = nil then
+    begin
+      EmitError('prepare-env', 'unknown_repo',
+        'repo not found in database and directory does not exist: ' + Target, GOptions.OutFile);
+      Exit(2);
+    end;
+    try
+      RepoPath := RepoDirectoryFor(Repo.Id, Paths);
+      LogFile := NewLogFile('prepare-env', Repo.Id);
+      AppendLog(LogFile, '=== Z-Studio prepare-env ' + Repo.Id + ' ===');
+      DownloadOk := EnsureRepoDownloaded(Repo.Id, Repo.Url, Repo.GiteeUrl, Paths,
+        GOptions.Force, LogFile, RepoPath, Log);
+      PyOk := False;
+      BuildOk := False;
+      PyLog := '';
+      BuildLog := '';
+      if DownloadOk then
+      begin
+        Store.SetLocalState('repo', Repo.Id, 'installed', RepoPath, 'prepare-env');
+        Ok := PrepareEnvAtPath(RepoPath, Paths, LogFile, PyOk, BuildOk, PyLog, BuildLog);
+      end
+      else
+        Ok := False;
+      HasBuild := DownloadOk and HasBuildConfig(RepoPath);
+      TailText := LogTail(PyLog + LineEnding + BuildLog, 1000);
+      Obj := TJSONObject.Create;
+      try
+        Obj.Add('ok', Ok);
+        Obj.Add('command', 'prepare-env');
+        Obj.Add('target', StrToU8(Target));
+        Obj.Add('repo_id', StrToU8(Repo.Id));
+        Obj.Add('repo_path', StrToU8(RepoPath));
+        Obj.Add('download_success', DownloadOk);
+        Obj.Add('python_env_success', PyOk);
+        Obj.Add('build_success', BuildOk);
+        Obj.Add('has_build_config', HasBuild);
+        Obj.Add('log_file', StrToU8(LogFile));
+        if DownloadOk then
+          Obj.Add('log_tail', StrToU8(TailText))
+        else
+        begin
+          Obj.Add('error', 'repo_download_failed');
+          Obj.Add('log_tail', StrToU8(LogTail(Log, 600)));
+        end;
+        EmitJson(Obj, GOptions.OutFile);
+      finally
+        Obj.Free;
+      end;
+      if Ok then
+        Result := 0;
+    finally
+      Repo.Free;
     end;
   finally
     Store.Free;
@@ -686,11 +902,12 @@ begin
             end;
           end;
           if ((not LaunchDemo) or (not HasPrimary)) and GOptions.AllowBuild and
-            FileExists(IncludeTrailingPathDelimiter(RepoPath) + 'pmmake.pms') then
+            (LaunchDemo or FileExists(IncludeTrailingPathDelimiter(RepoPath) + 'pmmake.pms')) then
           begin
             BuildOk := BuildRepo(RepoPath, Paths, LogFile, BuildLog);
             Obj.Add('build_success', BuildOk);
             Obj.Add('build_tail', StrToU8(LogTail(Trim(BuildLog), 500)));
+            Obj.Add('has_build_config', HasBuildConfig(RepoPath));
             if not BuildOk then
             begin
               Obj.Add('ok', False);
@@ -870,6 +1087,16 @@ begin
         ExitCode := RunCheck;
         Halt(ExitCode);
       end;
+    zmCheckEnv:
+      begin
+        ExitCode := RunCheckEnv;
+        Halt(ExitCode);
+      end;
+    zmPrepareEnv:
+      begin
+        ExitCode := RunPrepareEnv;
+        Halt(ExitCode);
+      end;
     zmList:
       begin
         GOptions.Query := '';
@@ -916,7 +1143,7 @@ begin
   RequireDerivedFormResource := False;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.2';
+  Application.Title := 'Z-Studio 2.3';
   Application.CreateForm(TZStudioMainForm, frmMain);
   Application.Run;
   if GOptions.Mode = zmSmoke then

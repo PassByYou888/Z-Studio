@@ -5,7 +5,8 @@ unit ZStudio.Engine;
 interface
 
 uses
-  SysUtils, Classes, Math, Process, SyncObjs, FileUtil, ZStudio.Config, ZStudio.Store, ZStudio.Util;
+  SysUtils, Classes, Math, Process, SyncObjs, FileUtil, ZStudio.Config, ZStudio.Store, ZStudio.Util,
+  ZStudio.Env;
 
 type
   TJobOutcome = record
@@ -39,6 +40,7 @@ type
   public
     constructor CreateRepo(const RepoId, RepoUrl, GiteeUrl: string; const Paths: TZStudioPaths; Force: Boolean);
     constructor CreateModel(const ModelId, IncludePattern: string; const Paths: TZStudioPaths);
+    constructor CreatePrepareEnv(const Paths: TZStudioPaths);
     constructor CreateDemo(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName: string;
       const Paths: TZStudioPaths; AllowBuild: Boolean);
     destructor Destroy; override;
@@ -59,6 +61,13 @@ procedure AppendLog(const LogFile, Line: string);
 function RunProcessCapture(const ExePath: string; Args: TStrings; const WorkDir: string;
   TimeoutMs: Integer; const LogFile: string; out ExitCode: Integer): string;
 function ResolveDemoExe(const ExeRel, ExeName, RepoId: string; const Paths: TZStudioPaths): string;
+function RepoDirectoryFor(const RepoId: string; const Paths: TZStudioPaths): string;
+function FindPythonExe(const Paths: TZStudioPaths): string;
+function ResolveModelscopeCLI(const Paths: TZStudioPaths; const LogFile: string;
+  AllowBootstrap: Boolean; BootstrapBase, BootstrapSpan: Integer; out Cli, Log: string): Boolean;
+function PreparePythonEnvironment(const RepoPath: string; const Paths: TZStudioPaths;
+  const LogFile: string; BasePercent, SpanPercent: Integer; out Log: string): Boolean;
+function HasBuildConfig(const RepoPath: string): Boolean;
 function EnsureRepoDownloaded(const RepoId, RepoUrl, GiteeUrl: string; const Paths: TZStudioPaths;
   Force: Boolean; const LogFile: string; out RepoPath: string; out Log: string): Boolean;
 function DownloadModel(const ModelId, IncludePattern: string; const Paths: TZStudioPaths;
@@ -855,6 +864,438 @@ begin
     Log := '仓库下载失败：' + RepoId;
 end;
 
+function FindPythonExe(const Paths: TZStudioPaths): string;
+var
+  E: TZStudioEnvInfo;
+begin
+  E := DetectEnv(Paths);
+  Result := E.PythonExe;
+end;
+
+function VenvPythonPath(const VenvDir: string): string;
+begin
+{$IFDEF MSWINDOWS}
+  Result := IncludeTrailingPathDelimiter(VenvDir) + 'Scripts' + PathDelim + 'python.exe';
+{$ELSE}
+  Result := IncludeTrailingPathDelimiter(VenvDir) + 'bin' + PathDelim + 'python';
+{$ENDIF}
+end;
+
+function ExistingModelscopeCLI(const Paths: TZStudioPaths): string;
+var
+  C: string;
+begin
+  Result := '';
+  C := FindCommand(Paths.ModelscopeExe, 'ZSTUDIO_MODELSCOPE', 'modelscope');
+  if (C <> '') and FileExists(C) then
+    Exit(C);
+  if FileExists(ManagedModelscopeExe) then
+    Exit(ManagedModelscopeExe);
+end;
+
+function EnsureManagedModelscope(const Paths: TZStudioPaths; const LogFile: string;
+  BasePercent, SpanPercent: Integer; out Cli, Log: string): Boolean;
+var
+  BasePy, VenvDir, VenvPy, OutText, StepLog: string;
+  Args: TStringList;
+  Code, StepBase, StepSpan: Integer;
+begin
+  Result := False;
+  Cli := ManagedModelscopeExe;
+  Log := '';
+  if FileExists(ManagedModelscopeExe) then
+  begin
+    Log := '托管 ModelScope 环境已就绪：' + ManagedModelscopeExe;
+    Exit(True);
+  end;
+  BasePy := FindPythonExe(Paths);
+  if BasePy = '' then
+  begin
+    Log := '未找到 Python 解释器，无法创建托管 ModelScope 环境。请安装 Python 3.9+ 或在设置中填写 python.exe / 设置 ZSTUDIO_PYTHON。';
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  VenvDir := ExcludeTrailingPathDelimiter(ManagedModelscopeVenvDir);
+  VenvPy := VenvPythonPath(VenvDir);
+  ForceDirectories(ManagedToolsDir);
+  AppendLog(LogFile, 'Python base: ' + BasePy);
+  if not FileExists(VenvPy) then
+  begin
+    StepSpan := Max(1, SpanPercent div 4);
+    StepBase := BasePercent;
+    BeginProgressStage(9, StepBase, StepSpan, '准备模型环境', '正在创建 ModelScope 独立 Python 虚拟环境…');
+    Args := TStringList.Create;
+    try
+      Args.Add('-m');
+      Args.Add('venv');
+      Args.Add(VenvDir);
+      OutText := RunProcessCapture(BasePy, Args, ManagedToolsDir, 300000, LogFile, Code);
+      AppendLog(LogFile, OutText);
+    finally
+      Args.Free;
+    end;
+    if (Code <> 0) or (not FileExists(VenvPy)) then
+    begin
+      Log := '创建 ModelScope 虚拟环境失败（退出码 ' + IntToStr(Code) + '）：' + LineEnding + TailOf(OutText, 1200);
+      AppendLog(LogFile, Log);
+      Exit;
+    end;
+  end;
+  StepSpan := SpanPercent - Max(1, SpanPercent div 4);
+  if StepSpan < 1 then
+    StepSpan := 1;
+  StepBase := BasePercent + Max(1, SpanPercent div 4);
+  if StepBase > 96 then
+    StepBase := 96;
+  BeginProgressStage(9, StepBase, StepSpan, '准备模型环境', 'pip 安装 modelscope（首次可能需要几分钟）…');
+  Args := TStringList.Create;
+  try
+    Args.Add('-m');
+    Args.Add('pip');
+    Args.Add('install');
+    Args.Add('--disable-pip-version-check');
+    Args.Add('--no-input');
+    Args.Add('modelscope');
+    OutText := RunProcessCapture(VenvPy, Args, VenvDir, 1200000, LogFile, Code);
+    AppendLog(LogFile, OutText);
+  finally
+    Args.Free;
+  end;
+  if Code = 125 then
+  begin
+    Log := '已取消：安装 ModelScope 环境';
+    Exit;
+  end;
+  if Code <> 0 then
+  begin
+    Log := 'pip 安装 modelscope 失败（退出码 ' + IntToStr(Code) + '）：' + LineEnding + TailOf(OutText, 1600);
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  if not FileExists(ManagedModelscopeExe) then
+  begin
+    Log := 'modelscope 安装完成，但未找到入口：' + ManagedModelscopeExe + LineEnding + TailOf(OutText, 800);
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  StepLog := '托管 ModelScope 环境已就绪：' + ManagedModelscopeExe;
+  Log := StepLog;
+  AppendLog(LogFile, StepLog);
+  EmitProgress(StepBase + StepSpan, 'ModelScope 环境已就绪');
+  Result := True;
+end;
+
+function ResolveModelscopeCLI(const Paths: TZStudioPaths; const LogFile: string;
+  AllowBootstrap: Boolean; BootstrapBase, BootstrapSpan: Integer; out Cli, Log: string): Boolean;
+begin
+  Cli := ExistingModelscopeCLI(Paths);
+  Log := '';
+  if Cli <> '' then
+  begin
+    Log := '使用现有 ModelScope CLI：' + Cli;
+    AppendLog(LogFile, Log);
+    Exit(True);
+  end;
+  if not AllowBootstrap then
+  begin
+    Log := '未找到 modelscope 命令。请在设置中填写 modelscope 路径，或运行“准备模型环境”自动安装。';
+    AppendLog(LogFile, Log);
+    Exit(False);
+  end;
+  Result := EnsureManagedModelscope(Paths, LogFile, BootstrapBase, BootstrapSpan, Cli, Log);
+end;
+
+function ManifestExistsIn(const Dir: string): Boolean;
+begin
+  Result := FileExists(IncludeTrailingPathDelimiter(Dir) + 'requirements.txt') or
+    FileExists(IncludeTrailingPathDelimiter(Dir) + 'pyproject.toml') or
+    FileExists(IncludeTrailingPathDelimiter(Dir) + 'setup.py');
+end;
+
+procedure CollectPythonEnvDirs(const RepoPath: string; List: TStringList);
+const
+  NAMES: array[0..6] of string = ('python', 'server', 'service', 'backend', 'api', 'worker', 'app');
+var
+  I: Integer;
+  Candidate: string;
+begin
+  List.Clear;
+  if ManifestExistsIn(RepoPath) then
+  begin
+    List.Add(IncludeTrailingPathDelimiter(RepoPath));
+    Exit;
+  end;
+  for I := Low(NAMES) to High(NAMES) do
+  begin
+    Candidate := IncludeTrailingPathDelimiter(RepoPath) + NAMES[I];
+    if DirectoryExists(Candidate) and ManifestExistsIn(Candidate) then
+      List.Add(IncludeTrailingPathDelimiter(Candidate));
+  end;
+end;
+
+function FileContentHash(const FileName: string): string;
+var
+  T: string;
+begin
+  try
+    T := ReadRawTextFile(FileName);
+    Result := Fnv1aHex(T);
+  except
+    Result := IntToStr(FileUtil.FileSize(FileName));
+  end;
+end;
+
+function ManifestFingerprint(const Dir: string): string;
+var
+  D: string;
+begin
+  D := IncludeTrailingPathDelimiter(Dir);
+  Result := '';
+  if FileExists(D + 'requirements.txt') then
+    Result := Result + 'req=' + FileContentHash(D + 'requirements.txt') + ';';
+  if FileExists(D + 'pyproject.toml') then
+    Result := Result + 'pyproj=' + FileContentHash(D + 'pyproject.toml') + ';';
+  if FileExists(D + 'setup.py') then
+    Result := Result + 'setup=' + FileContentHash(D + 'setup.py') + ';';
+end;
+
+function RunPipInstall(VenvPy, WorkDir: string; const Args: TStringList; const LogFile: string;
+  out OutText: string): Integer;
+begin
+  OutText := RunProcessCapture(VenvPy, Args, WorkDir, 1200000, LogFile, Result);
+end;
+
+function PreparePythonEnvironment(const RepoPath: string; const Paths: TZStudioPaths;
+  const LogFile: string; BasePercent, SpanPercent: Integer; out Log: string): Boolean;
+var
+  Dirs: TStringList;
+  I, Code, SubBase, SubSpan, StepSpan: Integer;
+  Dir, VenvDir, VenvPy, BasePy, Fp, Marker, OutText, StepLog, AllOut: string;
+  Args: TStringList;
+begin
+  Result := True;
+  Log := '';
+  if not DirectoryExists(RepoPath) then
+    Exit(True);
+  Dirs := TStringList.Create;
+  Args := TStringList.Create;
+  AllOut := '';
+  try
+    CollectPythonEnvDirs(RepoPath, Dirs);
+    if Dirs.Count = 0 then
+    begin
+      Log := '未发现 Python 依赖清单（根目录 requirements.txt / pyproject.toml / setup.py），跳过 Python 环境准备。';
+      AppendLog(LogFile, Log);
+      Exit(True);
+    end;
+    for I := 0 to Dirs.Count - 1 do
+    begin
+      Dir := ExcludeTrailingPathDelimiter(Dirs[I]);
+      VenvDir := IncludeTrailingPathDelimiter(Dir) + '.venv';
+      VenvPy := VenvPythonPath(VenvDir);
+      Fp := ManifestFingerprint(Dir);
+      Marker := IncludeTrailingPathDelimiter(VenvDir) + '.zstudio-ready';
+      if FileExists(VenvPy) and FileExists(Marker) then
+      begin
+        try
+          if Trim(ReadRawTextFile(Marker)) = Fp then
+          begin
+            StepLog := 'Python 环境已就绪（依赖清单未变化）：' + VenvDir;
+            AppendLog(LogFile, StepLog);
+            Log := Log + StepLog + LineEnding;
+            Continue;
+          end;
+        except
+        end;
+      end;
+      StepSpan := Max(1, SpanPercent div Dirs.Count);
+      SubBase := BasePercent + I * StepSpan;
+      if SubBase > 96 then
+        SubBase := 96;
+      if SubBase + StepSpan > 99 then
+        StepSpan := 99 - SubBase;
+      if StepSpan < 1 then
+        StepSpan := 1;
+      if not FileExists(VenvPy) then
+      begin
+        BasePy := FindPythonExe(Paths);
+        if BasePy = '' then
+        begin
+          Log := '检测到 Python 依赖清单（' + Dir + '），但未找到 Python 解释器。请安装 Python 3.9+ 或在设置中指定 python.exe。';
+          AppendLog(LogFile, Log);
+          Exit(False);
+        end;
+        BeginProgressStage(7, SubBase, Max(1, StepSpan div 3), '准备 Python 环境',
+          '创建 .venv：' + ExtractFileName(Dir));
+        Args.Clear;
+        Args.Add('-m');
+        Args.Add('venv');
+        Args.Add(VenvDir);
+        OutText := RunProcessCapture(BasePy, Args, Dir, 300000, LogFile, Code);
+        AppendLog(LogFile, OutText);
+        AllOut := TailOf(AllOut + OutText, MAX_LOG);
+        if (Code = 125) or ProgressCancelled then
+        begin
+          Log := '已取消：准备 Python 环境';
+          Exit(False);
+        end;
+        if (Code <> 0) or (not FileExists(VenvPy)) then
+        begin
+          Log := '创建 Python 虚拟环境失败（退出码 ' + IntToStr(Code) + '）：' + Dir + LineEnding +
+            TailOf(OutText, 1200);
+          AppendLog(LogFile, Log);
+          Exit(False);
+        end;
+      end;
+      BeginProgressStage(7, SubBase + Max(1, StepSpan div 3),
+        Max(1, StepSpan - Max(1, StepSpan div 3) - 1), '安装 Python 依赖',
+        'pip 安装依赖：' + Dir);
+      Args.Clear;
+      Args.Add('-m');
+      Args.Add('pip');
+      Args.Add('install');
+      Args.Add('--disable-pip-version-check');
+      Args.Add('--no-input');
+      if FileExists(IncludeTrailingPathDelimiter(Dir) + 'requirements.txt') then
+      begin
+        Args.Add('-r');
+        Args.Add('requirements.txt');
+        Code := RunPipInstall(VenvPy, Dir, Args, LogFile, OutText);
+      end
+      else
+      begin
+        Args.Add('-e');
+        Args.Add('.');
+        Code := RunPipInstall(VenvPy, Dir, Args, LogFile, OutText);
+        if Code <> 0 then
+        begin
+          AppendLog(LogFile, 'pip install -e . failed; retrying: pip install .');
+          Args.Delete(Args.Count - 1);
+          Args.Delete(Args.Count - 1);
+          Args.Add('.');
+          Code := RunPipInstall(VenvPy, Dir, Args, LogFile, OutText);
+        end;
+      end;
+      AllOut := TailOf(AllOut + LineEnding + OutText, MAX_LOG);
+      if Code = 125 then
+      begin
+        Log := '已取消：准备 Python 环境';
+        Exit(False);
+      end;
+      if Code <> 0 then
+      begin
+        Log := 'pip 安装依赖失败（退出码 ' + IntToStr(Code) + '）：' + Dir + LineEnding +
+          TailOf(OutText, 1600);
+        AppendLog(LogFile, Log);
+        Exit(False);
+      end;
+      WriteRawTextFile(Marker, Fp);
+      EmitProgress(SubBase + StepSpan, 'Python 环境已就绪：' + Dir);
+      StepLog := 'Python 环境已就绪：' + VenvDir;
+      AppendLog(LogFile, StepLog);
+      Log := Log + StepLog + LineEnding;
+    end;
+    Log := Log + AllOut;
+    Result := True;
+  finally
+    Args.Free;
+    Dirs.Free;
+  end;
+end;
+
+function ShouldSkipBuildDir(const Name: string): Boolean;
+begin
+  Result := SameText(Name, '.git') or SameText(Name, '.venv') or SameText(Name, 'venv') or
+    SameText(Name, 'node_modules') or SameText(Name, '__pycache__') or SameText(Name, '.vs') or
+    SameText(Name, 'build') or SameText(Name, 'dist') or SameText(Name, 'third_party') or
+    SameText(Name, 'vendor') or SameText(Name, 'external') or SameText(Name, 'deps') or
+    SameText(Name, 'Temp') or SameText(Name, 'obj');
+end;
+
+function FindBuildFileBelow(const Root, Pattern: string; Depth: Integer; out Found: string): Boolean;
+var
+  SR: TSearchRec;
+  P: string;
+begin
+  Result := False;
+  Found := '';
+  if Depth < 0 then
+    Exit;
+  if FindFirst(IncludeTrailingPathDelimiter(Root) + Pattern, faAnyFile, SR) = 0 then
+  begin
+    try
+      repeat
+        if (SR.Name <> '.') and (SR.Name <> '..') and ((SR.Attr and faDirectory) = 0) then
+        begin
+          Found := IncludeTrailingPathDelimiter(Root) + SR.Name;
+          Exit(True);
+        end;
+      until FindNext(SR) <> 0;
+    finally
+      FindClose(SR);
+    end;
+  end;
+  if Depth = 0 then
+    Exit;
+  if FindFirst(IncludeTrailingPathDelimiter(Root) + '*', faDirectory, SR) = 0 then
+  begin
+    try
+      repeat
+        if (SR.Name = '.') or (SR.Name = '..') then
+          Continue;
+        if (SR.Attr and faDirectory) = 0 then
+          Continue;
+        if ShouldSkipBuildDir(SR.Name) then
+          Continue;
+        P := IncludeTrailingPathDelimiter(Root) + SR.Name;
+        if FindBuildFileBelow(P, Pattern, Depth - 1, Found) then
+          Exit(True);
+      until FindNext(SR) <> 0;
+    finally
+      FindClose(SR);
+    end;
+  end;
+end;
+
+function FindCMakeSourceDir(const RepoPath: string): string;
+const
+  NAMES: array[0..4] of string = ('src', 'source', 'cmake', 'app', 'client');
+var
+  I: Integer;
+  Candidate: string;
+begin
+  Result := '';
+  if FileExists(IncludeTrailingPathDelimiter(RepoPath) + 'CMakeLists.txt') then
+    Exit(IncludeTrailingPathDelimiter(RepoPath));
+  for I := Low(NAMES) to High(NAMES) do
+  begin
+    Candidate := IncludeTrailingPathDelimiter(RepoPath) + NAMES[I];
+    if DirectoryExists(Candidate) and FileExists(IncludeTrailingPathDelimiter(Candidate) + 'CMakeLists.txt') then
+      Exit(IncludeTrailingPathDelimiter(Candidate));
+  end;
+end;
+
+function FindMakefileDir(const RepoPath: string): string;
+begin
+  if FileExists(IncludeTrailingPathDelimiter(RepoPath) + 'Makefile') or
+     FileExists(IncludeTrailingPathDelimiter(RepoPath) + 'GNUmakefile') then
+    Result := IncludeTrailingPathDelimiter(RepoPath)
+  else
+    Result := '';
+end;
+
+function HasBuildConfig(const RepoPath: string): Boolean;
+var
+  Sln: string;
+begin
+  if not DirectoryExists(RepoPath) then
+    Exit(False);
+  Result := FileExists(IncludeTrailingPathDelimiter(RepoPath) + 'pmmake.pms') or
+    (FindCMakeSourceDir(RepoPath) <> '') or
+    (FindMakefileDir(RepoPath) <> '') or
+    FindBuildFileBelow(RepoPath, '*.sln', 2, Sln);
+end;
+
 function DownloadModel(const ModelId, IncludePattern: string; const Paths: TZStudioPaths;
   const LogFile: string; out ModelPath: string; out Log: string): Boolean;
 var
@@ -877,11 +1318,10 @@ begin
     SafeFileComponent(Owner) + PathDelim + SafeFileComponent(Name);
   ForceDirectories(ModelPath);
   BeginProgressStage(10, 4, 0, '下载模型', '正在准备 ModelScope 下载：' + ModelId);
-  Cli := FindCommand(Paths.ModelscopeExe, 'ZSTUDIO_MODELSCOPE', 'modelscope');
-  if Cli = '' then
+  if not ResolveModelscopeCLI(Paths, LogFile, True, 6, 28, Cli, Out) then
   begin
-    Log := '未找到 modelscope 命令。请先安装 ModelScope CLI 并确保 modelscope 在 PATH 中，或在设置中填写 modelscope 路径。';
-    EmitProgress(4, '未找到 modelscope 命令，请在设置中填写路径');
+    Log := Out;
+    EmitProgress(6, '模型下载环境准备失败');
     AppendLog(LogFile, Log);
     Exit;
   end;
@@ -897,7 +1337,7 @@ begin
       Args.Add('--include');
       Args.Add(Trim(IncludePattern));
     end;
-    BeginProgressStage(10, 5, 90, '下载模型', 'ModelScope 开始下载：' + ModelId);
+    BeginProgressStage(10, 36, 60, '下载模型', 'ModelScope 开始下载：' + ModelId);
     Out := RunProcessCapture(Cli, Args, ModelPath, 1800000, LogFile, ExitCode);
     Log := TailOf(Out, MAX_LOG);
     Result := ExitCode = 0;
@@ -909,11 +1349,218 @@ begin
     else
     begin
       if ExitCode = 125 then
-        EmitProgress(5, '下载已取消，已下载的分片会保留以便续传')
+        EmitProgress(36, '下载已取消，已下载的分片会保留以便续传')
       else
-        EmitProgress(5, '模型下载失败（退出码 ' + IntToStr(ExitCode) + '）');
+        EmitProgress(36, '模型下载失败（退出码 ' + IntToStr(ExitCode) + '）');
       Log := '模型下载失败（退出码 ' + IntToStr(ExitCode) + '）：' + LineEnding + Log;
     end;
+  finally
+    Args.Free;
+  end;
+end;
+
+function TryCMakeCandidate(const CMakeExe, SourceDir, BuildDir, Generator, Arch: string;
+  const LogFile: string; out Log: string): Boolean;
+var
+  Args: TStringList;
+  OutText, BuildOut: string;
+  Code: Integer;
+  IsVS: Boolean;
+begin
+  Result := False;
+  Log := '';
+  ForceDirectories(BuildDir);
+  IsVS := Pos('Visual Studio', Generator) > 0;
+  Args := TStringList.Create;
+  try
+    Args.Add('-S');
+    Args.Add(SourceDir);
+    Args.Add('-B');
+    Args.Add(BuildDir);
+    Args.Add('-G');
+    Args.Add(Generator);
+    if IsVS and (Arch <> '') then
+    begin
+      Args.Add('-A');
+      Args.Add(Arch);
+    end;
+    if not IsVS then
+      Args.Add('-DCMAKE_BUILD_TYPE=Release');
+    BeginProgressStage(3, 72, 4, '构建项目', 'CMake 配置（' + Generator + '）…');
+    OutText := RunProcessCapture(CMakeExe, Args, SourceDir, 600000, LogFile, Code);
+    AppendLog(LogFile, OutText);
+    if Code = 125 then
+    begin
+      Log := '已取消：CMake 构建';
+      Exit(False);
+    end;
+    if Code <> 0 then
+    begin
+      Log := 'CMake 配置失败（' + Generator + '，退出码 ' + IntToStr(Code) + '）：' + LineEnding +
+        TailOf(OutText, 1600);
+      Exit(False);
+    end;
+    Args.Clear;
+    Args.Add('--build');
+    Args.Add(BuildDir);
+    Args.Add('--config');
+    Args.Add('Release');
+    Args.Add('--parallel');
+    BeginProgressStage(3, 79, 15, '构建项目', 'CMake 编译 Release（' + Generator + '）…');
+    BuildOut := RunProcessCapture(CMakeExe, Args, SourceDir, 1200000, LogFile, Code);
+    AppendLog(LogFile, BuildOut);
+    if Code = 125 then
+    begin
+      Log := '已取消：CMake 构建';
+      Exit(False);
+    end;
+    Result := Code = 0;
+    if Result then
+    begin
+      Log := 'CMake 构建完成（' + Generator + '）';
+      EmitProgress(94, Log);
+    end
+    else
+      Log := 'CMake 编译失败（' + Generator + '，退出码 ' + IntToStr(Code) + '）：' + LineEnding +
+        TailOf(BuildOut, 1800);
+  finally
+    Args.Free;
+  end;
+end;
+
+function BuildWithCMake(const RepoPath, SourceDir: string; const Paths: TZStudioPaths;
+  const LogFile: string; out Log: string): Boolean;
+var
+  E: TZStudioEnvInfo;
+  BuildBase, TryLog: string;
+begin
+  Result := False;
+  Log := '';
+  E := DetectEnv(Paths);
+  if E.CMakeExe = '' then
+  begin
+    Log := '找到 CMakeLists.txt，但未找到 cmake 命令。请安装 CMake 并加入 PATH。';
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  BuildBase := IncludeTrailingPathDelimiter(RepoPath) + 'build';
+  if E.VSGenerator <> '' then
+  begin
+    if TryCMakeCandidate(E.CMakeExe, SourceDir, BuildBase + PathDelim + 'zstudio-vs',
+      E.VSGenerator, 'x64', LogFile, TryLog) then
+    begin
+      Log := TryLog;
+      Exit(True);
+    end;
+    Log := Log + TryLog + LineEnding;
+    if ProgressCancelled then
+      Exit(False);
+  end;
+  if (E.GppExe <> '') and (E.MakeExe <> '') and
+     (Pos('mingw', LowerCase(ExtractFileName(E.MakeExe))) > 0) then
+  begin
+    if TryCMakeCandidate(E.CMakeExe, SourceDir, BuildBase + PathDelim + 'zstudio-mingw',
+      'MinGW Makefiles', '', LogFile, TryLog) then
+    begin
+      Log := TailOf(Log + TryLog, MAX_LOG);
+      Exit(True);
+    end;
+    Log := Log + TryLog + LineEnding;
+    if ProgressCancelled then
+      Exit(False);
+  end;
+  if (E.NinjaExe <> '') and ((E.GppExe <> '') or (E.ClangPpExe <> '')) then
+  begin
+    if TryCMakeCandidate(E.CMakeExe, SourceDir, BuildBase + PathDelim + 'zstudio-ninja',
+      'Ninja', '', LogFile, TryLog) then
+    begin
+      Log := TailOf(Log + TryLog, MAX_LOG);
+      Exit(True);
+    end;
+    Log := Log + TryLog + LineEnding;
+    if ProgressCancelled then
+      Exit(False);
+  end;
+  if Log = '' then
+    Log := '找到 CMakeLists.txt，但未检测到可用的 C++ 生成器（Visual Studio / MinGW / Ninja）。';
+  Log := TailOf(Log, MAX_LOG);
+  AppendLog(LogFile, Log);
+end;
+
+function BuildWithMSBuild(const SlnFile: string; const Paths: TZStudioPaths;
+  const LogFile: string; out Log: string): Boolean;
+var
+  E: TZStudioEnvInfo;
+  Args: TStringList;
+  OutText: string;
+  Code: Integer;
+begin
+  Result := False;
+  Log := '';
+  E := DetectEnv(Paths);
+  if E.MSBuildExe = '' then
+  begin
+    Log := '发现解决方案，但未找到 MSBuild：' + SlnFile;
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  Args := TStringList.Create;
+  try
+    Args.Add(SlnFile);
+    Args.Add('/nologo');
+    Args.Add('/m');
+    Args.Add('/p:Configuration=Release');
+    BeginProgressStage(3, 72, 20, '构建项目', 'MSBuild 编译 Release…');
+    OutText := RunProcessCapture(E.MSBuildExe, Args, ExtractFileDir(SlnFile), 900000, LogFile, Code);
+    AppendLog(LogFile, OutText);
+    Result := Code = 0;
+    if Result then
+    begin
+      Log := 'MSBuild 构建完成';
+      EmitProgress(94, Log);
+    end
+    else if Code = 125 then
+      Log := '已取消：MSBuild 构建'
+    else
+      Log := 'MSBuild 构建失败（退出码 ' + IntToStr(Code) + '）：' + LineEnding + TailOf(OutText, 1800);
+  finally
+    Args.Free;
+  end;
+end;
+
+function BuildWithMake(const MakeDir: string; const Paths: TZStudioPaths;
+  const LogFile: string; out Log: string): Boolean;
+var
+  E: TZStudioEnvInfo;
+  Args: TStringList;
+  OutText: string;
+  Code: Integer;
+begin
+  Result := False;
+  Log := '';
+  E := DetectEnv(Paths);
+  if E.MakeExe = '' then
+  begin
+    Log := '找到 Makefile，但未找到 make / mingw32-make 命令。';
+    AppendLog(LogFile, Log);
+    Exit;
+  end;
+  Args := TStringList.Create;
+  try
+    Args.Add('-j4');
+    BeginProgressStage(3, 72, 20, '构建项目', 'make 编译中…');
+    OutText := RunProcessCapture(E.MakeExe, Args, MakeDir, 900000, LogFile, Code);
+    AppendLog(LogFile, OutText);
+    Result := Code = 0;
+    if Result then
+    begin
+      Log := 'make 构建完成';
+      EmitProgress(94, Log);
+    end
+    else if Code = 125 then
+      Log := '已取消：make 构建'
+    else
+      Log := 'make 构建失败（退出码 ' + IntToStr(Code) + '）：' + LineEnding + TailOf(OutText, 1800);
   finally
     Args.Free;
   end;
@@ -922,48 +1569,99 @@ end;
 function BuildRepo(const RepoPath: string; const Paths: TZStudioPaths; const LogFile: string;
   out Log: string): Boolean;
 var
-  PmExe, Out: string;
+  PmExe, OutText, PyLog, TryLog, CmakeDir, SlnFile, MakeDir: string;
   Args: TStringList;
   ExitCode: Integer;
 begin
   Result := False;
   Log := '';
-  if not FileExists(IncludeTrailingPathDelimiter(RepoPath) + 'pmmake.pms') then
+  if not PreparePythonEnvironment(RepoPath, Paths, LogFile, 68, 4, PyLog) then
   begin
-    Log := '仓库没有 pmmake.pms，跳过自动构建。';
+    Log := PyLog;
     AppendLog(LogFile, Log);
+    Exit(False);
+  end;
+  Log := PyLog;
+  if ProgressCancelled then
+    Exit(False);
+  if FileExists(IncludeTrailingPathDelimiter(RepoPath) + 'pmmake.pms') then
+  begin
+    PmExe := FindCommand(Paths.PmmakeExe, 'ZSTUDIO_PMMAKE', 'pmmake');
+    if PmExe = '' then
+    begin
+      Log := Log + '未找到 pmmake 命令，无法自动构建。请安装 PascalMake 或设置 pmmake 路径。';
+      AppendLog(LogFile, Log);
+      Exit(False);
+    end;
+    Args := TStringList.Create;
+    try
+      Args.Add('pmmake.pms');
+      Args.Add('--build');
+      Args.Add('--mode=Release');
+      BeginProgressStage(3, 72, 22, '构建项目', 'pmmake Release 正在编译（可能需要几分钟）…');
+      OutText := RunProcessCapture(PmExe, Args, RepoPath, 900000, LogFile, ExitCode);
+      Result := ExitCode = 0;
+      if Result then
+      begin
+        EmitProgress(95, 'pmmake 构建完成，正在定位可执行文件');
+        Log := TailOf(Log + 'pmmake 构建完成。' + LineEnding + OutText, MAX_LOG);
+      end
+      else if ExitCode = 125 then
+        Log := '已取消：pmmake 构建'
+      else
+        Log := TailOf(Log + 'pmmake 构建失败（退出码 ' + IntToStr(ExitCode) + '）：' + LineEnding + OutText, MAX_LOG);
+    finally
+      Args.Free;
+    end;
     Exit;
   end;
-  PmExe := FindCommand(Paths.PmmakeExe, 'ZSTUDIO_PMMAKE', 'pmmake');
-  if PmExe = '' then
+  CmakeDir := FindCMakeSourceDir(RepoPath);
+  if CmakeDir <> '' then
   begin
-    Log := '未找到 pmmake 命令，跳过自动构建。请安装 PascalMake 或设置 pmmake 路径。';
+    if BuildWithCMake(RepoPath, CmakeDir, Paths, LogFile, TryLog) then
+    begin
+      Log := TailOf(Log + TryLog, MAX_LOG);
+      Exit(True);
+    end;
+    Log := TailOf(Log + TryLog, MAX_LOG);
     AppendLog(LogFile, Log);
-    Exit;
+    Exit(False);
   end;
-  Args := TStringList.Create;
-  try
-    Args.Add('pmmake.pms');
-    Args.Add('--build');
-    Args.Add('--mode=Release');
-    BeginProgressStage(3, 72, 22, '构建项目', 'pmmake Release 正在编译（可能需要几分钟）…');
-    Out := RunProcessCapture(PmExe, Args, RepoPath, 900000, LogFile, ExitCode);
-    Log := TailOf(Out, MAX_LOG);
-    Result := ExitCode = 0;
-    if Result then
-      EmitProgress(95, 'pmmake 构建完成，正在定位可执行文件')
-    else
-      Log := 'pmmake 构建失败（退出码 ' + IntToStr(ExitCode) + '）：' + LineEnding + Log;
-  finally
-    Args.Free;
+  SlnFile := '';
+  if FindBuildFileBelow(RepoPath, '*.sln', 2, SlnFile) then
+  begin
+    if BuildWithMSBuild(SlnFile, Paths, LogFile, TryLog) then
+    begin
+      Log := TailOf(Log + TryLog, MAX_LOG);
+      Exit(True);
+    end;
+    Log := TailOf(Log + TryLog, MAX_LOG);
+    AppendLog(LogFile, Log);
+    Exit(False);
   end;
+  MakeDir := FindMakefileDir(RepoPath);
+  if MakeDir <> '' then
+  begin
+    if BuildWithMake(MakeDir, Paths, LogFile, TryLog) then
+    begin
+      Log := TailOf(Log + TryLog, MAX_LOG);
+      Exit(True);
+    end;
+    Log := TailOf(Log + TryLog, MAX_LOG);
+    AppendLog(LogFile, Log);
+    Exit(False);
+  end;
+  Log := TailOf(Log + '未发现可自动构建的工程文件（pmmake.pms / CMakeLists.txt / .sln / Makefile），跳过构建。', MAX_LOG);
+  AppendLog(LogFile, Log);
+  Result := True;
 end;
 
 function EnsureDemoAndLaunch(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName: string;
   const Paths: TZStudioPaths; AllowBuild: Boolean; const LogFile: string; out Outcome: TJobOutcome): Boolean;
 var
-  ExePath, RepoPath, Log, BuildLog, ErrMsg: string;
-  PID: Integer;
+  ExePath, RepoPath, Log, BuildLog, PyLog, ErrMsg: string;
+  PID, PyBase: Integer;
+  PythonPrepared: Boolean;
 begin
   Outcome.Success := False;
   Outcome.Message := '';
@@ -989,15 +1687,43 @@ begin
       AppendLog(LogFile, Outcome.Message);
       Exit(False);
     end;
-    BeginProgressStage(2, 68, 4, '定位可执行文件', '仓库已下载，正在查找 ' + ExeName);
+    BeginProgressStage(2, 68, 4, '定位可执行文件', '仓库已下载，正在准备运行环境');
+  end;
+  RepoPath := RepoDirectoryFor(RepoId, Paths);
+  PythonPrepared := True;
+  if DirectoryExists(RepoPath) then
+  begin
+    if ExePath = '' then
+      PyBase := 68
+    else
+      PyBase := 30;
+    PythonPrepared := PreparePythonEnvironment(RepoPath, Paths, LogFile, PyBase, 4, PyLog);
+    AppendLog(LogFile, PyLog);
+    if not PythonPrepared then
+    begin
+      EmitProgress(PyBase, 'Python 环境准备失败');
+      Outcome.Message := 'Python 环境准备失败；详情见日志：' + LogFile;
+      Outcome.Log := TailOf(PyLog, MAX_LOG);
+      AppendLog(LogFile, Outcome.Message);
+      Exit(False);
+    end;
   end;
   ExePath := ResolveDemoExe(ExeRel, ExeName, RepoId, Paths);
   if (ExePath = '') and AllowBuild then
   begin
     if BuildRepo(RepoPath, Paths, LogFile, BuildLog) then
-      AppendLog(LogFile, 'pmmake 构建完成，重新查找可执行文件');
+      AppendLog(LogFile, '构建流程完成，重新查找可执行文件')
+    else
+      AppendLog(LogFile, '自动构建未成功：' + TailOf(BuildLog, 800));
     BeginProgressStage(2, 95, 2, '定位可执行文件', '构建结束，正在定位 ' + ExeName);
     ExePath := ResolveDemoExe(ExeRel, ExeName, RepoId, Paths);
+    if ExePath = '' then
+    begin
+      EmitProgress(95, '未找到可执行文件 ' + ExeName);
+      Outcome.Message := '自动构建或定位可执行文件失败：' + ExeName + '；详情见日志：' + LogFile;
+      Outcome.Log := TailOf(Log + LineEnding + BuildLog, MAX_LOG);
+      Exit(False);
+    end;
   end;
   if ExePath = '' then
   begin
@@ -1150,6 +1876,18 @@ begin
   AppendLog(FLogFile, 'Job model ' + ModelId);
 end;
 
+constructor TZStudioWorker.CreatePrepareEnv(const Paths: TZStudioPaths);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  InitProgress;
+  FKind := 'env';
+  FPaths := Paths;
+  FLogFile := LocalAppDir + 'logs' + PathDelim + 'env_prepare_' +
+    FormatDateTime('yyyymmdd_hhnnss_zzz', Now) + '.log';
+  AppendLog(FLogFile, 'Job prepare-env');
+end;
+
 constructor TZStudioWorker.CreateDemo(const DemoId, RepoId, RepoUrl, GiteeUrl, ExeRel, ExeName: string;
   const Paths: TZStudioPaths; AllowBuild: Boolean);
 begin
@@ -1213,6 +1951,23 @@ begin
           FOutcome.Message := '已取消：' + FModelId
         else
           FOutcome.Message := '模型下载失败：' + FModelId;
+      end
+      else if FKind = 'env' then
+      begin
+        BeginProgressStage(9, 3, 0, '准备模型环境', '正在检查 Python 与 ModelScope 环境…');
+        Ok := ResolveModelscopeCLI(FPaths, FLogFile, True, 5, 88, ModelPath, Log);
+        FOutcome.Success := Ok;
+        FOutcome.Path := ModelPath;
+        FOutcome.Log := Log;
+        if Ok then
+        begin
+          EmitProgress(100, '模型下载环境已就绪');
+          FOutcome.Message := '模型下载环境已就绪：' + ExtractFileName(ModelPath);
+        end
+        else if CancelRequested then
+          FOutcome.Message := '已取消：准备模型环境'
+        else
+          FOutcome.Message := '模型环境准备失败，详情见日志';
       end
       else if FKind = 'demo' then
       begin

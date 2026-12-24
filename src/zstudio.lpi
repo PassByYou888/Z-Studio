@@ -98,6 +98,10 @@
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
+                <Filename Value="zstudio.env.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
                 <Filename Value="zstudio.store.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>

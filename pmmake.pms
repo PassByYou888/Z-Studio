@@ -22,6 +22,7 @@ project ZStudio begin
   unit   = 'src\zstudio.util.pas',
            'src\zstudio.db.pas',
            'src\zstudio.config.pas',
+           'src\zstudio.env.pas',
            'src\zstudio.store.pas',
            'src\zstudio.engine.pas',
            'src\zstudio.online.pas',

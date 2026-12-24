@@ -10,7 +10,7 @@ uses
   ZStudio.Util;
 
 type
-  TZStudioMode = (zmGui, zmCheck, zmList, zmSearch, zmLaunch, zmRunRepo,
+  TZStudioMode = (zmGui, zmCheck, zmCheckEnv, zmPrepareEnv, zmList, zmSearch, zmLaunch, zmRunRepo,
     zmDownloadRepo, zmDownloadModel, zmImportKb, zmSmoke, zmSyncSite);
 
   TZStudioOptions = record
@@ -23,6 +23,7 @@ type
     KnowledgeRootOverride: string;
     PmmakeOverride: string;
     ModelscopeOverride: string;
+    PythonOverride: string;
     OutFile: string;
     ShotDir: string;
     Query: string;
@@ -44,6 +45,7 @@ type
     KnowledgeRoot: string;
     PmmakeExe: string;
     ModelscopeExe: string;
+    PythonExe: string;
   end;
 
 var
@@ -52,6 +54,9 @@ var
 procedure ResetOptions(var Options: TZStudioOptions);
 function LocalAppDir: string;
 function SettingsFilePath: string;
+function ManagedToolsDir: string;
+function ManagedModelscopeVenvDir: string;
+function ManagedModelscopeExe: string;
 function FindSeedDb(const OverridePath: string): string;
 function EnsureDatabase(var Options: TZStudioOptions): string;
 function BaseDirForDb(const DbFile: string): string;
@@ -89,6 +94,25 @@ begin
   Result := LocalAppDir + 'settings.ini';
 end;
 
+function ManagedToolsDir: string;
+begin
+  Result := IncludeTrailingPathDelimiter(LocalAppDir + 'tools');
+end;
+
+function ManagedModelscopeVenvDir: string;
+begin
+  Result := IncludeTrailingPathDelimiter(ManagedToolsDir + 'modelscope-venv');
+end;
+
+function ManagedModelscopeExe: string;
+begin
+{$IFDEF MSWINDOWS}
+  Result := ManagedModelscopeVenvDir + 'Scripts' + PathDelim + 'modelscope.exe';
+{$ELSE}
+  Result := ManagedModelscopeVenvDir + 'bin' + PathDelim + 'modelscope';
+{$ENDIF}
+end;
+
 function FindSeedDb(const OverridePath: string): string;
 var
   ExeDir, ParentDir, Cwd, Candidate: string;
@@ -124,7 +148,10 @@ begin
     if (not FileExists(Seed)) then
       raise Exception.Create('Seed database not found: ' + Seed);
     if SameText(ExpandFileName(Seed), ExpandFileName(Result)) then
+    begin
+      Options.ResetDb := False;
       Exit;
+    end;
     TargetDir := ExtractFileDir(Result);
     if TargetDir <> '' then
       ForceDirectories(TargetDir);
@@ -132,6 +159,7 @@ begin
       SysUtils.DeleteFile(Result);
     if not FileUtil.CopyFile(Seed, Result) then
       raise Exception.Create('Cannot copy seed database to: ' + Result);
+    Options.ResetDb := False;
   end;
 end;
 
@@ -179,6 +207,7 @@ begin
   Result.KnowledgeRoot := '';
   Result.PmmakeExe := '';
   Result.ModelscopeExe := '';
+  Result.PythonExe := '';
   if not FileExists(SettingsFilePath) then
     Exit;
   try
@@ -190,6 +219,7 @@ begin
       Result.KnowledgeRoot := Trim(Ini.ReadString('paths', 'knowledge_root', ''));
       Result.PmmakeExe := Trim(Ini.ReadString('tools', 'pmmake', ''));
       Result.ModelscopeExe := Trim(Ini.ReadString('tools', 'modelscope', ''));
+      Result.PythonExe := Trim(Ini.ReadString('tools', 'python', ''));
     finally
       Ini.Free;
     end;
@@ -212,6 +242,7 @@ begin
       Ini.WriteString('paths', 'knowledge_root', Trim(Paths.KnowledgeRoot));
       Ini.WriteString('tools', 'pmmake', Trim(Paths.PmmakeExe));
       Ini.WriteString('tools', 'modelscope', Trim(Paths.ModelscopeExe));
+      Ini.WriteString('tools', 'python', Trim(Paths.PythonExe));
       Result := True;
     finally
       Ini.Free;
@@ -267,6 +298,14 @@ begin
     Result.ModelscopeExe := ExpandFileName(Trim(S.ModelscopeExe))
   else
     Result.ModelscopeExe := FindOnPath('modelscope.exe');
+  if Trim(Options.PythonOverride) <> '' then
+    Result.PythonExe := ExpandFileName(Trim(Options.PythonOverride))
+  else if Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_PYTHON')) <> '' then
+    Result.PythonExe := ExpandFileName(Trim(SysUtils.GetEnvironmentVariable('ZSTUDIO_PYTHON')))
+  else if Trim(S.PythonExe) <> '' then
+    Result.PythonExe := ExpandFileName(Trim(S.PythonExe))
+  else
+    Result.PythonExe := FindOnPath('python.exe');
 end;
 
 function LaunchDetached(const ExePath, WorkDir: string; out PID: Integer; out ErrMsg: string): Boolean;

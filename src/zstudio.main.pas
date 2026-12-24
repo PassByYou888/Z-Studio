@@ -1,6 +1,6 @@
 unit ZStudio.Main;
 
-{ Z-Studio 2.2 main window.
+{ Z-Studio 2.3 main window.
 
   Design note (UI self-draw exception):
   Every visible element of this window is drawn by the embedded ZStudio.Render
@@ -16,7 +16,7 @@ interface
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, Clipbrd,
   Math, Windows, LazUTF8, LCLType, fpjson,
-  ZStudio.Config, ZStudio.Store, ZStudio.Engine, ZStudio.Online, ZStudio.Util,
+  ZStudio.Config, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Online, ZStudio.Util,
   ZStudio.Render, ZStudio.GdiPlus;
 
 type
@@ -41,7 +41,7 @@ type
     { navigation / filter state }
     FSearchText: string;
     FSearchCaret: Integer;
-    FActiveEdit: Integer; { 0 none, 1 search, 2..7 settings field }
+    FActiveEdit: Integer; { 0 none, 1 search, 2..8 settings field }
     FKindIndex: Integer;
     FCategories: TStringList;
     FCategoryIndex: Integer;
@@ -53,7 +53,8 @@ type
     FPopupCategory: Boolean;
     FPopupScroll: Integer;
     FSettingIndex: Integer;
-    FSettings: array[0..5] of string;
+    FSettings: array[0..6] of string;
+    FSettingsEnvInfo: TZStudioEnvInfo;
     FHoverId: string;
     FLastActivity: string;
 
@@ -74,9 +75,9 @@ type
     FRectListCard, FRectDetailCard: TZRectF;
     FRectPrimary, FRectSecondary, FRectOpenFolder, FRectOpenUrl: TZRectF;
     FRectTaskCancel: TZRectF;
-    FRectSettingsCard, FRectSettingsSave, FRectSettingsCancel: TZRectF;
-    FRectSettingsFields: array[0..5] of TZRectF;
-    FRectSettingsBrowse: array[0..5] of TZRectF;
+    FRectSettingsCard, FRectSettingsSave, FRectSettingsCancel, FRectSettingsPrepare: TZRectF;
+    FRectSettingsFields: array[0..6] of TZRectF;
+    FRectSettingsBrowse: array[0..6] of TZRectF;
     FRectPopup: TZRectF;
     FPopupItemsTop, FPopupVisibleRows: Integer;
 
@@ -111,6 +112,7 @@ type
     FSmokeRepos, FSmokeDemos, FSmokeModels, FSmokeKnowledge, FSmokeProjects, FSmokeUpdates: Integer;
     FSmokeDefaultVisible, FSmokeSearchTotal, FSmokeSearchVisible: Integer;
     FSmokeDetailOpened, FSmokeModelOpened, FSmokeKnowledgeOpened, FSmokeProjectOpened, FSmokeUpdateOpened: Boolean;
+    FSmokeSettingsOpened: Boolean;
 
     procedure BindEvents;
     procedure InitTimers;
@@ -140,6 +142,7 @@ type
     procedure LaunchOrQueueDemo(Item: TSearchItem);
     procedure StartRepoWorker(const RepoId, RepoUrl, GiteeUrl: string; Force: Boolean);
     procedure StartModelWorker(const ModelId, IncludePattern: string);
+    procedure StartEnvWorker;
     procedure StartWorker(Worker: TZStudioWorker; const JobKind, EntityId, RelatedRepo: string);
     procedure WorkerFinished;
     procedure DoPrimary;
@@ -183,6 +186,7 @@ type
     procedure MoveCaret(Delta: Integer);
     function SettingLabel(Idx: Integer): string;
     function SettingPlaceholder(Idx: Integer): string;
+    function SettingDisplayValue(Idx: Integer): string;
 
     procedure PaintBackground(W, H: Integer);
     procedure PaintHeader(W: Integer);
@@ -462,7 +466,7 @@ begin
   ClientHeight := 860;
   Constraints.MinWidth := 1080;
   Constraints.MinHeight := 720;
-  Caption := 'Z-Studio 2.2 · Z 系本地体验启动器';
+  Caption := 'Z-Studio 2.3 · Z 系本地体验启动器';
   DoubleBuffered := True;
   KeyPreview := True;
   Font.Name := 'Microsoft YaHei UI';
@@ -494,6 +498,7 @@ begin
   FSmokeStep := 0;
   FSmokeFinished := False;
   FSmokeExitCode := 0;
+  FSmokeSettingsOpened := False;
   FLoading := True;
   try
     FDbFile := EnsureDatabase(GOptions);
@@ -606,8 +611,8 @@ begin
 
   FRectTaskCancel := R(W - 20 - 78, H - 30 - 108 + 34, 70, 28);
 
-  CardW := 680;
-  CardH := 540;
+  CardW := 700;
+  CardH := 680;
   if CardW > W - 40 then
     CardW := W - 40;
   if CardH > H - 40 then
@@ -615,12 +620,13 @@ begin
   CardX := (W - CardW) div 2;
   CardY := (H - CardH) div 2;
   FRectSettingsCard := R(CardX, CardY, CardW, CardH);
-  for I := 0 to 5 do
+  for I := 0 to 6 do
   begin
-    FRectSettingsFields[I] := R(CardX + 28, CardY + 108 + I * 58, CardW - 28 - 26 - 72, 34);
+    FRectSettingsFields[I] := R(CardX + 28, CardY + 104 + I * 53, CardW - 28 - 26 - 72, 34);
     FRectSettingsBrowse[I] := R(FRectSettingsFields[I].X + FRectSettingsFields[I].W + 8,
-      CardY + 108 + I * 58, 64, 34);
+      CardY + 104 + I * 53, 64, 34);
   end;
+  FRectSettingsPrepare := R(CardX + CardW - 28 - 14 - 132, CardY + 468 + (112 - 34) div 2, 132, 34);
   FRectSettingsCancel := R(CardX + CardW - 28 - 112 - 12 - 92, CardY + CardH - 58, 92, 38);
   FRectSettingsSave := R(CardX + CardW - 28 - 112, CardY + CardH - 58, 112, 38);
 
@@ -1433,6 +1439,8 @@ begin
     FTaskTitle := '下载模型 · ' + EntityId
   else if JobKind = 'repo-download' then
     FTaskTitle := '下载仓库 · ' + EntityId
+  else if JobKind = 'env-prepare' then
+    FTaskTitle := '准备模型运行环境'
   else
     FTaskTitle := '准备体验 · ' + EntityId;
   FActiveEdit := 0;
@@ -1464,6 +1472,16 @@ begin
   end;
   StartWorker(TZStudioWorker.CreateModel(ModelId, IncludePattern, FPaths),
     'model-download', ModelId, '');
+end;
+
+procedure TZStudioMainForm.StartEnvWorker;
+begin
+  if FBusy then
+  begin
+    Notify('已有后台任务正在运行，请等待完成或点击“取消”。', 0);
+    Exit;
+  end;
+  StartWorker(TZStudioWorker.CreatePrepareEnv(FPaths), 'env-prepare', 'modelscope', '');
 end;
 
 procedure TZStudioMainForm.LaunchOrQueueDemo(Item: TSearchItem);
@@ -1804,6 +1822,7 @@ begin
     3: Result := '本地知识 Markdown 目录';
     4: Result := 'pmmake 可执行文件路径';
     5: Result := 'modelscope 可执行文件路径';
+    6: Result := 'Python 可执行文件路径';
   else
     Result := '';
   end;
@@ -1818,9 +1837,40 @@ begin
     3: Result := '可选：导入本地 Markdown 知识';
     4: Result := '留空则从 PATH 查找 pmmake';
     5: Result := '留空则从 PATH 查找 modelscope';
+    6: Result := '留空则从 PATH 查找 python（支持 py.exe）';
   else
     Result := '';
   end;
+end;
+
+function TZStudioMainForm.SettingDisplayValue(Idx: Integer): string;
+var
+  V, Def: string;
+begin
+  V := FSettings[Idx];
+  if (FActiveEdit = 2 + Idx) or (V = '') then
+    Exit(V);
+  case Idx of
+    1:
+      begin
+        Def := IncludeTrailingPathDelimiter(LocalAppDir + 'repos');
+        if SameText(ExcludeTrailingPathDelimiter(V), ExcludeTrailingPathDelimiter(Def)) then
+          Exit('%LOCALAPPDATA%\ZStudio\repos');
+      end;
+    2:
+      begin
+        Def := IncludeTrailingPathDelimiter(LocalAppDir + 'models');
+        if SameText(ExcludeTrailingPathDelimiter(V), ExcludeTrailingPathDelimiter(Def)) then
+          Exit('%LOCALAPPDATA%\ZStudio\models');
+      end;
+    5:
+      if (FSettingsEnvInfo.ModelscopeExe <> '') and SameText(V, FSettingsEnvInfo.ModelscopeExe) then
+        Exit('自动探测（PATH）');
+    6:
+      if (FSettingsEnvInfo.PythonExe <> '') and SameText(V, FSettingsEnvInfo.PythonExe) then
+        Exit('自动探测（PATH / py.exe）');
+  end;
+  Result := V;
 end;
 
 procedure TZStudioMainForm.OpenSettings;
@@ -1831,6 +1881,8 @@ begin
   FSettings[3] := FPaths.KnowledgeRoot;
   FSettings[4] := FPaths.PmmakeExe;
   FSettings[5] := FPaths.ModelscopeExe;
+  FSettings[6] := FPaths.PythonExe;
+  FSettingsEnvInfo := DetectEnv(FPaths);
   FSettingIndex := 0;
   FActiveEdit := 2;
   FPopupCategory := False;
@@ -1852,7 +1904,7 @@ var
   OpenDlg: TOpenDialog;
   StartDir: string;
 begin
-  if (Idx < 0) or (Idx > 5) then
+  if (Idx < 0) or (Idx > 6) then
     Exit;
   StartDir := Trim(FSettings[Idx]);
   if (Idx <= 3) then
@@ -1901,6 +1953,7 @@ begin
   NewPaths.KnowledgeRoot := Trim(FSettings[3]);
   NewPaths.PmmakeExe := Trim(FSettings[4]);
   NewPaths.ModelscopeExe := Trim(FSettings[5]);
+  NewPaths.PythonExe := Trim(FSettings[6]);
   FPaths := NewPaths;
   try
     SaveSettings(FPaths);
@@ -1925,7 +1978,7 @@ function TZStudioMainForm.ActiveEditText: string;
 begin
   if FActiveEdit = 1 then
     Result := FSearchText
-  else if (FActiveEdit >= 2) and (FActiveEdit <= 7) then
+  else if (FActiveEdit >= 2) and (FActiveEdit <= 8) then
     Result := FSettings[FActiveEdit - 2]
   else
     Result := '';
@@ -1942,7 +1995,7 @@ begin
       FSearchCaret := Length(FSearchText);
     ApplySearch;
   end
-  else if (FActiveEdit >= 2) and (FActiveEdit <= 7) then
+  else if (FActiveEdit >= 2) and (FActiveEdit <= 8) then
   begin
     if Length(V) > 260 then
       Delete(V, 261, MaxInt);
@@ -2076,13 +2129,15 @@ begin
   begin
     if not Hit(FRectSettingsCard, X, Y) then
       Exit;
-    for I := 0 to 5 do
+    for I := 0 to 6 do
     begin
       if Hit(FRectSettingsFields[I], X, Y) then
         Exit('set:' + IntToStr(I));
       if Hit(FRectSettingsBrowse[I], X, Y) then
         Exit('setbrowse:' + IntToStr(I));
     end;
+    if Hit(FRectSettingsPrepare, X, Y) then
+      Exit('setprepare');
     if Hit(FRectSettingsSave, X, Y) then
       Exit('setsave');
     if Hit(FRectSettingsCancel, X, Y) then
@@ -2177,7 +2232,7 @@ begin
     FActiveEdit := 0;
     Exit;
   end;
-  for I := 0 to 5 do
+  for I := 0 to 6 do
   begin
     if Hit(FRectSettingsFields[I], X, Y) then
     begin
@@ -2192,6 +2247,13 @@ begin
       BrowseSetting(I);
       Exit;
     end;
+  end;
+  if Hit(FRectSettingsPrepare, X, Y) then
+  begin
+    SaveSettingsFromOverlay;
+    if not FBusy then
+      StartEnvWorker;
+    Exit;
   end;
   if Hit(FRectSettingsSave, X, Y) then
   begin
@@ -2406,10 +2468,10 @@ begin
     begin
       if ssShift in Shift then
       begin
-        FSettingIndex := (FSettingIndex + 5) mod 6;
+        FSettingIndex := (FSettingIndex + 6) mod 7;
       end
       else
-        FSettingIndex := (FSettingIndex + 1) mod 6;
+        FSettingIndex := (FSettingIndex + 1) mod 7;
       FActiveEdit := 2 + FSettingIndex;
       FSearchCaret := Length(FSettings[FSettingIndex]);
       Invalidate;
@@ -2609,7 +2671,7 @@ begin
   FSurface.Text('Z', 20, 31, 50, 26, TZColor($FFFFFFFF), True, zaCenter);
 
   FSurface.Text('Z-Studio', 82, 19, 0, 26, C_TEXT, True);
-  FSurface.Text('2.2', 224, 29, 0, 12.5, C_CYAN, True);
+  FSurface.Text('2.3', 224, 29, 0, 12.5, C_CYAN, True);
   FSurface.Text('Z 系本地体验启动器 · 真实 Demo · 仓库 · 模型', 82, 53, 330, 12.5, C_MUTED);
 
   Counts[0] := FCountRepos;
@@ -3315,7 +3377,7 @@ begin
   if FLastActivity <> '' then
     LeftText := LeftText + '  ·  ' + ShortenForDisplay(FLastActivity, 70);
   FSurface.Text(LeftText, 32, Y + 7, W - 330, 12, C_MUTED, False, zaLeft, True);
-  RightText := '主入口 zpascal.net  ·  Z-Studio 2.2';
+  RightText := '主入口 zpascal.net  ·  Z-Studio 2.3';
   FSurface.Text(RightText, W - 310, Y + 7, 292, 12, C_DIM, False, zaRight);
 end;
 
@@ -3370,11 +3432,12 @@ end;
 procedure TZStudioMainForm.PaintSettings(W, H: Integer);
 var
   I: Integer;
-  RX, RY, RW, RH: Single;
-  Field: TZRectF;
-  Val, Ph: string;
-  IsFocused: Boolean;
+  RX, RY, RW, RH, TextW: Single;
+  Field, EnvPanel: TZRectF;
+  Val, Ph, PyText, CppText, ModelText, Parts: string;
+  IsFocused, PyReady, CppOk, ModelReady: Boolean;
   CaretX: Single;
+  DotCol: TZColor;
 begin
   FSurface.FillRect(0, 0, W, H, ZRGB(3, 6, 14, 175));
   RX := FRectSettingsCard.X;
@@ -3385,15 +3448,15 @@ begin
   FSurface.FillRoundRectGradient(RX, RY, RW, RH, 20, ZRGB(18, 30, 54, 253), ZRGB(10, 18, 34, 253), True);
   FSurface.StrokeRoundRect(RX, RY, RW, RH, 20, ZRGB(125, 211, 252, 95), 1.2);
 
-  FSurface.Text('设置', RX + 28, RY + 20, 0, 22, C_TEXT, True);
-  FSurface.Text('本机路径与外部工具 · 保存后立即生效', RX + 28, RY + 52, RW - 56, 13, C_MUTED);
-  FSurface.Line(RX + 28, RY + 78, RX + RW - 28, RY + 78, ZRGB(255, 255, 255, 18), 1);
+  FSurface.Text('设置', RX + 28, RY + 18, 0, 22, C_TEXT, True);
+  FSurface.Text('本机路径与运行环境 · 保存后立即生效', RX + 28, RY + 50, RW - 56, 13, C_MUTED);
+  FSurface.Line(RX + 28, RY + 76, RX + RW - 28, RY + 76, ZRGB(255, 255, 255, 18), 1);
 
-  for I := 0 to 5 do
+  for I := 0 to 6 do
   begin
     Field := FRectSettingsFields[I];
     IsFocused := FActiveEdit = 2 + I;
-    FSurface.Text(SettingLabel(I), Field.X, Field.Y - 23, Field.W, 13, C_MUTED, IsFocused);
+    FSurface.Text(SettingLabel(I), Field.X, Field.Y - 21, Field.W, 13, C_MUTED, IsFocused);
     if IsFocused then
       FSurface.FillRoundRect(Field.X, Field.Y, Field.W, Field.H, 9, ZRGB(21, 37, 64, 250))
     else
@@ -3401,7 +3464,7 @@ begin
     FSurface.StrokeRoundRect(Field.X, Field.Y, Field.W, Field.H, 9,
       IfThenZ(IsFocused, ZRGB(34, 211, 238, 180), ZRGB(255, 255, 255, 24)), IfThenF(IsFocused, 1.4, 1));
 
-    Val := FSettings[I];
+    Val := SettingDisplayValue(I);
     if Val = '' then
     begin
       Ph := SettingPlaceholder(I);
@@ -3434,6 +3497,84 @@ begin
     FSurface.Text('浏览', FRectSettingsBrowse[I].X, FRectSettingsBrowse[I].Y + 9, FRectSettingsBrowse[I].W, 13,
       C_TEXT, False, zaCenter);
   end;
+
+  { environment diagnostics panel }
+  EnvPanel := R(RX + 28, RY + 468, RW - 56, 112);
+  FSurface.FillRoundRect(EnvPanel.X, EnvPanel.Y, EnvPanel.W, EnvPanel.H, 12, ZRGB(10, 20, 38, 245));
+  FSurface.StrokeRoundRect(EnvPanel.X, EnvPanel.Y, EnvPanel.W, EnvPanel.H, 12,
+    IfThenZ(FHoverId = 'setprepare', ZRGB(34, 211, 238, 150), ZRGB(125, 211, 252, 44)), 1);
+
+  TextW := EnvPanel.W - 14 - FRectSettingsPrepare.W - 18;
+  if TextW < 200 then
+    TextW := 200;
+
+  PyReady := (FSettingsEnvInfo.PythonExe <> '') and FileExists(FSettingsEnvInfo.PythonExe);
+  if PyReady then
+    PyText := 'Python · 已就绪（' + ExtractFileName(FSettingsEnvInfo.PythonExe) + '）'
+  else
+    PyText := 'Python · 未找到（可指定 python.exe 或安装 Python 3.9+）';
+
+  CppOk := ((FSettingsEnvInfo.CMakeExe <> '') and
+    ((FSettingsEnvInfo.VSGenerator <> '') or (FSettingsEnvInfo.GppExe <> '') or
+     (FSettingsEnvInfo.ClangPpExe <> '') or
+     ((FSettingsEnvInfo.ClExe <> '') and FileExists(FSettingsEnvInfo.ClExe)))) or
+    ((FSettingsEnvInfo.MSBuildExe <> '') and FileExists(FSettingsEnvInfo.MSBuildExe));
+  Parts := '';
+  if FSettingsEnvInfo.VSGenerator <> '' then
+    Parts := 'MSVC / Visual Studio'
+  else if FSettingsEnvInfo.GppExe <> '' then
+    Parts := 'MinGW g++'
+  else if FSettingsEnvInfo.ClangPpExe <> '' then
+    Parts := 'Clang';
+  if Parts <> '' then
+  begin
+    if FSettingsEnvInfo.CMakeExe <> '' then
+      Parts := Parts + ' · CMake'
+    else
+      Parts := Parts + '（缺少 CMake）';
+  end
+  else if FSettingsEnvInfo.MSBuildExe <> '' then
+    Parts := 'MSBuild'
+  else
+    Parts := '未找到编译器或构建工具';
+  CppText := 'C++ · ' + Parts;
+
+  ModelReady := FileExists(ManagedModelscopeExe) or
+    ((FSettingsEnvInfo.ModelscopeExe <> '') and FileExists(FSettingsEnvInfo.ModelscopeExe));
+  if FileExists(ManagedModelscopeExe) then
+    ModelText := 'ModelScope · 已就绪（Z-Studio 托管环境）'
+  else if ModelReady then
+    ModelText := 'ModelScope · 已就绪（系统 CLI）'
+  else
+    ModelText := 'ModelScope · 未安装，可一键准备';
+
+  FSurface.PushClipRect(EnvPanel.X + 14, EnvPanel.Y + 8, TextW, 96);
+
+  if PyReady then DotCol := C_GREEN else DotCol := C_RED;
+  FSurface.FillCircle(EnvPanel.X + 22, EnvPanel.Y + 22, 3.2, DotCol);
+  FSurface.Text(PyText, EnvPanel.X + 34, EnvPanel.Y + 14, 0, 12.5, C_BODY, False);
+
+  if CppOk then DotCol := C_GREEN else DotCol := C_RED;
+  FSurface.FillCircle(EnvPanel.X + 22, EnvPanel.Y + 54, 3.2, DotCol);
+  FSurface.Text(CppText, EnvPanel.X + 34, EnvPanel.Y + 46, 0, 12.5, C_BODY, False);
+
+  if ModelReady then DotCol := C_GREEN else DotCol := C_AMBER;
+  FSurface.FillCircle(EnvPanel.X + 22, EnvPanel.Y + 86, 3.2, DotCol);
+  FSurface.Text(ModelText, EnvPanel.X + 34, EnvPanel.Y + 78, 0, 12.5, C_BODY, False);
+
+  FSurface.ResetClip;
+
+  { prepare model env button }
+  if FHoverId = 'setprepare' then
+    FSurface.FillRoundRect(FRectSettingsPrepare.X, FRectSettingsPrepare.Y, FRectSettingsPrepare.W, FRectSettingsPrepare.H, 10,
+      ZRGB(34, 211, 238, 58))
+  else
+    FSurface.FillRoundRect(FRectSettingsPrepare.X, FRectSettingsPrepare.Y, FRectSettingsPrepare.W, FRectSettingsPrepare.H, 10,
+      ZRGB(20, 42, 76, 240));
+  FSurface.StrokeRoundRect(FRectSettingsPrepare.X, FRectSettingsPrepare.Y, FRectSettingsPrepare.W, FRectSettingsPrepare.H, 10,
+    ZRGB(34, 211, 238, 140), 1);
+  FSurface.Text('准备模型环境', FRectSettingsPrepare.X, FRectSettingsPrepare.Y + 9, FRectSettingsPrepare.W, 13,
+    C_TEXT, False, zaCenter);
 
   { footer buttons }
   if FHoverId = 'setcancel' then
@@ -3763,6 +3904,19 @@ begin
     end
     else if FSmokeStep = 7 then
     begin
+      OpenSettings;
+      FActiveEdit := 0;
+      FSmokeSettingsOpened := FSettingIndex >= 0;
+      if not FSmokeSettingsOpened then
+        FSmokeErrors.Add('settings overlay did not open');
+      SettleUI;
+      if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_settings.png') then
+        FSmokeErrors.Add('settings screenshot failed');
+      CloseSettings;
+      FSmokeStep := 8;
+    end
+    else if FSmokeStep = 8 then
+    begin
       tmrAuto.Enabled := False;
       WriteSmokeResult;
       Application.Terminate;
@@ -3797,6 +3951,7 @@ begin
     Obj.Add('knowledge_opened', FSmokeKnowledgeOpened);
     Obj.Add('site_project_opened', FSmokeProjectOpened);
     Obj.Add('site_update_opened', FSmokeUpdateOpened);
+    Obj.Add('settings_opened', FSmokeSettingsOpened);
     ErrArr := TJSONArray.Create;
     for I := 0 to FSmokeErrors.Count - 1 do
       ErrArr.Add(StrToU8(FSmokeErrors[I]));
