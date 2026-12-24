@@ -189,36 +189,45 @@ bin/ZStudio.exe --project-env="<ProjectDir>" --python-version=3.11 --torch-varia
 4. 把已复制的文案粘贴到 QQ / 微信 / 论坛即可；目标用户打开分享页可以看到实机截图、最新运营动态，并一键打开网站、下载 Z-Studio 安装包或打开项目地址。
 5. 本地留档：截图与文案保存在 `%LOCALAPPDATA%\ZStudio\share\zstudio_share_<kind>_<id>_<timestamp>.png|.txt`。网络不可用时自动复制带官网链接的备用文案并保存截图，不阻断使用。
 
-## 命令行
+## 命令行（纯控制台 zstudio-cli.exe，2.10）
+
+Z-Studio 提供两个同版本入口：桌面 GUI `bin/ZStudio.exe` 与纯控制台 CLI `bin/zstudio-cli.exe`。纯控制台版以 Lazarus + FPC 的 `project ZStudioCli`（`kind=console`、`apptype=console`、`requires='LazUtils'`）构建，不依赖 LCL/Forms/`.lfm`，不创建窗口或弹窗；与桌面版共享 `ZStudio.Cli` 命令实现、SQLite 数据库和 JSON 契约。完整命令/JSON/退出码/维护门禁见 [CLI_GUIDE.md](CLI_GUIDE.md)，自动验收运行 `python tools/verify_cli.py`。
 
 ```powershell
-bin/ZStudio.exe --check --out=check.json
-bin/ZStudio.exe --check-env --python="<PythonDir>\python.exe" --out=env.json
-bin/ZStudio.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
-bin/ZStudio.exe --prepare-env --target=modelscope --out=modelscope-env.json
-bin/ZStudio.exe --probe-pip --pip-mirror=auto --out=pip-mirrors.json
-bin/ZStudio.exe --prepare-env --target="<RepoOrDir>" --pip-mirror=huawei --out=prepare.json
-bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json
-bin/ZStudio.exe --search "语音" --out=search.json
-bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
-bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json
-bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --pmmake="<pmmake.exe>" --out=runrepo.json
-bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
-bin/ZStudio.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json
-bin/ZStudio.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
-bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json
-bin/ZStudio.exe --sync-site --site-base="https://zpascal.net" --out=sync.json
+bin/zstudio-cli.exe --check --out=check.json
+bin/zstudio-cli.exe --check-env --out=env.json
+bin/zstudio-cli.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
+bin/zstudio-cli.exe --prepare-env --target=modelscope --out=modelscope-env.json
+bin/zstudio-cli.exe --probe-pip --pip-mirror=auto --out=pip-mirrors.json
+bin/zstudio-cli.exe --list --kind=repo --limit=20 --out=repos.json
+bin/zstudio-cli.exe --search "语音" --out=search.json
+bin/zstudio-cli.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
+bin/zstudio-cli.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json
+bin/zstudio-cli.exe --run-repo zExpression --install-root="<ReposDir>" --pmmake="<pmmake.exe>" --out=runrepo.json
+bin/zstudio-cli.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
+bin/zstudio-cli.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json
+bin/zstudio-cli.exe --deps --out=deps.json
+bin/zstudio-cli.exe --download-dep lingo-windows-x64 --dest="<DepsDir>" --source=github --out=dep.json
+bin/zstudio-cli.exe --download-url "https://example.com/tool.zip|https://mirror.example.com/tool.zip" --dest="<DepsDir>" --out=url.json
+bin/zstudio-cli.exe --project-env "<ProjectDir>" --python-version=3.12 --torch-variant=cu121 --with-torch --out=project-env.json
+bin/zstudio-cli.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
+bin/zstudio-cli.exe --import-kb="<MarkdownDir>" --out=import.json
+bin/zstudio-cli.exe --sync-site --site-base="https://zpascal.net" --out=sync.json
+bin/zstudio-cli.exe --version
+bin/zstudio-cli.exe --help
+
+# 桌面 GUI 专属：截图冒烟仍用 GUI 入口；纯 CLI 调用 --gui / --smoke 返回 unsupported_mode、退出码 2
 bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json
-bin/ZStudio.exe --version
-bin/ZStudio.exe --help
 ```
 
 ### 命令说明
 
-- `--check`：检查数据库计数、Schema 版本、站点项目与更新动态数量、截图资产、本机工具（含 Python、CMake、C++ 编译器、MSBuild、托管 ModelScope）；`ok=true` 退出码 0，否则退出码 1。
+- JSON 输出契约：所有业务命令在 stdout 输出单个 JSON；`--out=<file>` 同步写同一份 UTF-8 JSON。成功含 `ok:true`、`command`；失败含 `ok:false`、`command`、`error`、`message`。退出码 `0` 成功、`1` 业务/自检失败、`2` 参数错误/未知目标/纯 CLI 不支持 GUI 模式、`3` 仅 `--launch` 本机找不到可执行文件。
+- `--check`：检查数据库计数、Schema 版本、站点项目与更新动态数量、Demo 预览图统计、本机工具（含 Python、CMake、C++ 编译器、MSBuild、托管 ModelScope）；`ok=true` 退出码 0，否则退出码 1。
 - `--check-env`：输出环境诊断 JSON，含 Python、git、cmake、C++ 编译器、MSBuild、Make、Ninja、`pmmake`、系统与托管 ModelScope。
-- `--prepare-env [--target=<repo-id|dir|modelscope>]`：为目标仓库/目录创建 `.venv` 并安装 Python 依赖，或构建 C++ 工程，或准备托管 ModelScope 虚拟环境；不指定目标时执行环境自检与 ModelScope 引导。可用 `--pip-mirror` 覆盖本次镜像偏好。
-- `--probe-pip [--pip-mirror=auto|KEY|URL]`：实测各 PyPI 镜像 `/simple/pip/` 的 HTTP 状态与下载速度，输出 `ok`、`healthy_count`、`selected_key/name/url`、`mirrors` 与回退顺序 `order`；默认偏好来自 `--pip-mirror`、`ZSTUDIO_PIP_MIRROR` 或设置文件。
+- `--prepare-env [--target=<repo-id|dir|modelscope>]`：为目标仓库/目录创建 `.venv` 并安装 Python 依赖并构建 C++ 工程，或准备托管 ModelScope 虚拟环境；`--target=modelscope` 与不指定目标都会引导托管 ModelScope。可用 `--pip-mirror` 覆盖本次镜像偏好。
+- `--probe-pip [--pip-mirror=auto|KEY|URL]`：实测各 PyPI 镜像 `/simple/pip/` 的 HTTP 状态与下载速度，输出 `ok`、`healthy_count`、`selected_key/name/url`、`mirrors` 与回退顺序 `order`。
+- `--project-env <ProjectDir>`：为单个项目创建独立 `.venv`、`.zstudio/env.json`、`run-project.cmd` / `run-project.sh`；`--python-version` 指定版本，`--torch-variant=auto|cpu|cu118|cu121|cu124` 与 `--with-torch` 控制 PyTorch 后端。
 - `--list`：列出数据库条目；支持 `--kind`、`--category`、`--limit`；`--kind` 可接受 demo、repo、model、knowledge、project、update。
 - `--search <query>`：统一检索；支持 `--kind`、`--category`、`--limit`；结果条目包含 `url` 字段。
 - `--launch <demo-id>`：启动本机已有 Demo 并返回 PID；Demo 不在数据库退出码 2；本机找不到可执行文件退出码 3。
@@ -226,21 +235,15 @@ bin/ZStudio.exe --help
 - `--run-repo <repo-id>`：下载仓库；有代表 Demo 时执行与 GUI 一键运行一致的闭环，没有代表 Demo 时下载并构建（存在 `pmmake.pms` 且 `--no-build` 未指定时）；`--no-build` 关闭构建。
 - `--download-model <owner/name>`：调用 ModelScope CLI 下载模型；`--include=PATTERN` 可只下载匹配文件。
 - `--download-bundle <repo-id>`：一次下载项目与配套模型；`--source=github|gitee` 指定优先下载源，`--include=PATTERN` 可限制模型文件范围；`--force` 强制重下。
+- `--deps`：列出 23 项依赖资产（LingoFuse Windows x64/x86、Linux x64/ARM64/ARM32/LoongArch64/RISC-V64、FreeBSD x64、macOS x64/arm64、Win64 DLL/CodeGen 工具、Z-Raster FFmpeg 9.0.2 各平台包与合集）；每项含 `id`、`title`、`platform`、`asset` 与 `channels`（`zpascal`→`github`→`gitee` 三渠道）。
+- `--download-dep <id>`：按 id 下载指定平台的动态库/工具/运行库，默认到 `%LOCALAPPDATA%\ZStudio\deps\<category>\<platform>\`，`--dest` 覆盖目录，`--source=auto|zpascal|github|gitee` 指定优先源，失败自动切换并记录日志；未知 id 返回 `error:"unknown_dependency"` 退出码 1。
+- `--download-url <URL|URL1|URL2>`：下载任意 URL 资源，`|` 分隔多个备用直链，默认到 `%LOCALAPPDATA%\ZStudio\deps\custom\`。
 - `--integrate-project <repo-dir-or-id>`：把本地仓库接入 Pascal 工程，配合 `--project-name`、`--project-dir`（可选 `--repo-name`）；生成或追加 `pmmake.pms` 引用并调用 `pmmake` 生成/刷新 `.lpi` / `.dproj`，输出 `ok`、`project_name`、`project_dir`、`project_kind`、`unit_dir_count`、`unit_paths`、`sample_uses`、`generated_files`、`message`、`log_tail`。
 - `--import-kb`：把本机 Markdown 目录导入本机数据库；`--import-kb=<dir>` 或使用设置中的知识目录。
-- `--sync-site`：通过 WinHTTP 在线同步站点项目与更新动态到本机数据库；已有 Schema 2 本机库会先原地迁移到 Schema 3；`--site-base=<url>` 可覆盖默认站点地址 `https://zpascal.net`。
-- `--smoke`：GUI 冒烟；验证默认列表、演示分类搜索“语音”、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情与设置层、主题切换与 Demo 运行提示，并验证配套模型提示与下载源切换；2.7 追加真实本地仓库 + 工程接入向导点击、后台 pmmake 任务、数据库 `user_projects` 记录与结果页截图，把 14 张客户区截图（含深浅主题的项目接入向导与结果页）保存到 `--shot-dir`；通过退出码 0。
-- `--db=<file>`：指定本机数据库路径；`--seed-db=<file>`：指定种子库；`--reset-db`：用种子库重置本机库。
-- `--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`：临时覆盖本机目录。
-- `--pmmake=<file>`、`--modelscope=<file>`、`--python=<file>`：临时指定工具路径；`--tools-dir=<dir>`：临时指定内嵌工具根目录。
-- `--source=github|gitee`：指定仓库优先下载源；未指定时读取 `settings.ini` 的 `[download] source`。
-- `--pip-mirror=auto|tsinghua|aliyun|tencent|ustc|huawei|pypi|URL`：指定 Python 依赖镜像偏好；`auto` 为实测国内镜像速度后自动选择，显式镜像失败后仍自动切换其他候选。
-- `--include=PATTERN`：模型下载（含 `--download-bundle`）时只下载匹配文件。
-- `--target=<repo-id|dir|modelscope>`：`--prepare-env` 的目标。
-- `--site-base=<url>`：覆盖默认站点地址，用于 `--sync-site` 与桌面端同步。
-- `--out=<file>`：把 JSON 写入文件；Windows GUI 子系统下直接管道捕获 stdout 可能为空，脚本集成应使用 `--out`。
-- `--shot-dir=<dir>`：`--smoke` 截图输出目录。
-- `--help`：打印用法；`--version`：打印版本号。
+- `--sync-site`：通过 WinHTTP 在线同步站点项目与更新动态到本机数据库；`--site-base=<url>` 可覆盖默认站点地址 `https://zpascal.net`。
+- `--smoke`（仅 `bin/ZStudio.exe`）：桌面 GUI 截图冒烟，验证计数、搜索、Demo 详情、预览图墙、模型/知识/站点/更新详情、设置页、主题切换、项目接入向导与结果页、一键传播等断言，保存 18 张客户区截图到 `--shot-dir`；全部通过退出码 0。纯 CLI 调用 `--smoke` / `--gui` 返回 `command:"smoke"|"gui"`、`error:"unsupported_mode"`、退出码 2。
+- 公共参数：`--db=<file>`、`--seed-db=<file>`、`--reset-db`、`--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`、`--pmmake=<file>`、`--modelscope=<file>`、`--python=<file>`、`--tools-dir=<dir>`、`--source=github|gitee`、`--pip-mirror=auto|tsinghua|aliyun|tencent|ustc|huawei|pypi|URL`、`--include=PATTERN`、`--target=<repo-id|dir|modelscope>`、`--dest=<dir>`、`--project-dir=<dir>`、`--project-name=<name>`、`--repo-name=<name>`、`--python-version=<ver>`、`--torch-variant=auto|cpu|cu118|cu121|cu124`、`--with-torch`、`--force`、`--no-build`、`--site-base=<url>`、`--out=<file>`、`--shot-dir=<dir>`、`--help`、`--version`。
+- 自动化集成建议：纯 CLI 为控制台子系统，可直接读 stdout 或 `--out`；GUI 入口 `ZStudio.exe` 为 Windows GUI 子系统，脚本应始终使用 `--out=<file>`。
 
 ### `--smoke` 输出字段
 

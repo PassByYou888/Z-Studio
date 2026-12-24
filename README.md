@@ -141,45 +141,39 @@ bin/ZStudio.exe
 - 视觉测量 / zAnalysis：`Industry_Demo/Binary/_298_Industry_VisionGauge.exe`，可直接启动。
 - 媒体推流 / Z-MediaKit：`mediakit_Demo/binary/_181_MediaKit_StreamLab.exe`，可直接启动。
 
-## 命令行
+## 命令行（纯控制台版 zstudio-cli.exe）
+
+Z-Studio 2.10 同时提供桌面 GUI（`bin/ZStudio.exe`）与**纯命令行**（`bin/zstudio-cli.exe`）两个同版本入口。命令行入口用 Lazarus + FPC 编写，工程目标是 `kind=console / apptype=console`，不依赖 LCL、Forms 或任何 `.lfm` 窗体，无窗口、无弹窗，全部命令输出机器可读 JSON（推荐 `--out=<file>`）；与桌面版共享同一套 `ZStudio.Cli` 命令实现和 SQLite 数据库。完整命令、JSON 字段、退出码与排障见 [docs/CLI_GUIDE.md](docs/CLI_GUIDE.md)。
 
 ```powershell
-bin/ZStudio.exe --check --out=check.json
-bin/ZStudio.exe --check-env --python="<PythonDir>\python.exe" --out=env.json
-bin/ZStudio.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
-bin/ZStudio.exe --prepare-env --target=modelscope --out=modelscope-env.json
-bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json
-bin/ZStudio.exe --search "语音" --out=search.json
-bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
-bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json
-bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json
-bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
-bin/ZStudio.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json
-bin/ZStudio.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
-bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json
-bin/ZStudio.exe --sync-site --site-base=https://zpascal.net --out=sync.json
-bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json
-bin/ZStudio.exe --version
+bin/zstudio-cli.exe --check --out=check.json
+bin/zstudio-cli.exe --check-env --out=env.json
+bin/zstudio-cli.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
+bin/zstudio-cli.exe --prepare-env --target=modelscope --out=modelscope-env.json
+bin/zstudio-cli.exe --probe-pip --pip-mirror=auto --out=pip-mirrors.json
+bin/zstudio-cli.exe --list --kind=repo --limit=20 --out=repos.json
+bin/zstudio-cli.exe --search "语音" --out=search.json
+bin/zstudio-cli.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
+bin/zstudio-cli.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json
+bin/zstudio-cli.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json
+bin/zstudio-cli.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
+bin/zstudio-cli.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json
+bin/zstudio-cli.exe --deps --out=deps.json
+bin/zstudio-cli.exe --download-dep lingo-windows-x64 --dest="<DepsDir>" --source=github --out=dep.json
+bin/zstudio-cli.exe --download-url "https://example.com/tool.zip|https://mirror.example.com/tool.zip" --dest="<DepsDir>" --out=url.json
+bin/zstudio-cli.exe --project-env "<ProjectDir>" --python-version=3.12 --torch-variant=cu121 --with-torch --out=project-env.json
+bin/zstudio-cli.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
+bin/zstudio-cli.exe --import-kb="<MarkdownDir>" --out=import.json
+bin/zstudio-cli.exe --sync-site --site-base=https://zpascal.net --out=sync.json
+bin/zstudio-cli.exe --version
 ```
 
-- `--check`：检查数据库计数、Schema 版本、站点项目与更新动态数量、截图资产与本机工具（含 Python、CMake、C++ 编译器、MSBuild、托管 ModelScope）；`ok=true` 退出码 0。
-- `--check-env`：输出环境诊断 JSON，包含 Python、git、cmake、C++ 编译器、MSBuild、Make、Ninja、`pmmake`、系统与托管 ModelScope 状态。
-- `--prepare-env [--target=<repo-id|dir|modelscope>]`：为目标仓库或目录创建 `.venv` 并安装 Python 依赖，或构建 C++ 工程，或准备托管 ModelScope 虚拟环境；未指定目标时只做环境自检与 ModelScope 引导。
-- `--list`：按 `--kind`、`--category` 列出数据库条目，支持 `--limit`。
-- `--search <query>`：统一检索并返回命中条目，支持 `--kind`、`--category`；条目带 `url` 字段。
-- `--launch <demo-id>`：启动本机已有 Demo 并返回 PID；Demo 不在数据库返回退出码 2，本机找不到可执行文件返回退出码 3。
-- `--download-repo <repo-id>`：下载或更新开源仓库；`--force` 强制重新拉取。
-- `--run-repo <repo-id>`：下载仓库；有代表 Demo 时调用运行闭环，没有代表 Demo 时下载并构建；`--no-build` 可关闭构建。
-- `--download-model <owner/name>`：调用 ModelScope CLI 下载模型，支持 `--include=PATTERN` 过滤。
-- `--download-bundle <repo-id>`：一次下载项目与配套模型；`--source=github|gitee` 指定优先下载源，`--include=PATTERN` 可限制模型文件范围。
-- `--integrate-project <repo-dir-or-id>`：把本地仓库接入 Pascal 工程，配合 `--project-name`、`--project-dir`（可选 `--repo-name`）使用；自动生成或追加 `pmmake.pms` 引用并调用 `pmmake` 生成/刷新 `.lpi` / `.dproj`，输出接入结果 JSON。
-- `--import-kb`：把本机 Markdown 目录导入本机数据库；既可 `--import-kb=<dir>`，也可先用设置配置知识目录。
-- `--sync-site`：通过 WinHTTP 在线同步站点项目与更新动态到本机数据库；`--site-base=<url>` 可覆盖默认站点地址 `https://zpascal.net`。
-- `--smoke`：以 GUI 模式启动，验证计数、搜索“语音”筛出演示、精选 Demo 详情（配套模型提示）、模型详情、知识详情、站点项目详情、更新动态详情、设置页、主题切换、Demo 运行提示与下载源切换（`bundle_model_hint=true`、`source_toggled=true`），保存 10 张真实客户区截图（含多阶段任务卡样例）；第 10 步触发一键传播并验证截图、文案与分享页创建（`share_ok=true`；联网时 `share_remote=true`）。全部通过退出码 0。
-- 通用参数：`--db=<file>`、`--seed-db=<file>`、`--reset-db`、`--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`、`--pmmake=<file>`、`--modelscope=<file>`、`--python=<file>`、`--target=<repo-id|dir|modelscope>`、`--tools-dir=<dir>`、`--source=github|gitee`、`--include=PATTERN`、`--site-base=<url>`、`--out=<file>`、`--shot-dir=<dir>`、`--version`、`--help`。
-- Windows GUI 子系统下直接管道捕获 stdout 可能为空；脚本集成请始终使用 `--out=<file>`。
+- 18 个主命令：`--check`、`--check-env`、`--prepare-env`、`--probe-pip`、`--project-env`、`--list`、`--search`、`--import-kb`、`--sync-site`、`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--download-bundle`、`--deps`、`--download-dep`、`--download-url`、`--integrate-project`。
+- 退出码：`0` 成功；`1` 业务/自检失败；`2` 参数错误或未知 Demo/仓库、以及纯 CLI 不支持 `--gui` / `--smoke`（返回 `unsupported_mode`）；`3` 仅 `--launch` 本机找不到 Demo 可执行文件。
+- 不启动界面的自检请用 `--check`；桌面 GUI 截图冒烟仍用 `bin/ZStudio.exe --smoke --pmmake=<pmmake.exe> --shot-dir=<dir> --out=<json>`。
+- 自动验收：`python tools/verify_cli.py`（检查 console 子系统、无 LCL/lpi 绑定、JSON 契约、退出码与隔离数据库 `--check`/`--list`/`--search`/`--deps` 等）。
 
-## 验证状态与边界
+## 验证状态与边界（命令行 2.10）
 
 - 已验证环境：Windows，Lazarus 4.8，FPC 3.2.2；`pmmake.pms` 生成 `.lpi` 后 Release 构建通过，0 warnings、0 failures。
 - 已验证数据：`--check` 返回仓库 81、Demo 935、模型 77、知识 95、站点项目 21、更新动态 43、精选 Demo 6、精选截图 6，`version=2.6.0`，全部通过。

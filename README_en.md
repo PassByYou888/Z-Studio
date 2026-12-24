@@ -138,45 +138,39 @@ The catalog stores relative paths; the demo root is chosen by the user:
 - Machine vision / zAnalysis: `Industry_Demo/Binary/_298_Industry_VisionGauge.exe` — launches directly.
 - Media streaming / Z-MediaKit: `mediakit_Demo/binary/_181_MediaKit_StreamLab.exe` — launches directly.
 
-## Command line
+## Command line (pure console `zstudio-cli.exe`)
+
+Z-Studio 2.10 ships two same-version entry points: the desktop GUI (`bin/ZStudio.exe`) and a **pure console CLI** (`bin/zstudio-cli.exe`). The CLI is written in Lazarus + FPC as a `kind=console / apptype=console` target; it links no LCL, Forms, or `.lfm` forms, opens no window or dialog, emits machine-readable JSON (prefer `--out=<file>`), and shares the same `ZStudio.Cli` command implementation and SQLite database as the desktop app. See [docs/CLI_GUIDE.md](docs/CLI_GUIDE.md) for the full command/JSON/exit-code reference.
 
 ```powershell
-bin/ZStudio.exe --check --out=check.json
-bin/ZStudio.exe --check-env --python="<PythonDir>\python.exe" --out=env.json
-bin/ZStudio.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
-bin/ZStudio.exe --prepare-env --target=modelscope --out=modelscope-env.json
-bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json
-bin/ZStudio.exe --search "语音" --out=search.json
-bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
-bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json
-bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json
-bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
-bin/ZStudio.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json
-bin/ZStudio.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
-bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json
-bin/ZStudio.exe --sync-site --site-base=https://zpascal.net --out=sync.json
-bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.json
-bin/ZStudio.exe --version
+bin/zstudio-cli.exe --check --out=check.json
+bin/zstudio-cli.exe --check-env --out=env.json
+bin/zstudio-cli.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
+bin/zstudio-cli.exe --prepare-env --target=modelscope --out=modelscope-env.json
+bin/zstudio-cli.exe --probe-pip --pip-mirror=auto --out=pip-mirrors.json
+bin/zstudio-cli.exe --list --kind=repo --limit=20 --out=repos.json
+bin/zstudio-cli.exe --search "语音" --out=search.json
+bin/zstudio-cli.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
+bin/zstudio-cli.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json
+bin/zstudio-cli.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json
+bin/zstudio-cli.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json
+bin/zstudio-cli.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json
+bin/zstudio-cli.exe --deps --out=deps.json
+bin/zstudio-cli.exe --download-dep lingo-windows-x64 --dest="<DepsDir>" --source=github --out=dep.json
+bin/zstudio-cli.exe --download-url "https://example.com/tool.zip|https://mirror.example.com/tool.zip" --dest="<DepsDir>" --out=url.json
+bin/zstudio-cli.exe --project-env "<ProjectDir>" --python-version=3.12 --torch-variant=cu121 --with-torch --out=project-env.json
+bin/zstudio-cli.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
+bin/zstudio-cli.exe --import-kb="<MarkdownDir>" --out=import.json
+bin/zstudio-cli.exe --sync-site --site-base=https://zpascal.net --out=sync.json
+bin/zstudio-cli.exe --version
 ```
 
-- `--check`: verifies database counts, schema version, site project and update counts, screenshot assets, and local tools (including Python, CMake, C++ compilers, MSBuild, and managed ModelScope); exits 0 with `ok=true`.
-- `--check-env`: outputs environment diagnostics JSON covering Python, git, cmake, C++ compilers, MSBuild, Make, Ninja, `pmmake`, and system/managed ModelScope.
-- `--prepare-env [--target=<repo-id|dir|modelscope>]`: creates `.venv` and installs Python dependencies for a target repository or directory, or builds a C++ project, or prepares the managed ModelScope environment; without a target it runs diagnostics and ModelScope bootstrap.
-- `--list`: lists database entries filtered by `--kind` and `--category`, with `--limit`.
-- `--search <query>`: unified search returning matching entries; supports `--kind` and `--category`; items include a `url` field.
-- `--launch <demo-id>`: launches an existing local demo and returns its PID; exit code 2 for an unknown demo, exit code 3 when the executable is not local.
-- `--download-repo <repo-id>`: downloads or updates a repository; `--force` forces a fresh pull.
-- `--run-repo <repo-id>`: downloads the repository; launches the primary demo when registered, otherwise downloads and builds; `--no-build` disables building.
-- `--download-model <owner/name>`: downloads a model through the ModelScope CLI; `--include=PATTERN` filters files.
-- `--download-bundle <repo-id>`: downloads a repository and its companion model in one run; `--source=github|gitee` selects the preferred source and `--include=PATTERN` limits model files.
-- `--integrate-project <repo-dir-or-id>`: links a local repository into a Pascal project with `--project-name` and `--project-dir` (optional `--repo-name`); generates or extends `pmmake.pms` references, runs `pmmake` to generate/refresh `.lpi` and `.dproj`, and emits an integration result JSON.
-- `--import-kb`: imports a local Markdown directory into the local database; use `--import-kb=<dir>` or configure the knowledge directory in settings first.
-- `--sync-site`: syncs site projects and updates online through WinHTTP into the local database; `--site-base=<url>` overrides the default site base `https://zpascal.net`.
-- `--smoke`: runs the GUI, verifies counts, demo search for “语音”, featured demo detail with companion-model hint, model detail, knowledge detail, site project detail, update detail, the settings overlay, theme switching, the demo run hint, and download-source switching (`bundle_model_hint=true`, `source_toggled=true`), and saves ten real client-area screenshots (including a multi-stage task card sample); step 10 verifies one-click share creation (`share_ok=true`; `share_remote=true` when online). Exits 0 when all checks pass.
-- Common options: `--db=<file>`, `--seed-db=<file>`, `--reset-db`, `--demo-root=<dir>`, `--install-root=<dir>`, `--models-root=<dir>`, `--knowledge-root=<dir>`, `--pmmake=<file>`, `--modelscope=<file>`, `--python=<file>`, `--target=<repo-id|dir|modelscope>`, `--tools-dir=<dir>`, `--source=github|gitee`, `--include=PATTERN`, `--site-base=<url>`, `--out=<file>`, `--shot-dir=<dir>`, `--version`, `--help`.
-- Under the Windows GUI subsystem, direct stdout capture through a pipe may be empty; scripts should always use `--out=<file>`.
+- 18 main commands: `--check`, `--check-env`, `--prepare-env`, `--probe-pip`, `--project-env`, `--list`, `--search`, `--import-kb`, `--sync-site`, `--launch`, `--download-repo`, `--run-repo`, `--download-model`, `--download-bundle`, `--deps`, `--download-dep`, `--download-url`, `--integrate-project`.
+- Exit codes: `0` success; `1` business/self-check failure; `2` invalid arguments, unknown demo/repo, or GUI-only `--gui` / `--smoke` invoked on the pure CLI (`unsupported_mode`); `3` `--launch` only — the demo is not present locally.
+- Use `--check` for headless self-checks; GUI screenshot smoke remains `bin/ZStudio.exe --smoke --pmmake=<pmmake.exe> --shot-dir=<dir> --out=<json>`.
+- Automated gate: `python tools/verify_cli.py` (console subsystem, no LCL/lpi bindings, JSON contract, exit codes, and isolated-DB `--check`/`--list`/`--search`/`--deps` checks).
 
-## Verification status and boundaries
+## Verification status and boundaries (CLI 2.10)
 
 - Verified environment: Windows, Lazarus 4.8, FPC 3.2.2; the PascalMake-generated `.lpi` builds in Release mode with 0 warnings and 0 failures.
 - Verified data: `--check` reports 81 repositories, 935 demos, 77 models, 95 knowledge entries, 21 site projects, 43 updates, 6 featured demos, and 6 featured screenshots with `version=2.6.0`, all passing.

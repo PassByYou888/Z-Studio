@@ -45,12 +45,12 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 
 ## 构建
 
-- 工程脚本：pmmake.pms；生成 src/zstudio.lpi；不写绝对路径。
+- 工程脚本：pmmake.pms（project ZStudio = LCL GUI；project ZStudioCli = 纯控制台 CLI，kind=console / apptype=console / requires='LazUtils'）；生成 src/zstudio.lpi 与 src/zstudio-cli.lpi；不写绝对路径。
 - 命令：
   - pmmake pmmake.pms --dry-run
   - pmmake pmmake.pms
-  - pmmake pmmake.pms --build --mode=Release
-- 输出：bin/ZStudio.exe。
+  - pmmake pmmake.pms --build --mode=Release --rebuild
+- 输出：bin/ZStudio.exe（GUI）与 bin/zstudio-cli.exe（纯控制台 CLI，PE subsystem=3）；命令行验收 python tools/verify_cli.py。
 - 安装包输出：dist/ZStudio-Setup-2.10.0.exe（由 tools/build_installer.ps1 调用 installer/ZStudio.iss 与 Inno Setup 6 编译，内嵌 tools/ 下的 git、curl、7zip、python、pmmake）。
 - 界面为四个 `.lfm` + `.pas` 成对窗体（`zstudio.main`、`zstudio.settingsform`、`zstudio.projectwizard`、`zstudio.depsform`）；可在 Lazarus 设计器打开编辑或文本修改后重新 Release 构建。
 - 重建数据库：
@@ -68,27 +68,34 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 - 下载、构建、定位与启动在后台线程执行，界面不卡顿；任务中心显示阶段、详情、耗时、百分比、渐变进度条与取消按钮；结果写入 local_state 与 jobs。
 - 设置窗口配置七项路径：Demo 根目录、仓库下载目录、模型目录、本地知识目录、pmmake、modelscope、Python 可执行文件，每项带“浏览...”按钮；另有 pip 镜像下拉、环境探测与“准备模型环境”按钮。
 
-## 命令行入口
+## 命令行入口（纯控制台 zstudio-cli.exe）
 
-- bin/ZStudio.exe：启动图形界面。
-- bin/ZStudio.exe --check --out=check.json：检查数据库计数、Schema、站点项目与更新动态数量、截图资产与本机工具（含 Python、CMake、C++ 编译器、MSBuild、托管 ModelScope）；通过退出码 0。
-- bin/ZStudio.exe --check-env --python="<PythonDir>\python.exe" --out=env.json：输出 Python / git / CMake / C++ 编译器 / MSBuild / Make / Ninja / pmmake / 系统与托管 ModelScope 诊断 JSON。
-- bin/ZStudio.exe --prepare-env --target="<RepoOrDir|modelscope>" --out=prepare.json：为仓库准备 Python .venv 依赖或构建 C++ 工程，或创建托管 ModelScope 虚拟环境。
-- bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json：列出数据库条目。
-- bin/ZStudio.exe --search "语音" --out=search.json：统一检索并返回命中条目，条目带 url 字段。
-- bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json：启动本机 Demo 并返回 PID；未知 Demo 退出码 2，本机无文件退出码 3。
-- bin/ZStudio.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json：下载或更新仓库；--force 强制重拉。
-- bin/ZStudio.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json：下载仓库并运行代表 Demo，或下载并构建；--no-build 可关闭构建。
-- bin/ZStudio.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json：调用 ModelScope CLI 下载模型；--include=PATTERN 过滤文件。
-- bin/ZStudio.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json：一次下载项目与配套模型；--source=github|gitee 切换优先源，--include=PATTERN 限制模型文件。
-- bin/ZStudio.exe --import-kb="<MarkdownDir>" --out=import.json：导入本机 Markdown 知识到本机数据库。
-- bin/ZStudio.exe --sync-site --site-base=https://zpascal.net --out=sync.json：在线同步站点项目与更新动态；--site-base 可覆盖默认站点地址。
-- bin/ZStudio.exe --smoke --pmmake="<pmmake.exe>" --shot-dir=shots --out=smoke.json：GUI 冒烟，验证计数、演示搜索、Demo 详情（配套模型提示）、模型详情、知识详情、站点项目详情、更新动态详情、设置层、主题切换、Demo 运行提示与下载源切换，以及项目接入向导/结果页，保存 14 张客户区截图（含任务卡样例与深浅主题项目接入）；通过退出码 0。
-- bin/ZStudio.exe --probe-pip --pip-mirror=auto --out=pip.json：实测各 PyPI 镜像速度并输出首选镜像与回退顺序；--pip-mirror=KEY|URL 可指定偏好。
-- 通用选项新增：--tools-dir=<dir>、--source=github|gitee、--include=PATTERN、--pip-mirror=auto|KEY|URL。
-- 通用参数：--db=<file>、--seed-db=<file>、--reset-db、--demo-root=<dir>、--install-root=<dir>、--models-root=<dir>、--knowledge-root=<dir>、--pmmake=<file>、--modelscope=<file>、--python=<file>、--target=<repo-id|dir|modelscope>、--site-base=<url>、--out=<file>、--shot-dir=<dir>、--version、--help。
-- 环境变量：ZSTUDIO_DEMO_ROOT、ZSTUDIO_INSTALL_ROOT、ZSTUDIO_MODELS_ROOT、ZSTUDIO_KNOWLEDGE_ROOT、ZSTUDIO_PMMAKE、ZSTUDIO_MODELSCOPE、ZSTUDIO_PYTHON。
-- Windows GUI 子系统下直接管道捕获 stdout 可能为空，自动化集成请使用 --out=<file> 写 JSON。
+- 入口：bin/zstudio-cli.exe 为纯命令行（Lazarus + FPC，project ZStudioCli，kind=console / apptype=console，PE subsystem=3，无 LCL/Forms/.lfm、无窗口无弹窗）；bin/ZStudio.exe 为桌面 GUI，仍兼容同一套 CLI 开关。两者共享 ZStudio.Cli 与同一数据库，JSON 契约一致。
+- 文档：docs/CLI_GUIDE.md 为命令行知识体系总页；验收脚本：python tools/verify_cli.py。
+- 输出契约：stdout 输出单个 JSON；成功含 ok=true、command；失败含 ok=false、command、error、message；--out=<file> 同步写 UTF-8 文件。退出码：0 成功，1 业务/自检失败，2 参数错误或未知 demo/repo/目标及纯 CLI 不支持 --gui / --smoke（unsupported_mode），3 仅 --launch 本机找不到 Demo 可执行文件。
+- bin/zstudio-cli.exe --version：Z-Studio CLI 2.10.0 (2026-12-25)。
+- bin/zstudio-cli.exe --help：列出全部 18 个主命令与通用选项。
+- bin/zstudio-cli.exe --check --out=check.json：检查数据库计数、Schema 版本、站点项目/更新动态、Demo 预览图统计与本机工具；通过退出码 0。
+- bin/zstudio-cli.exe --check-env --out=env.json：输出 Python / git / CMake / C++ 编译器 / MSBuild / Make / Ninja / pmmake / 系统与托管 ModelScope 诊断 JSON。
+- bin/zstudio-cli.exe --prepare-env --target="<RepoOrDir|modelscope>" --out=prepare.json：为仓库准备 Python .venv 依赖并构建 C++ 工程，或创建托管 ModelScope 虚拟环境；不指定 target 等价于 modelscope。
+- bin/zstudio-cli.exe --probe-pip --pip-mirror=auto --out=pip-mirrors.json：实测各 PyPI 镜像速度并输出首选与回退顺序。
+- bin/zstudio-cli.exe --project-env "<ProjectDir>" --python-version=3.12 --torch-variant=cu121 --with-torch --out=project-env.json：为单个项目创建独立 .venv、.zstudio/env.json、run-project.cmd/.sh；torch-variant 支持 auto|cpu|cu118|cu121|cu124。
+- bin/zstudio-cli.exe --list --kind=repo --limit=20 --out=repos.json：列出数据库条目（demo/repo/model/knowledge/project/update）。
+- bin/zstudio-cli.exe --search "语音" --out=search.json：统一检索并返回命中条目，条目带 url 字段。
+- bin/zstudio-cli.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json：启动本机 Demo 并返回 PID；未知 Demo 退出码 2，本机无文件退出码 3。
+- bin/zstudio-cli.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=repo.json：下载或更新仓库；--force 强制重拉。
+- bin/zstudio-cli.exe --run-repo zExpression --install-root="<ReposDir>" --out=runrepo.json：下载仓库并运行代表 Demo，或下载并构建；--no-build 可关闭构建。
+- bin/zstudio-cli.exe --download-model PassByYou888/tts-lf-kokoro --models-root="<ModelsDir>" --out=model.json：调用 ModelScope CLI 下载模型；--include=PATTERN 过滤文件。
+- bin/zstudio-cli.exe --download-bundle zTTS-Kokoro --source=gitee --install-root="<ReposDir>" --models-root="<ModelsDir>" --out=bundle.json：一次下载项目与配套模型；--source=github|gitee 切换优先源，--include=PATTERN 限制模型文件。
+- bin/zstudio-cli.exe --deps --out=deps.json：列出 23 项依赖资产（LingoFuse 多平台动态库/工具、Z-Raster FFmpeg 多平台运行库），每项含 id/title/category/platform/asset 及 zpascal→github→gitee 三渠道 channels。
+- bin/zstudio-cli.exe --download-dep lingo-linux-arm64 --dest="<DepsDir>" --source=github --out=dep.json：按 id 下载指定平台依赖并自动换源；未知 id 返回 unknown_dependency 退出码 1。
+- bin/zstudio-cli.exe --download-url "https://example.com/tool.zip|https://mirror.example.com/tool.zip" --dest="<DepsDir>" --out=url.json：任意 URL 多备用直链下载。
+- bin/zstudio-cli.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json：把 Pascal 仓库经 pmmake 接入工程并输出生成文件/unit 路径。
+- bin/zstudio-cli.exe --import-kb="<MarkdownDir>" --out=import.json：导入本机 Markdown 知识到本机数据库。
+- bin/zstudio-cli.exe --sync-site --site-base=https://zpascal.net --out=sync.json：在线同步站点项目与更新动态。
+- bin/ZStudio.exe --smoke --pmmake="<pmmake.exe>" --shot-dir=shots --out=smoke.json：桌面 GUI 冒烟（仅 GUI 入口支持；纯 CLI 调用 --smoke / --gui 返回 unsupported_mode、退出码 2），保存 18 张客户区截图并做计数/详情/预览图墙/主题/接入/传播断言。
+- 通用选项：--db=<file>、--seed-db=<file>、--reset-db、--demo-root=<dir>、--install-root=<dir>、--models-root=<dir>、--knowledge-root=<dir>、--pmmake=<file>、--modelscope=<file>、--python=<file>、--target=<repo-id|dir|modelscope>、--dest=<dir>、--project-dir=<dir>、--project-name=<name>、--repo-name=<name>、--python-version=<ver>、--torch-variant=auto|cpu|cu118|cu121|cu124、--with-torch、--kind=...、--category=...、--limit=<n>、--include=PATTERN、--force、--no-build、--tools-dir=<dir>、--source=github|gitee、--pip-mirror=auto|KEY|URL、--site-base=<url>、--out=<file>、--shot-dir=<dir>、--version、--help。
+- 环境变量：ZSTUDIO_DEMO_ROOT、ZSTUDIO_INSTALL_ROOT、ZSTUDIO_MODELS_ROOT、ZSTUDIO_KNOWLEDGE_ROOT、ZSTUDIO_PMMAKE、ZSTUDIO_MODELSCOPE、ZSTUDIO_PYTHON、ZSTUDIO_TOOLS、ZSTUDIO_PIP_MIRROR。
 
 ## 验证摘要
 
