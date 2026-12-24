@@ -1,6 +1,19 @@
-# Z-Studio 2.7 验收记录
+# Z-Studio 2.8 验收记录
 
 日期：2026-12-24
+
+## 2.8 依赖库下载中心与项目独立环境验收
+
+本版在 2.7 项目接入基础上新增「依赖库下载中心」：LingoFuse 多平台/多环境动态库、C/C++ 运行库与任意 URL 多源下载，以及按项目隔离的 Python / PyTorch 环境。
+
+- **构建**：`pmmake pmmake.pms --build --mode=Release` 退出码 0，`warnings=0 failed=0`；产物 `bin/ZStudio.exe`（2.8.0）。
+- **依赖目录**：`ZStudio.exe --deps --out=deps.json` 返回 `ok=true, count=23`：10 个 LingoFuse 预编译平台包、2 个 Win64 DLL/CodeGen 工具包、10 个 Z-Raster FFmpeg 9.0.2 单平台包与 1 个全平台合集；每项包含 `zpascal.net/download/<Asset>`、GitHub Releases、Gitee Releases 三通道 URL。
+- **多源回退实测**：`--download-url=<GitHub Release zip>` 返回 `ok=true, used_source=direct, bytes=1106275`；`--download-dep=lingo-windows-x64` 在站内镜像未上传返回 404 时自动回退 GitHub Releases 成功，`bytes=1106275, used_source=github`，日志位于 `%LOCALAPPDATA%\ZStudio\logs`。
+- **项目独立环境实测**：`--project-env=<dir>` 成功创建 `.venv`、`.zstudio/env.json`、`run-project.cmd`、`run-project.sh`，使用内嵌 Python 3.12 与华为云 pip 镜像；显式 `--python-version=3.9` 在本机无该版本时返回 `ok=false` 并明确报错，不会偷换为其他版本；UI 以 `.venv/.zstudio-ready` 判定就绪，失败任务不会被误报为已配置。
+- **PyTorch 镜像**：`https://mirror.sjtu.edu.cn/pytorch-wheels/{cu118,cu121,cu124}/torch/` 与 `torch/` 实测 HTTP 200（约 0.33 s）；阿里云 pytorch-wheels 不提供 PEP503 `/torch/` 路径（404），已调整 SJTU 优先、阿里云次级、最后 PyPI 官方；cpu/cu118/cu121/cu124 变体与 GPU 自动识别已接入 `--project-env --torch-variant --with-torch`，CUDA 安装失败自动回退 CPU。大体量 CUDA wheel 的完整下载安装未在本轮实机跑完，作为后续验收项保留。
+- **GUI 冒烟（源码版 + 安装版）**：`--smoke` 均返回 `ok=true, errors=[]`，保留全部 2.7 断言并新增依赖库中心断言；生成 16 张 1280×860 截图（新增 `zstudio_deps_lingo.png`、`zstudio_deps_python_light.png`，分别覆盖深色 LingoFuse 页与浅色 Python/Torch 页）。
+- **安装包**：`tools/build_installer.ps1` 使用内嵌 tools（Git、curl、7-Zip、Python 3.12、pmmake）与 Inno Setup 6 构建 `ZStudio-Setup-2.8.0.exe`，47,735,808 字节，SHA256 `5a4110ec22cc7604f2a6c66dce702fb61e92e649a5f18cd35e9cc4ade7428e7f`；静默安装退出码 0，安装版 `--smoke` 返回 `ok=true errors=[] integrate=True share=True repos=81 demos=935`。
+- **文档与截图**：README / README_en / docs/USAGE / docs/UI_DESIGN / docs/ACCEPTANCE / llms.txt 已同步 2.8 能力与 CLI；`docs/screenshots` 更新为安装版 16 张截图。
 
 ## 下载体系整改验收（2026-12-24 第二轮：三渠道与 Python 镜像）
 
@@ -11,7 +24,7 @@
 - **全量 Release 台账（历史基线）**：首轮新增 `tools/audit_downloads.py`，初次审计 81 个仓库：有二进制 16、仅源码 27、无 Release 37、GitHub API 451 待重查 1；2026-12-24 第三轮全量补齐后的最终结果见下节。
 - **GUI 冒烟**：`zstudio.exe --smoke --pmmake=... --shot-dir=... --out=smoke.json` 退出码 0，`ok=true`、`errors=[]`、`settings_opened=true`、`theme_toggled=true`、`share_remote=true`、`integrate_ok=true`；14 张 1280×860 实机截图重新生成，设置页右上角“pip 镜像 · 自动测速”胶囊显示正常。
 - **知识库同步**：生产工艺升级 v1.7（新增 WS-67/WS-68：全仓库自有 Release、Python 豁免、归档仓库临时取消归档发布后恢复、平台封锁走替代渠道）；运营 SOP 第十节 v1.3、运营主心骨 §13 与全量 Release 台账已同步；`publish_release_bundles.py` 支持 `--build-only`/`--reuse-built`/`--publish`，自动打包上传 `<slug>-sdk-<tag>.zip` 并处理草稿 Release 发布。
-- **最终审计（2026-12-24 第三轮）**：`python tools/audit_downloads.py --db data/zstudio.db --out-json data/download_audit.json --out-md X:\Z-KB\10_MAP\Z系软件Release与下载渠道台账.md` 输出 `total=81, with_binary=77, source_only=0, no_release=0, python_exempt=3, blocked=1, api_errors=0`；除 1 个被 GitHub DMCA 451 封锁的 `zRasterization`（替代项目 `Z-Raster` 已有公开 Release v1.0.0，含 FFmpeg 预编译包）外，所有非 Python 仓库均有自有 Release 可下载资产。63 个新 SDK 分发包合计约 2,910.8 MB；抽检 CTranslate2-LF、Z-AI1.4、zCloud、ZAI_1.41 的匿名 HEAD 均 HTTP 200 且字节数一致；5 个归档仓库发布后均已恢复 archived 状态。
+- **最终审计（2026-12-24 第三轮）**：`python tools/audit_downloads.py --db data/zstudio.db --out-json data/download_audit.json --out-md <知识库>/10_MAP/Z系软件Release与下载渠道台账.md` 输出 `total=81, with_binary=77, source_only=0, no_release=0, python_exempt=3, blocked=1, api_errors=0`；除 1 个被 GitHub DMCA 451 封锁的 `zRasterization`（替代项目 `Z-Raster` 已有公开 Release v1.0.0，含 FFmpeg 预编译包）外，所有非 Python 仓库均有自有 Release 可下载资产。63 个新 SDK 分发包合计约 2,910.8 MB；抽检 CTranslate2-LF、Z-AI1.4、zCloud、ZAI_1.41 的匿名 HEAD 均 HTTP 200 且字节数一致；5 个归档仓库发布后均已恢复 archived 状态。
 - **边界**：Z-Studio 2.7 安装包尚未重新打包，公开安装包仍为 `ZStudio-Setup-2.6.0.exe`；新上传的 63 个 SDK 分发包目前完成 GitHub Release 入口与匿名回读，Gitee 镜像与 `zpascal.net/download/` 同文件镜像仍需按三渠道门禁逐项补齐。
 
 ---
