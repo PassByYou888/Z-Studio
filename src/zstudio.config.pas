@@ -63,6 +63,8 @@ function BaseDirForDb(const DbFile: string): string;
 function AssetPathFor(const DbFile, RelImage: string): string;
 function LoadSettings: TZStudioPaths;
 function SaveSettings(const Paths: TZStudioPaths): Boolean;
+function LoadThemePreference: string;
+function SaveThemePreference(const ThemeName: string): Boolean;
 function ResolvePaths(const Options: TZStudioOptions): TZStudioPaths;
 function LaunchDetached(const ExePath, WorkDir: string; out PID: Integer; out ErrMsg: string): Boolean;
 function OpenExternalUrl(const URL: string): Boolean;
@@ -243,6 +245,50 @@ begin
       Ini.WriteString('tools', 'pmmake', Trim(Paths.PmmakeExe));
       Ini.WriteString('tools', 'modelscope', Trim(Paths.ModelscopeExe));
       Ini.WriteString('tools', 'python', Trim(Paths.PythonExe));
+      Result := True;
+    finally
+      Ini.Free;
+    end;
+  except
+    Result := False;
+  end;
+end;
+
+function LoadThemePreference: string;
+var
+  Ini: TIniFile;
+begin
+  Result := 'dark';
+  if not FileExists(SettingsFilePath) then
+    Exit;
+  try
+    Ini := TIniFile.Create(SettingsFilePath);
+    try
+      Result := LowerCase(Trim(Ini.ReadString('ui', 'theme', 'dark')));
+    finally
+      Ini.Free;
+    end;
+  except
+    Result := 'dark';
+  end;
+  if Result <> 'light' then
+    Result := 'dark';
+end;
+
+function SaveThemePreference(const ThemeName: string): Boolean;
+var
+  Ini: TIniFile;
+  V: string;
+begin
+  Result := False;
+  V := LowerCase(Trim(ThemeName));
+  if V <> 'light' then
+    V := 'dark';
+  try
+    ForceDirectories(LocalAppDir);
+    Ini := TIniFile.Create(SettingsFilePath);
+    try
+      Ini.WriteString('ui', 'theme', V);
       Result := True;
     finally
       Ini.Free;

@@ -1,6 +1,6 @@
 unit ZStudio.Main;
 
-{ Z-Studio 2.3 main window.
+{ Z-Studio 2.4 main window.
 
   Design note (UI self-draw exception):
   Every visible element of this window is drawn by the embedded ZStudio.Render
@@ -55,6 +55,7 @@ type
     FSettingIndex: Integer;
     FSettings: array[0..6] of string;
     FSettingsEnvInfo: TZStudioEnvInfo;
+    FReadyCache: TStringList;
     FHoverId: string;
     FLastActivity: string;
 
@@ -67,13 +68,16 @@ type
     FDetailImage: string;
     FDetailText: string;
     FPrimaryCaption, FSecondaryCaption, FOpenFolderCaption, FOpenUrlCaption: string;
+    FPrimaryHint: string;
+    FPrimaryHintKind: Integer;
     FPrimaryEnabled, FSecondaryEnabled, FOpenFolderEnabled, FOpenUrlEnabled: Boolean;
 
     { layout rects }
     FRectChips: array[0..6] of TZRectF;
     FRectSearch, FRectClear, FRectCategory, FRectSync, FRectSettings: TZRectF;
+    FRectTheme, FRectThemeDark, FRectThemeLight: TZRectF;
     FRectListCard, FRectDetailCard: TZRectF;
-    FRectPrimary, FRectSecondary, FRectOpenFolder, FRectOpenUrl: TZRectF;
+    FRectPrimary, FRectRunHint, FRectSecondary, FRectOpenFolder, FRectOpenUrl: TZRectF;
     FRectTaskCancel: TZRectF;
     FRectSettingsCard, FRectSettingsSave, FRectSettingsCancel, FRectSettingsPrepare: TZRectF;
     FRectSettingsFields: array[0..6] of TZRectF;
@@ -112,7 +116,7 @@ type
     FSmokeRepos, FSmokeDemos, FSmokeModels, FSmokeKnowledge, FSmokeProjects, FSmokeUpdates: Integer;
     FSmokeDefaultVisible, FSmokeSearchTotal, FSmokeSearchVisible: Integer;
     FSmokeDetailOpened, FSmokeModelOpened, FSmokeKnowledgeOpened, FSmokeProjectOpened, FSmokeUpdateOpened: Boolean;
-    FSmokeSettingsOpened: Boolean;
+    FSmokeSettingsOpened, FSmokeThemeToggled, FSmokeRunHintOk: Boolean;
 
     procedure BindEvents;
     procedure InitTimers;
@@ -128,6 +132,10 @@ type
     function CurrentCategory: string;
     function KindCodeForChip(Idx: Integer): string;
     function LocalHintFor(Item: TSearchItem): string;
+    function ItemReadyCached(Item: TSearchItem): Boolean;
+    function RowToneFor(Item: TSearchItem): Integer;
+    procedure ToggleTheme;
+    procedure SetThemeLight(ALight: Boolean; Persist: Boolean);
     function RepoPathFor(const RepoId: string): string;
     function ModelPathFor(const ModelId: string): string;
     procedure SetKindIndex(Idx: Integer);
@@ -216,27 +224,334 @@ var
 
 implementation
 
-const
-  C_VOID = TZColor($FF060A14);
-  C_BG0 = TZColor($FF070C18);
-  C_BG1 = TZColor($FF0D162A);
-  C_BG2 = TZColor($FF09101F);
-  C_CARD0 = TZColor($FA111B30);
-  C_CARD1 = TZColor($FA0C1425);
-  C_CARD_BORDER = TZColor($26FFFFFF);
-  C_ROW = TZColor($A6152238);
-  C_ROW_HOVER = TZColor($FF172743);
-  C_TEXT = TZColor($FFF1F6FF);
-  C_BODY = TZColor($FFD7E1F0);
-  C_MUTED = TZColor($FF93A4BF);
-  C_DIM = TZColor($FF657793);
-  C_CYAN = TZColor($FF22D3EE);
-  C_VIOLET = TZColor($FF7C5CFF);
-  C_BLUE = TZColor($FF4F8DFF);
-  C_GREEN = TZColor($FF34D399);
-  C_AMBER = TZColor($FFFBBF24);
-  C_RED = TZColor($FFF87171);
-  C_GOLD = TZColor($FFF6C453);
+var
+  GThemeLight: Boolean = False;
+
+  { Theme-aware core palette }
+  C_VOID, C_BG0, C_BG1, C_BG2: TZColor;
+  C_CARD0, C_CARD1, C_CARD_BORDER: TZColor;
+  C_ROW, C_ROW_HOVER: TZColor;
+  C_TEXT, C_BODY, C_MUTED, C_DIM: TZColor;
+  C_CYAN, C_VIOLET, C_BLUE, C_GREEN, C_AMBER, C_RED, C_GOLD, C_PINK: TZColor;
+  C_GRAD_A, C_GRAD_B, C_GRAD_A_HOVER, C_GRAD_B_HOVER, C_ON_GRAD: TZColor;
+  C_LABEL, C_SCROLL_THUMB: TZColor;
+
+  { Composite surfaces }
+  P_SHADOW, P_GLOW_CYAN, P_GLOW_VIOLET: TZColor;
+  P_LOGO_SHADOW, P_LOGO_BORDER, P_TILE_BG, P_TILE_BORDER: TZColor;
+  P_DIVIDER, P_DIVIDER_SOFT: TZColor;
+  P_INPUT_BG, P_INPUT_FOCUS_BG, P_INPUT_BORDER, P_INPUT_FOCUS_BORDER: TZColor;
+  P_CLEAR_BG, P_CLEAR_HOVER: TZColor;
+  P_CHIP_BG, P_CHIP_HOVER, P_CHIP_BORDER: TZColor;
+  P_SYNC_BG, P_SYNC_HOVER, P_SYNC_DIS_BG, P_SYNC_BORDER, P_SYNC_DIS_BORDER, P_SYNC_TEXT: TZColor;
+  P_TRACK_BG, P_SEL_BG_A, P_SEL_BG_B, P_SEL_BORDER: TZColor;
+
+  { List readiness tones }
+  P_ROW_READY, P_ROW_READY_HOVER, P_ROW_READY_BORDER: TZColor;
+  P_ROW_DIM, P_ROW_DIM_HOVER, P_ROW_DIM_BORDER: TZColor;
+  P_ROW_DIM_TITLE, P_ROW_DIM_SUB, P_BADGE_DIM: TZColor;
+
+  { Detail and action bar }
+  P_EMPTY_STROKE, P_IMG_BORDER: TZColor;
+  P_PRIMARY_DIS_BG, P_PRIMARY_DIS_TEXT: TZColor;
+  P_SECONDARY_BG, P_SECONDARY_HOVER, P_SECONDARY_BORDER, P_SECONDARY_DIS_BG: TZColor;
+  P_OUTLINE_BG, P_OUTLINE_HOVER, P_OUTLINE_DIS_TEXT: TZColor;
+
+  { Task center, status bar, popup }
+  P_TASK_SHADOW, P_TASK_BG1, P_TASK_BG2, P_TASK_BORDER: TZColor;
+  P_TASK_CANCEL_PENDING, P_TASK_CANCEL_BG, P_TASK_CANCEL_HOVER, P_TASK_CANCEL_BORDER, P_TASK_CANCEL_TEXT: TZColor;
+  P_TASK_TRACK, P_SHEEN_END: TZColor;
+  P_STATUS_BG, P_STATUS_LINE: TZColor;
+  P_POPUP_SHADOW, P_POPUP_BG1, P_POPUP_BG2, P_POPUP_BORDER, P_POPUP_SEL, P_POPUP_HOVER: TZColor;
+
+  { Settings overlay and toast }
+  P_OVERLAY, P_SETTINGS_SHADOW, P_SETTINGS_BG1, P_SETTINGS_BG2, P_SETTINGS_BORDER: TZColor;
+  P_FIELD_BG, P_FIELD_FOCUS_BG, P_FIELD_BORDER, P_FIELD_FOCUS_BORDER: TZColor;
+  P_BROWSE_BG, P_BROWSE_HOVER, P_BROWSE_BORDER: TZColor;
+  P_ENV_BG, P_ENV_BORDER, P_ENV_BORDER_HOVER: TZColor;
+  P_PREP_BG, P_PREP_HOVER, P_PREP_BORDER: TZColor;
+  P_SETCANCEL_BG, P_SETCANCEL_HOVER, P_SETCANCEL_BORDER: TZColor;
+  P_TOAST_SHADOW, P_TOAST_BG1, P_TOAST_BG2: TZColor;
+
+  { Header chrome }
+  P_VERSION_BG, P_VERSION_BORDER: TZColor;
+  P_TOGGLE_BG, P_TOGGLE_BORDER, P_TOGGLE_HOVER: TZColor;
+  P_TOGGLE_ACTIVE_BG, P_TOGGLE_ACTIVE_BORDER: TZColor;
+
+procedure ApplyThemePalette(ALight: Boolean);
+begin
+  GThemeLight := ALight;
+  if not ALight then
+  begin
+    C_VOID := TZColor($FF060A14);
+    C_BG0 := TZColor($FF070C18);
+    C_BG1 := TZColor($FF0D162A);
+    C_BG2 := TZColor($FF09101F);
+    C_CARD0 := TZColor($FA111B30);
+    C_CARD1 := TZColor($FA0C1425);
+    C_CARD_BORDER := TZColor($26FFFFFF);
+    C_ROW := TZColor($A6152238);
+    C_ROW_HOVER := TZColor($FF172743);
+    C_TEXT := TZColor($FFF1F6FF);
+    C_BODY := TZColor($FFD7E1F0);
+    C_MUTED := TZColor($FF93A4BF);
+    C_DIM := TZColor($FF657793);
+    C_CYAN := TZColor($FF22D3EE);
+    C_VIOLET := TZColor($FF7C5CFF);
+    C_BLUE := TZColor($FF4F8DFF);
+    C_GREEN := TZColor($FF34D399);
+    C_AMBER := TZColor($FFFBBF24);
+    C_RED := TZColor($FFF87171);
+    C_GOLD := TZColor($FFF6C453);
+    C_PINK := ZRGB(244, 114, 182);
+    C_GRAD_A := C_CYAN;
+    C_GRAD_B := C_VIOLET;
+    C_GRAD_A_HOVER := ZRGB(103, 232, 249);
+    C_GRAD_B_HOVER := ZRGB(139, 92, 246);
+    C_ON_GRAD := ZRGB(8, 14, 28);
+    C_LABEL := ZRGB(125, 211, 252);
+    C_SCROLL_THUMB := ZRGB(125, 211, 252, 120);
+
+    P_SHADOW := ZRGB(0, 0, 0, 62);
+    P_GLOW_CYAN := ZRGB(34, 211, 238);
+    P_GLOW_VIOLET := ZRGB(124, 92, 255);
+    P_LOGO_SHADOW := ZRGB(0, 0, 0, 70);
+    P_LOGO_BORDER := ZAlpha(TZColor($FFFFFFFF), 60);
+    P_TILE_BG := ZRGB(18, 28, 48, 185);
+    P_TILE_BORDER := ZRGB(255, 255, 255, 20);
+    P_DIVIDER := ZRGB(255, 255, 255, 18);
+    P_DIVIDER_SOFT := ZRGB(255, 255, 255, 12);
+    P_INPUT_BG := ZRGB(16, 26, 45, 235);
+    P_INPUT_FOCUS_BG := ZRGB(22, 36, 62, 245);
+    P_INPUT_BORDER := ZRGB(255, 255, 255, 28);
+    P_INPUT_FOCUS_BORDER := ZRGB(34, 211, 238, 185);
+    P_CLEAR_BG := ZRGB(255, 255, 255, 16);
+    P_CLEAR_HOVER := ZRGB(255, 255, 255, 28);
+    P_CHIP_BG := ZRGB(21, 32, 56, 205);
+    P_CHIP_HOVER := ZRGB(32, 48, 78, 235);
+    P_CHIP_BORDER := ZRGB(255, 255, 255, 26);
+    P_SYNC_BG := ZRGB(19, 34, 58, 225);
+    P_SYNC_HOVER := ZRGB(25, 46, 76, 235);
+    P_SYNC_DIS_BG := ZRGB(20, 32, 52, 180);
+    P_SYNC_BORDER := ZRGB(79, 216, 255, 105);
+    P_SYNC_DIS_BORDER := ZRGB(255, 255, 255, 16);
+    P_SYNC_TEXT := ZRGB(153, 232, 255);
+    P_TRACK_BG := ZRGB(255, 255, 255, 14);
+    P_SEL_BG_A := ZRGB(26, 54, 82, 250);
+    P_SEL_BG_B := ZRGB(29, 41, 78, 250);
+    P_SEL_BORDER := ZRGB(34, 211, 238, 128);
+
+    P_ROW_READY := ZRGB(17, 44, 64, 238);
+    P_ROW_READY_HOVER := ZRGB(22, 55, 79, 246);
+    P_ROW_READY_BORDER := ZRGB(34, 211, 238, 100);
+    P_ROW_DIM := ZRGB(10, 17, 30, 150);
+    P_ROW_DIM_HOVER := ZRGB(14, 23, 38, 195);
+    P_ROW_DIM_BORDER := ZRGB(255, 255, 255, 9);
+    P_ROW_DIM_TITLE := ZRGB(132, 146, 168);
+    P_ROW_DIM_SUB := ZRGB(95, 110, 132);
+    P_BADGE_DIM := ZRGB(186, 152, 84);
+
+    P_EMPTY_STROKE := ZRGB(255, 255, 255, 36);
+    P_IMG_BORDER := ZRGB(255, 255, 255, 40);
+    P_PRIMARY_DIS_BG := ZRGB(255, 255, 255, 16);
+    P_PRIMARY_DIS_TEXT := C_DIM;
+    P_SECONDARY_BG := ZRGB(24, 39, 67, 235);
+    P_SECONDARY_HOVER := ZRGB(33, 53, 86, 245);
+    P_SECONDARY_BORDER := ZRGB(255, 255, 255, 40);
+    P_SECONDARY_DIS_BG := ZRGB(255, 255, 255, 10);
+    P_OUTLINE_BG := ZRGB(22, 36, 60, 190);
+    P_OUTLINE_HOVER := ZRGB(32, 48, 78, 225);
+    P_OUTLINE_DIS_TEXT := ZRGB(101, 119, 147, 120);
+
+    P_TASK_SHADOW := ZRGB(0, 0, 0, 65);
+    P_TASK_BG1 := ZRGB(24, 42, 74, 248);
+    P_TASK_BG2 := ZRGB(15, 25, 47, 248);
+    P_TASK_BORDER := ZRGB(34, 211, 238, 95);
+    P_TASK_CANCEL_PENDING := ZRGB(255, 255, 255, 14);
+    P_TASK_CANCEL_BG := ZRGB(64, 35, 48, 170);
+    P_TASK_CANCEL_HOVER := ZRGB(120, 40, 52, 200);
+    P_TASK_CANCEL_BORDER := ZRGB(248, 113, 113, 90);
+    P_TASK_CANCEL_TEXT := ZRGB(252, 165, 165);
+    P_TASK_TRACK := ZRGB(255, 255, 255, 20);
+    P_SHEEN_END := ZRGB(255, 255, 255, 60);
+    P_STATUS_BG := ZRGB(6, 10, 20, 235);
+    P_STATUS_LINE := ZRGB(255, 255, 255, 14);
+    P_POPUP_SHADOW := ZRGB(0, 0, 0, 90);
+    P_POPUP_BG1 := ZRGB(20, 32, 56, 252);
+    P_POPUP_BG2 := ZRGB(13, 21, 40, 252);
+    P_POPUP_BORDER := ZRGB(125, 211, 252, 90);
+    P_POPUP_SEL := ZRGB(34, 211, 238, 34);
+    P_POPUP_HOVER := ZRGB(255, 255, 255, 16);
+
+    P_OVERLAY := ZRGB(3, 6, 14, 175);
+    P_SETTINGS_SHADOW := ZRGB(0, 0, 0, 90);
+    P_SETTINGS_BG1 := ZRGB(18, 30, 54, 253);
+    P_SETTINGS_BG2 := ZRGB(10, 18, 34, 253);
+    P_SETTINGS_BORDER := ZRGB(125, 211, 252, 95);
+    P_FIELD_BG := ZRGB(13, 23, 42, 245);
+    P_FIELD_FOCUS_BG := ZRGB(21, 37, 64, 250);
+    P_FIELD_BORDER := ZRGB(255, 255, 255, 24);
+    P_FIELD_FOCUS_BORDER := ZRGB(34, 211, 238, 180);
+    P_BROWSE_BG := ZRGB(24, 40, 68, 235);
+    P_BROWSE_HOVER := ZRGB(35, 55, 90, 240);
+    P_BROWSE_BORDER := ZRGB(255, 255, 255, 30);
+    P_ENV_BG := ZRGB(10, 20, 38, 245);
+    P_ENV_BORDER := ZRGB(125, 211, 252, 44);
+    P_ENV_BORDER_HOVER := ZRGB(34, 211, 238, 150);
+    P_PREP_BG := ZRGB(20, 42, 76, 240);
+    P_PREP_HOVER := ZRGB(34, 211, 238, 58);
+    P_PREP_BORDER := ZRGB(34, 211, 238, 140);
+    P_SETCANCEL_BG := ZRGB(255, 255, 255, 10);
+    P_SETCANCEL_HOVER := ZRGB(255, 255, 255, 22);
+    P_SETCANCEL_BORDER := ZRGB(255, 255, 255, 30);
+    P_TOAST_SHADOW := ZRGB(0, 0, 0, 80);
+    P_TOAST_BG1 := ZRGB(18, 28, 48, 250);
+    P_TOAST_BG2 := ZRGB(12, 20, 36, 250);
+
+    P_VERSION_BG := ZRGB(34, 211, 238, 22);
+    P_VERSION_BORDER := ZRGB(34, 211, 238, 72);
+    P_TOGGLE_BG := ZRGB(21, 32, 56, 205);
+    P_TOGGLE_BORDER := ZRGB(255, 255, 255, 26);
+    P_TOGGLE_HOVER := ZRGB(32, 48, 78, 235);
+    P_TOGGLE_ACTIVE_BG := ZRGB(34, 211, 238, 44);
+    P_TOGGLE_ACTIVE_BORDER := ZRGB(34, 211, 238, 115);
+  end
+  else
+  begin
+    C_VOID := TZColor($FFEFF4FB);
+    C_BG0 := TZColor($FFF4F8FE);
+    C_BG1 := TZColor($FFE6EFFB);
+    C_BG2 := TZColor($FFECF4FD);
+    C_CARD0 := TZColor($FFFDFEFF);
+    C_CARD1 := TZColor($FFF6F9FF);
+    C_CARD_BORDER := TZColor($FFD7E1EF);
+    C_ROW := TZColor($FFF4F8FD);
+    C_ROW_HOVER := TZColor($FFEAF2FF);
+    C_TEXT := TZColor($FF0F172A);
+    C_BODY := TZColor($FF334155);
+    C_MUTED := TZColor($FF64748B);
+    C_DIM := TZColor($FF94A3B8);
+    C_CYAN := TZColor($FF0E7490);
+    C_VIOLET := TZColor($FF6D28D9);
+    C_BLUE := TZColor($FF2563EB);
+    C_GREEN := TZColor($FF059669);
+    C_AMBER := TZColor($FFB45309);
+    C_RED := TZColor($FFDC2626);
+    C_GOLD := TZColor($FFB45309);
+    C_PINK := TZColor($FFBE185D);
+    C_GRAD_A := ZRGB(6, 182, 212);
+    C_GRAD_B := ZRGB(124, 58, 237);
+    C_GRAD_A_HOVER := ZRGB(8, 145, 178);
+    C_GRAD_B_HOVER := ZRGB(109, 40, 217);
+    C_ON_GRAD := ZRGB(255, 255, 255);
+    C_LABEL := ZRGB(3, 105, 161);
+    C_SCROLL_THUMB := ZRGB(2, 132, 199, 130);
+
+    P_SHADOW := ZRGB(15, 23, 42, 18);
+    P_GLOW_CYAN := ZRGB(14, 165, 233);
+    P_GLOW_VIOLET := ZRGB(124, 92, 255);
+    P_LOGO_SHADOW := ZRGB(15, 23, 42, 24);
+    P_LOGO_BORDER := ZAlpha(TZColor($FFFFFFFF), 120);
+    P_TILE_BG := ZRGB(255, 255, 255, 235);
+    P_TILE_BORDER := ZRGB(203, 213, 225, 180);
+    P_DIVIDER := ZRGB(203, 213, 225, 210);
+    P_DIVIDER_SOFT := ZRGB(203, 213, 225, 160);
+    P_INPUT_BG := ZRGB(255, 255, 255, 245);
+    P_INPUT_FOCUS_BG := ZRGB(255, 255, 255, 255);
+    P_INPUT_BORDER := ZRGB(203, 213, 225, 255);
+    P_INPUT_FOCUS_BORDER := ZRGB(8, 145, 178, 230);
+    P_CLEAR_BG := ZRGB(15, 23, 42, 16);
+    P_CLEAR_HOVER := ZRGB(15, 23, 42, 28);
+    P_CHIP_BG := ZRGB(255, 255, 255, 235);
+    P_CHIP_HOVER := ZRGB(224, 242, 254, 255);
+    P_CHIP_BORDER := ZRGB(203, 213, 225, 230);
+    P_SYNC_BG := ZRGB(236, 254, 255, 240);
+    P_SYNC_HOVER := ZRGB(207, 250, 254, 255);
+    P_SYNC_DIS_BG := ZRGB(241, 245, 249, 230);
+    P_SYNC_BORDER := ZRGB(8, 145, 178, 140);
+    P_SYNC_DIS_BORDER := ZRGB(203, 213, 225, 170);
+    P_SYNC_TEXT := ZRGB(14, 116, 144);
+    P_TRACK_BG := ZRGB(15, 23, 42, 18);
+    P_SEL_BG_A := ZRGB(224, 242, 254, 255);
+    P_SEL_BG_B := ZRGB(237, 233, 254, 255);
+    P_SEL_BORDER := ZRGB(8, 145, 178, 150);
+
+    P_ROW_READY := ZRGB(235, 251, 255, 255);
+    P_ROW_READY_HOVER := ZRGB(222, 244, 254, 255);
+    P_ROW_READY_BORDER := ZRGB(14, 165, 233, 150);
+    P_ROW_DIM := ZRGB(241, 245, 249, 230);
+    P_ROW_DIM_HOVER := ZRGB(237, 242, 248, 245);
+    P_ROW_DIM_BORDER := ZRGB(203, 213, 225, 170);
+    P_ROW_DIM_TITLE := ZRGB(100, 116, 139);
+    P_ROW_DIM_SUB := ZRGB(148, 163, 184);
+    P_BADGE_DIM := ZRGB(146, 64, 14);
+
+    P_EMPTY_STROKE := ZRGB(148, 163, 184, 160);
+    P_IMG_BORDER := ZRGB(203, 213, 225, 255);
+    P_PRIMARY_DIS_BG := ZRGB(203, 213, 225, 170);
+    P_PRIMARY_DIS_TEXT := ZRGB(100, 116, 139);
+    P_SECONDARY_BG := ZRGB(241, 245, 249, 255);
+    P_SECONDARY_HOVER := ZRGB(224, 242, 254, 255);
+    P_SECONDARY_BORDER := ZRGB(203, 213, 225, 255);
+    P_SECONDARY_DIS_BG := ZRGB(241, 245, 249, 180);
+    P_OUTLINE_BG := ZRGB(248, 250, 252, 240);
+    P_OUTLINE_HOVER := ZRGB(224, 242, 254, 255);
+    P_OUTLINE_DIS_TEXT := ZRGB(148, 163, 184, 200);
+
+    P_TASK_SHADOW := ZRGB(15, 23, 42, 22);
+    P_TASK_BG1 := ZRGB(255, 255, 255, 250);
+    P_TASK_BG2 := ZRGB(240, 247, 255, 250);
+    P_TASK_BORDER := ZRGB(8, 145, 178, 110);
+    P_TASK_CANCEL_PENDING := ZRGB(226, 232, 240, 180);
+    P_TASK_CANCEL_BG := ZRGB(254, 242, 242, 255);
+    P_TASK_CANCEL_HOVER := ZRGB(254, 226, 226, 255);
+    P_TASK_CANCEL_BORDER := ZRGB(220, 38, 38, 110);
+    P_TASK_CANCEL_TEXT := ZRGB(185, 28, 28);
+    P_TASK_TRACK := ZRGB(15, 23, 42, 20);
+    P_SHEEN_END := ZRGB(255, 255, 255, 100);
+    P_STATUS_BG := ZRGB(248, 250, 252, 250);
+    P_STATUS_LINE := ZRGB(203, 213, 225, 220);
+    P_POPUP_SHADOW := ZRGB(15, 23, 42, 20);
+    P_POPUP_BG1 := ZRGB(255, 255, 255, 252);
+    P_POPUP_BG2 := ZRGB(248, 250, 252, 252);
+    P_POPUP_BORDER := ZRGB(8, 145, 178, 110);
+    P_POPUP_SEL := ZRGB(224, 242, 254, 255);
+    P_POPUP_HOVER := ZRGB(241, 245, 249, 255);
+
+    P_OVERLAY := ZRGB(15, 23, 42, 86);
+    P_SETTINGS_SHADOW := ZRGB(15, 23, 42, 28);
+    P_SETTINGS_BG1 := ZRGB(255, 255, 255, 253);
+    P_SETTINGS_BG2 := ZRGB(244, 249, 255, 253);
+    P_SETTINGS_BORDER := ZRGB(8, 145, 178, 110);
+    P_FIELD_BG := ZRGB(248, 250, 252, 255);
+    P_FIELD_FOCUS_BG := ZRGB(255, 255, 255, 255);
+    P_FIELD_BORDER := ZRGB(203, 213, 225, 255);
+    P_FIELD_FOCUS_BORDER := ZRGB(8, 145, 178, 230);
+    P_BROWSE_BG := ZRGB(241, 245, 249, 255);
+    P_BROWSE_HOVER := ZRGB(224, 242, 254, 255);
+    P_BROWSE_BORDER := ZRGB(203, 213, 225, 255);
+    P_ENV_BG := ZRGB(241, 247, 255, 245);
+    P_ENV_BORDER := ZRGB(148, 163, 184, 120);
+    P_ENV_BORDER_HOVER := ZRGB(8, 145, 178, 180);
+    P_PREP_BG := ZRGB(236, 254, 255, 250);
+    P_PREP_HOVER := ZRGB(207, 250, 254, 255);
+    P_PREP_BORDER := ZRGB(8, 145, 178, 160);
+    P_SETCANCEL_BG := ZRGB(241, 245, 249, 255);
+    P_SETCANCEL_HOVER := ZRGB(226, 232, 240, 255);
+    P_SETCANCEL_BORDER := ZRGB(203, 213, 225, 255);
+    P_TOAST_SHADOW := ZRGB(15, 23, 42, 20);
+    P_TOAST_BG1 := ZRGB(255, 255, 255, 252);
+    P_TOAST_BG2 := ZRGB(248, 250, 252, 252);
+
+    P_VERSION_BG := ZRGB(14, 116, 144, 18);
+    P_VERSION_BORDER := ZRGB(14, 116, 144, 80);
+    P_TOGGLE_BG := ZRGB(255, 255, 255, 235);
+    P_TOGGLE_BORDER := ZRGB(203, 213, 225, 230);
+    P_TOGGLE_HOVER := ZRGB(224, 242, 254, 255);
+    P_TOGGLE_ACTIVE_BG := ZRGB(255, 255, 255, 255);
+    P_TOGGLE_ACTIVE_BORDER := ZRGB(8, 145, 178, 130);
+  end;
+end;
 
 function R(X, Y, W, H: Single): TZRectF;
 begin
@@ -332,7 +647,7 @@ begin
   else if Kind = 'project' then
     Result := C_GREEN
   else if Kind = 'update' then
-    Result := TZColor($FFF472B6)
+    Result := C_PINK
   else
     Result := C_MUTED;
 end;
@@ -357,12 +672,12 @@ end;
 
 function StatusColorFor(const Hint: string): TZColor;
 begin
-  if (Pos('就绪', Hint) > 0) or (Pos('已下载', Hint) > 0) or (Pos('本机 Demo', Hint) > 0) or
-     (Pos('本地知识', Hint) > 0) or (Hint = '已启动') then
+  if (Pos('就绪', Hint) > 0) or (Pos('可运行', Hint) > 0) or (Pos('已下载', Hint) > 0) or
+     (Pos('本机 Demo', Hint) > 0) or (Pos('本地知识', Hint) > 0) or (Hint = '已启动') then
     Result := C_GREEN
   else if Pos('★', Hint) > 0 then
     Result := C_GOLD
-  else if Pos('未', Hint) > 0 then
+  else if (Pos('需下载', Hint) > 0) or (Pos('未', Hint) > 0) then
     Result := C_AMBER
   else
     Result := C_CYAN;
@@ -466,7 +781,7 @@ begin
   ClientHeight := 860;
   Constraints.MinWidth := 1080;
   Constraints.MinHeight := 720;
-  Caption := 'Z-Studio 2.3 · Z 系本地体验启动器';
+  Caption := 'Z-Studio 2.4 · Z 系本地体验启动器';
   DoubleBuffered := True;
   KeyPreview := True;
   Font.Name := 'Microsoft YaHei UI';
@@ -499,6 +814,12 @@ begin
   FSmokeFinished := False;
   FSmokeExitCode := 0;
   FSmokeSettingsOpened := False;
+  FSmokeThemeToggled := False;
+  FSmokeRunHintOk := False;
+  FReadyCache := TStringList.Create;
+  FPrimaryHint := '';
+  FPrimaryHintKind := 0;
+  ApplyThemePalette((not FSmokeMode) and (LoadThemePreference = 'light'));
   FLoading := True;
   try
     FDbFile := EnsureDatabase(GOptions);
@@ -603,11 +924,23 @@ begin
   FRectListCard := R(20, BodyTop, LeftW, BodyBottom - BodyTop);
   FRectDetailCard := R(RightX, BodyTop, RightW, BodyBottom - BodyTop);
 
+  FRectTheme := R(280, 27, 114, 28);
+  FRectThemeDark := R(284, 30, 51, 22);
+  FRectThemeLight := R(337, 30, 52, 22);
+
   RowY := Round(FRectDetailCard.Y + FRectDetailCard.H) - 66;
-  FRectPrimary := R(FRectDetailCard.X + 22, RowY + 12, 146, 40);
-  FRectSecondary := R(FRectPrimary.X + FRectPrimary.W + 10, RowY + 12, 124, 40);
-  FRectOpenFolder := R(FRectSecondary.X + FRectSecondary.W + 10, RowY + 12, 90, 40);
-  FRectOpenUrl := R(FRectOpenFolder.X + FRectOpenFolder.W + 10, RowY + 12, 96, 40);
+  FRectPrimary := R(FRectDetailCard.X + 22, RowY + 12, 122, 40);
+  X := Round(FRectPrimary.X + FRectPrimary.W + 8);
+  if (FSelected <> nil) and (FSelected.Kind = 'demo') then
+  begin
+    FRectRunHint := R(X, RowY + 12, 124, 40);
+    Inc(X, 124 + 8);
+  end
+  else
+    FRectRunHint := R(X, RowY + 12, 0, 0);
+  FRectSecondary := R(X, RowY + 12, 102, 40);
+  FRectOpenFolder := R(FRectSecondary.X + FRectSecondary.W + 8, RowY + 12, 76, 40);
+  FRectOpenUrl := R(FRectOpenFolder.X + FRectOpenFolder.W + 8, RowY + 12, 81, 40);
 
   FRectTaskCancel := R(W - 20 - 78, H - 30 - 108 + 34, 70, 28);
 
@@ -685,6 +1018,7 @@ begin
     FreeAndNil(FResults);
   end;
   FCategories.Free;
+  FReadyCache.Free;
   FSmokeErrors.Free;
   FStore.Free;
   FSurface.Free;
@@ -770,6 +1104,8 @@ var
 begin
   if FLoading or (FStore = nil) then
     Exit;
+  if FReadyCache <> nil then
+    FReadyCache.Clear;
   K := KindCodeForChip(FKindIndex);
   Cat := CurrentCategory;
   if FResults <> nil then
@@ -826,9 +1162,13 @@ begin
   FOpenFolderEnabled := False;
   FOpenUrlEnabled := False;
   FPrimaryCaption := '一键运行';
+  FPrimaryHint := '';
+  FPrimaryHintKind := 0;
   FSecondaryCaption := '辅助操作';
   FOpenFolderCaption := '打开目录';
   FOpenUrlCaption := '打开链接';
+  UpdateLayout;
+  Invalidate;
 end;
 
 procedure TZStudioMainForm.ShowSelected;
@@ -879,35 +1219,101 @@ begin
     SafeFileComponent(OwnerPart) + PathDelim + SafeFileComponent(NamePart);
 end;
 
+function TZStudioMainForm.ItemReadyCached(Item: TSearchItem): Boolean;
+var
+  Key, Val: string;
+  Ready: Boolean;
+begin
+  if Item = nil then
+    Exit(False);
+  Key := Item.Kind + '|' + Item.Id;
+  Val := '';
+  if FReadyCache <> nil then
+    Val := FReadyCache.Values[Key];
+  if Val = '1' then
+    Exit(True);
+  if Val = '0' then
+    Exit(False);
+  if Item.Kind = 'demo' then
+    Ready := Trim(ResolveDemoExe(Item.ExeRel, Item.ExeName, Item.RepoId, FPaths)) <> ''
+  else if Item.Kind = 'repo' then
+    Ready := DirectoryExists(RepoPathFor(Item.Id))
+  else if Item.Kind = 'model' then
+    Ready := DirectoryExists(ModelPathFor(Item.Id))
+  else
+    Ready := True;
+  if FReadyCache <> nil then
+  begin
+    if Ready then
+      FReadyCache.Values[Key] := '1'
+    else
+      FReadyCache.Values[Key] := '0';
+  end;
+  Result := Ready;
+end;
+
+function TZStudioMainForm.RowToneFor(Item: TSearchItem): Integer;
+begin
+  if Item = nil then
+    Exit(2);
+  if Item.Kind = 'demo' then
+  begin
+    if ItemReadyCached(Item) then
+      Result := 0
+    else
+      Result := 1;
+  end
+  else if (Item.Kind = 'repo') or (Item.Kind = 'model') then
+  begin
+    if ItemReadyCached(Item) then
+      Result := 2
+    else
+      Result := 1;
+  end
+  else
+    Result := 2;
+end;
+
+procedure TZStudioMainForm.SetThemeLight(ALight: Boolean; Persist: Boolean);
+begin
+  if GThemeLight <> ALight then
+    ApplyThemePalette(ALight);
+  if Persist and (not FSmokeMode) then
+    if GThemeLight then
+      SaveThemePreference('light')
+    else
+      SaveThemePreference('dark');
+  Invalidate;
+end;
+
+procedure TZStudioMainForm.ToggleTheme;
+begin
+  SetThemeLight(not GThemeLight, True);
+end;
+
 function TZStudioMainForm.LocalHintFor(Item: TSearchItem): string;
 begin
   Result := '';
   if Item.Kind = 'demo' then
   begin
-    if Trim(Item.LocalStatus) <> '' then
-      Result := Item.LocalStatus
-    else if Trim(FPaths.DemoRoot) <> '' then
-      Result := '本机 Demo'
+    if ItemReadyCached(Item) then
+      Result := '可运行'
     else
-      Result := '可下载';
+      Result := '需下载';
   end
   else if Item.Kind = 'repo' then
   begin
-    if DirectoryExists(RepoPathFor(Item.Id)) then
+    if ItemReadyCached(Item) then
       Result := '已下载'
-    else if Trim(Item.LocalStatus) <> '' then
-      Result := Item.LocalStatus
     else
-      Result := '未下载';
+      Result := '需下载';
   end
   else if Item.Kind = 'model' then
   begin
-    if DirectoryExists(ModelPathFor(Item.Id)) then
+    if ItemReadyCached(Item) then
       Result := '已下载'
-    else if Trim(Item.LocalStatus) <> '' then
-      Result := Item.LocalStatus
     else
-      Result := '未下载';
+      Result := '需下载';
   end
   else if Item.Kind = 'knowledge' then
   begin
@@ -960,7 +1366,7 @@ begin
       if FSelExePath <> '' then
         L.Add('本机可执行文件：已在本机 Demo 根找到（' + ExtractFileName(FSelExePath) + '）')
       else
-        L.Add('本机可执行文件：未找到，一键运行会后台下载仓库并定位或构建。');
+        L.Add('本机可执行文件：未找到，需要先下载后运行；点“一键运行”会自动下载仓库、准备环境并启动。');
     end
     else if Item.Kind = 'repo' then
     begin
@@ -1111,7 +1517,7 @@ begin
     if FSelExePath <> '' then
       FDetailStatus := '本机就绪'
     else
-      FDetailStatus := '可一键下载';
+      FDetailStatus := '需下载后运行';
   end
   else if FSelected.Kind = 'repo' then
   begin
@@ -1164,6 +1570,7 @@ begin
   FDetailText := BuildDetailText(FSelected);
   FDetailScroll := 0;
   UpdateButtons;
+  UpdateLayout;
   if FSelected.Kind = 'demo' then
   begin
     if FSelExePath <> '' then
@@ -1198,18 +1605,32 @@ begin
     FSecondaryEnabled := False;
     FOpenFolderEnabled := False;
     FOpenUrlEnabled := False;
+    FPrimaryHint := '';
+    FPrimaryHintKind := 0;
     Exit;
   end;
   FPrimaryEnabled := not FBusy;
   FSecondaryEnabled := not FBusy;
   FOpenUrlEnabled := not FBusy;
   FOpenFolderEnabled := False;
+  FPrimaryHint := '';
+  FPrimaryHintKind := 0;
   FSecondaryCaption := '辅助操作';
   FOpenFolderCaption := '打开目录';
   FOpenUrlCaption := '打开链接';
   if FSelected.Kind = 'demo' then
   begin
     FPrimaryCaption := '一键运行';
+    if FSelExePath <> '' then
+    begin
+      FPrimaryHint := '已就绪，可直接运行';
+      FPrimaryHintKind := 1;
+    end
+    else
+    begin
+      FPrimaryHint := '需下载后才能运行';
+      FPrimaryHintKind := 2;
+    end;
     FSecondaryCaption := '仅下载仓库';
     FSecondaryEnabled := (not FBusy) and (Trim(FSelected.RepoId) <> '');
     FOpenUrlCaption := '打开仓库';
@@ -2155,6 +2576,8 @@ begin
     else if not Hit(FRectCategory, X, Y) then
       Exit;
   end;
+  if Hit(FRectTheme, X, Y) then
+    Exit('theme');
   if Hit(FRectSettings, X, Y) then
     Exit('settings');
   if Hit(FRectSync, X, Y) then
@@ -2309,6 +2732,12 @@ begin
   if FPopupCategory then
   begin
     HandlePopupClick(X, Y);
+    Exit;
+  end;
+  if Hit(FRectTheme, X, Y) then
+  begin
+    FActiveEdit := 0;
+    ToggleTheme;
     Exit;
   end;
   if Hit(FRectSettings, X, Y) then
@@ -2650,9 +3079,9 @@ begin
   FSurface.FillGradientRect(0, 0, W, H, C_BG0, C_BG1, True);
   FSurface.FillGradientRect(0, H * 0.55, W, H * 0.45, ZAlpha(C_BG2, 0), C_BG2, True);
   for I := 4 downto 1 do
-    FSurface.FillCircle(W - 90, -50, 120 + I * 62, ZRGB(34, 211, 238, 3 + (5 - I)));
+    FSurface.FillCircle(W - 90, -50, 120 + I * 62, ZAlpha(P_GLOW_CYAN, 3 + (5 - I)));
   for I := 3 downto 1 do
-    FSurface.FillCircle(-70, H - 40, 110 + I * 70, ZRGB(124, 92, 255, 3 + (4 - I)));
+    FSurface.FillCircle(-70, H - 40, 110 + I * 70, ZAlpha(P_GLOW_VIOLET, 3 + (4 - I)));
   FSurface.FillGradientRect(0, 0, W, 2, C_CYAN, C_VIOLET, False);
 end;
 
@@ -2662,17 +3091,43 @@ var
   Counts: array[0..5] of Integer;
   Names: array[0..5] of string;
   Cols: array[0..5] of TZColor;
-  TX: Single;
   ValueStr: string;
+  DarkActive: Boolean;
 begin
-  FSurface.FillRoundRect(20, 22, 50, 50, 14, ZRGB(0, 0, 0, 70));
-  FSurface.FillRoundRectGradient(20, 20, 50, 50, 14, C_CYAN, C_VIOLET, False);
-  FSurface.StrokeRoundRect(20, 20, 50, 50, 14, ZAlpha(TZColor($FFFFFFFF), 60), 1);
+  FSurface.FillRoundRect(20, 22, 50, 50, 14, P_LOGO_SHADOW);
+  FSurface.FillRoundRectGradient(20, 20, 50, 50, 14, C_GRAD_A, C_GRAD_B, False);
+  FSurface.StrokeRoundRect(20, 20, 50, 50, 14, P_LOGO_BORDER, 1);
   FSurface.Text('Z', 20, 31, 50, 26, TZColor($FFFFFFFF), True, zaCenter);
 
-  FSurface.Text('Z-Studio', 82, 19, 0, 26, C_TEXT, True);
-  FSurface.Text('2.3', 224, 29, 0, 12.5, C_CYAN, True);
-  FSurface.Text('Z 系本地体验启动器 · 真实 Demo · 仓库 · 模型', 82, 53, 330, 12.5, C_MUTED);
+  FSurface.Text('Z-Studio', 82, 18, 0, 27, C_TEXT, True);
+  FSurface.FillRoundRect(214, 27, 52, 26, 13, P_VERSION_BG);
+  FSurface.StrokeRoundRect(214, 27, 52, 26, 13, P_VERSION_BORDER, 1);
+  FSurface.Text('v2.4', 214, 32, 52, 13, C_CYAN, True, zaCenter);
+  FSurface.Text('Z 系本地体验启动器 · 真实 Demo · 仓库 · 模型', 82, 53, 314, 13, C_MUTED, False, zaLeft, True);
+
+  { one-click theme switch }
+  if FHoverId = 'theme' then
+    FSurface.FillRoundRect(FRectTheme.X, FRectTheme.Y, FRectTheme.W, FRectTheme.H, 14, P_TOGGLE_HOVER)
+  else
+    FSurface.FillRoundRect(FRectTheme.X, FRectTheme.Y, FRectTheme.W, FRectTheme.H, 14, P_TOGGLE_BG);
+  FSurface.StrokeRoundRect(FRectTheme.X, FRectTheme.Y, FRectTheme.W, FRectTheme.H, 14, P_TOGGLE_BORDER, 1);
+  DarkActive := not GThemeLight;
+  if DarkActive then
+  begin
+    FSurface.FillRoundRect(FRectThemeDark.X, FRectThemeDark.Y, FRectThemeDark.W, FRectThemeDark.H, 11, P_TOGGLE_ACTIVE_BG);
+    FSurface.StrokeRoundRect(FRectThemeDark.X, FRectThemeDark.Y, FRectThemeDark.W, FRectThemeDark.H, 11, P_TOGGLE_ACTIVE_BORDER, 1);
+    FSurface.Text('深色', FRectThemeDark.X, FRectThemeDark.Y + 3, FRectThemeDark.W, 12.5, C_CYAN, True, zaCenter);
+  end
+  else
+    FSurface.Text('深色', FRectThemeDark.X, FRectThemeDark.Y + 3, FRectThemeDark.W, 12.5, C_MUTED, False, zaCenter);
+  if not DarkActive then
+  begin
+    FSurface.FillRoundRect(FRectThemeLight.X, FRectThemeLight.Y, FRectThemeLight.W, FRectThemeLight.H, 11, P_TOGGLE_ACTIVE_BG);
+    FSurface.StrokeRoundRect(FRectThemeLight.X, FRectThemeLight.Y, FRectThemeLight.W, FRectThemeLight.H, 11, P_TOGGLE_ACTIVE_BORDER, 1);
+    FSurface.Text('浅色', FRectThemeLight.X, FRectThemeLight.Y + 3, FRectThemeLight.W, 12.5, C_CYAN, True, zaCenter);
+  end
+  else
+    FSurface.Text('浅色', FRectThemeLight.X, FRectThemeLight.Y + 3, FRectThemeLight.W, 12.5, C_MUTED, False, zaCenter);
 
   Counts[0] := FCountRepos;
   Counts[1] := FCountDemos;
@@ -2691,7 +3146,7 @@ begin
   Cols[2] := C_VIOLET;
   Cols[3] := C_AMBER;
   Cols[4] := C_GREEN;
-  Cols[5] := TZColor($FFF472B6);
+  Cols[5] := C_PINK;
 
   X := 420;
   if W < 1200 then
@@ -2704,15 +3159,14 @@ begin
   for I := 0 to 5 do
   begin
     TileX := X + I * (TileW + 8);
-    FSurface.FillRoundRect(TileX, Y, TileW, TileH, 12, ZRGB(18, 28, 48, 185));
-    FSurface.StrokeRoundRect(TileX, Y, TileW, TileH, 12, ZRGB(255, 255, 255, 20), 1);
+    FSurface.FillRoundRect(TileX, Y, TileW, TileH, 12, P_TILE_BG);
+    FSurface.StrokeRoundRect(TileX, Y, TileW, TileH, 12, P_TILE_BORDER, 1);
     ValueStr := IntToStr(Counts[I]);
     FSurface.Text(ValueStr, TileX + 12, Y + 6, TileW - 24, 19, C_TEXT, True);
-    FSurface.Text(Names[I], TileX + 12, Y + 31, TileW - 22, 12, C_MUTED, False);
+    FSurface.Text(Names[I], TileX + 12, Y + 31, TileW - 22, 12.5, C_MUTED, False);
     FSurface.FillCircle(TileX + TileW - 13, Y + 16, 3, Cols[I]);
   end;
-  FSurface.Line(20, 90, W - 20, 90, ZRGB(255, 255, 255, 16), 1);
-  TX := 0;
+  FSurface.Line(20, 90, W - 20, 90, P_DIVIDER, 1);
 end;
 
 procedure TZStudioMainForm.PaintToolbar(W: Integer);
@@ -2735,13 +3189,13 @@ begin
 
   { search field }
   if FActiveEdit = 1 then
-    FSurface.FillRoundRect(FRectSearch.X, FRectSearch.Y, FRectSearch.W, FRectSearch.H, 12, ZRGB(22, 36, 62, 245))
+    FSurface.FillRoundRect(FRectSearch.X, FRectSearch.Y, FRectSearch.W, FRectSearch.H, 12, P_INPUT_FOCUS_BG)
   else
-    FSurface.FillRoundRect(FRectSearch.X, FRectSearch.Y, FRectSearch.W, FRectSearch.H, 12, ZRGB(16, 26, 45, 235));
+    FSurface.FillRoundRect(FRectSearch.X, FRectSearch.Y, FRectSearch.W, FRectSearch.H, 12, P_INPUT_BG);
   if FActiveEdit = 1 then
-    FSurface.StrokeRoundRect(FRectSearch.X, FRectSearch.Y, FRectSearch.W, FRectSearch.H, 12, ZRGB(34, 211, 238, 185), 1.4)
+    FSurface.StrokeRoundRect(FRectSearch.X, FRectSearch.Y, FRectSearch.W, FRectSearch.H, 12, P_INPUT_FOCUS_BORDER, 1.4)
   else
-    FSurface.StrokeRoundRect(FRectSearch.X, FRectSearch.Y, FRectSearch.W, FRectSearch.H, 12, ZRGB(255, 255, 255, 28), 1);
+    FSurface.StrokeRoundRect(FRectSearch.X, FRectSearch.Y, FRectSearch.W, FRectSearch.H, 12, P_INPUT_BORDER, 1);
 
   { magnifier icon }
   TX := FRectSearch.X + 16;
@@ -2771,9 +3225,9 @@ begin
   if FSearchText <> '' then
   begin
     if FHoverId = 'clearsearch' then
-      FSurface.FillCircle(FRectClear.X + 12, FRectClear.Y + 12, 10, ZRGB(255, 255, 255, 28))
+      FSurface.FillCircle(FRectClear.X + 12, FRectClear.Y + 12, 10, P_CLEAR_HOVER)
     else
-      FSurface.FillCircle(FRectClear.X + 12, FRectClear.Y + 12, 10, ZRGB(255, 255, 255, 16));
+      FSurface.FillCircle(FRectClear.X + 12, FRectClear.Y + 12, 10, P_CLEAR_BG);
     FSurface.Line(FRectClear.X + 8, FRectClear.Y + 8, FRectClear.X + 16, FRectClear.Y + 16, C_MUTED, 1.4);
     FSurface.Line(FRectClear.X + 16, FRectClear.Y + 8, FRectClear.X + 8, FRectClear.Y + 16, C_MUTED, 1.4);
   end;
@@ -2786,17 +3240,17 @@ begin
     Hov := FHoverId = 'chip:' + IntToStr(I);
     if Sel then
     begin
-      FSurface.FillRoundRectGradient(Chip.X, Chip.Y, Chip.W, Chip.H, 17, C_CYAN, C_VIOLET, False);
-      FSurface.Text(Labels[I], Chip.X, Chip.Y + 7, Chip.W, 14, TZColor($FFFFFFFF), True, zaCenter);
+      FSurface.FillRoundRectGradient(Chip.X, Chip.Y, Chip.W, Chip.H, 17, C_GRAD_A, C_GRAD_B, False);
+      FSurface.Text(Labels[I], Chip.X, Chip.Y + 7, Chip.W, 14, C_ON_GRAD, True, zaCenter);
     end
     else
     begin
       if Hov then
-        FSurface.FillRoundRect(Chip.X, Chip.Y, Chip.W, Chip.H, 17, ZRGB(32, 48, 78, 235))
+        FSurface.FillRoundRect(Chip.X, Chip.Y, Chip.W, Chip.H, 17, P_CHIP_HOVER)
       else
-        FSurface.FillRoundRect(Chip.X, Chip.Y, Chip.W, Chip.H, 17, ZRGB(21, 32, 56, 205));
+        FSurface.FillRoundRect(Chip.X, Chip.Y, Chip.W, Chip.H, 17, P_CHIP_BG);
       FSurface.StrokeRoundRect(Chip.X, Chip.Y, Chip.W, Chip.H, 17,
-        ZRGB(255, 255, 255, 26), 1);
+        P_CHIP_BORDER, 1);
       if Hov then
         FSurface.Text(Labels[I], Chip.X, Chip.Y + 7, Chip.W, 14, C_TEXT, False, zaCenter)
       else
@@ -2806,11 +3260,11 @@ begin
 
   { category dropdown trigger }
   if FPopupCategory or (FHoverId = 'category') then
-    FSurface.FillRoundRect(FRectCategory.X, FRectCategory.Y, FRectCategory.W, FRectCategory.H, 17, ZRGB(32, 48, 78, 235))
+    FSurface.FillRoundRect(FRectCategory.X, FRectCategory.Y, FRectCategory.W, FRectCategory.H, 17, P_CHIP_HOVER)
   else
-    FSurface.FillRoundRect(FRectCategory.X, FRectCategory.Y, FRectCategory.W, FRectCategory.H, 17, ZRGB(21, 32, 56, 205));
+    FSurface.FillRoundRect(FRectCategory.X, FRectCategory.Y, FRectCategory.W, FRectCategory.H, 17, P_CHIP_BG);
   FSurface.StrokeRoundRect(FRectCategory.X, FRectCategory.Y, FRectCategory.W, FRectCategory.H, 17,
-    ZRGB(255, 255, 255, 26), 1);
+    P_CHIP_BORDER, 1);
   if FCategoryIndex = 0 then
     CatLabel := '全部分类'
   else
@@ -2826,28 +3280,28 @@ begin
   { sync button }
   if FBusy then
   begin
-    FSurface.FillRoundRect(FRectSync.X, FRectSync.Y, FRectSync.W, FRectSync.H, 11, ZRGB(20, 32, 52, 180));
-    FSurface.StrokeRoundRect(FRectSync.X, FRectSync.Y, FRectSync.W, FRectSync.H, 11, ZRGB(255, 255, 255, 16), 1);
+    FSurface.FillRoundRect(FRectSync.X, FRectSync.Y, FRectSync.W, FRectSync.H, 11, P_SYNC_DIS_BG);
+    FSurface.StrokeRoundRect(FRectSync.X, FRectSync.Y, FRectSync.W, FRectSync.H, 11, P_SYNC_DIS_BORDER, 1);
     FSurface.Text('同步站点', FRectSync.X, FRectSync.Y + 8, FRectSync.W, 13, C_DIM, False, zaCenter);
   end
   else
   begin
     if FHoverId = 'sync' then
-      FSurface.FillRoundRect(FRectSync.X, FRectSync.Y, FRectSync.W, FRectSync.H, 11, ZRGB(25, 46, 76, 235))
+      FSurface.FillRoundRect(FRectSync.X, FRectSync.Y, FRectSync.W, FRectSync.H, 11, P_SYNC_HOVER)
     else
-      FSurface.FillRoundRect(FRectSync.X, FRectSync.Y, FRectSync.W, FRectSync.H, 11, ZRGB(19, 34, 58, 225));
+      FSurface.FillRoundRect(FRectSync.X, FRectSync.Y, FRectSync.W, FRectSync.H, 11, P_SYNC_BG);
     FSurface.StrokeRoundRect(FRectSync.X, FRectSync.Y, FRectSync.W, FRectSync.H, 11,
-      ZRGB(79, 216, 255, 105), 1);
-    FSurface.Text('同步站点', FRectSync.X, FRectSync.Y + 8, FRectSync.W, 13, ZRGB(153, 232, 255), False, zaCenter);
+      P_SYNC_BORDER, 1);
+    FSurface.Text('同步站点', FRectSync.X, FRectSync.Y + 8, FRectSync.W, 13, P_SYNC_TEXT, False, zaCenter);
   end;
 
   { settings button }
   if (FHoverId = 'settings') or (FSettingIndex >= 0) then
-    FSurface.FillRoundRect(FRectSettings.X, FRectSettings.Y, FRectSettings.W, FRectSettings.H, 11, ZRGB(32, 48, 78, 235))
+    FSurface.FillRoundRect(FRectSettings.X, FRectSettings.Y, FRectSettings.W, FRectSettings.H, 11, P_CHIP_HOVER)
   else
-    FSurface.FillRoundRect(FRectSettings.X, FRectSettings.Y, FRectSettings.W, FRectSettings.H, 11, ZRGB(21, 32, 56, 205));
+    FSurface.FillRoundRect(FRectSettings.X, FRectSettings.Y, FRectSettings.W, FRectSettings.H, 11, P_CHIP_BG);
   FSurface.StrokeRoundRect(FRectSettings.X, FRectSettings.Y, FRectSettings.W, FRectSettings.H, 11,
-    ZRGB(255, 255, 255, 26), 1);
+    P_CHIP_BORDER, 1);
   { gear-like vector: ring + dot }
   TX := FRectSettings.X + FRectSettings.W / 2;
   TY := FRectSettings.Y + FRectSettings.H / 2;
@@ -2865,7 +3319,7 @@ var
   TrackX: Single;
 begin
   { card }
-  FSurface.FillRoundRect(FRectListCard.X + 2, FRectListCard.Y + 6, FRectListCard.W, FRectListCard.H, 18, ZRGB(0, 0, 0, 62));
+  FSurface.FillRoundRect(FRectListCard.X + 2, FRectListCard.Y + 6, FRectListCard.W, FRectListCard.H, 18, P_SHADOW);
   FSurface.FillRoundRectGradient(FRectListCard.X, FRectListCard.Y, FRectListCard.W, FRectListCard.H, 18, C_CARD0, C_CARD1, True);
   FSurface.StrokeRoundRect(FRectListCard.X, FRectListCard.Y, FRectListCard.W, FRectListCard.H, 18, C_CARD_BORDER, 1);
 
@@ -2876,7 +3330,7 @@ begin
   else
     CountText := Format('%d 条', [FTotal]);
   FSurface.FillRoundRect(FRectListCard.X + FRectListCard.W - 82, FRectListCard.Y + 16, 64, 24, 12,
-    ZRGB(34, 211, 238, 24));
+    ZAlpha(C_CYAN, 28));
   FSurface.Text(CountText, FRectListCard.X + FRectListCard.W - 82, FRectListCard.Y + 21, 64, 12,
     C_CYAN, True, zaCenter);
 
@@ -2915,52 +3369,107 @@ begin
     TrackX := FRectListCard.X + FRectListCard.W - 10;
     TrackY := RowsTop;
     TrackH := RowsH;
-    FSurface.FillRoundRect(TrackX, TrackY, 4, TrackH, 2, ZRGB(255, 255, 255, 14));
+    FSurface.FillRoundRect(TrackX, TrackY, 4, TrackH, 2, P_TRACK_BG);
     ThumbH := Round(TrackH * RowsH / TotalH);
     if ThumbH < 26 then
       ThumbH := 26;
     if ThumbH > TrackH then
       ThumbH := TrackH;
     FSurface.FillRoundRect(TrackX, TrackY + Round((TrackH - ThumbH) * FListScroll / Max(1, TotalH - RowsH)),
-      4, ThumbH, 2, ZRGB(125, 211, 252, 125));
+      4, ThumbH, 2, C_SCROLL_THUMB);
   end;
 end;
 
 procedure TZStudioMainForm.PaintRow(Item: TSearchItem; Idx: Integer; X, Y, W, H: Single;
   Selected, Hovered: Boolean);
 var
-  KC: TZColor;
-  HintStr: string;
-  Sub: string;
-  BadgeW, TitleW: Single;
-  HintW: Single;
+  KC, RowBG, RowBorder, TitleCol, SubCol, BadgeCol, IconCol, AccentCol: TZColor;
+  Tone: Integer;
+  DimRow: Boolean;
+  HintStr, Sub: string;
+  BadgeW, TitleW, HintW: Single;
 begin
+  Tone := RowToneFor(Item);
+  DimRow := Tone = 1;
   KC := KindColor(Item.Kind);
-  if Selected then
+  HintStr := LocalHintFor(Item);
+
+  if Tone = 0 then
   begin
-    FSurface.FillRoundRectGradient(X, Y, W, H, 12, ZRGB(26, 54, 82, 250), ZRGB(29, 41, 78, 250), False);
-    FSurface.StrokeRoundRect(X, Y, W, H, 12, ZRGB(34, 211, 238, 128), 1.2);
+    RowBG := P_ROW_READY;
+    RowBorder := P_ROW_READY_BORDER;
+    BadgeCol := C_GREEN;
   end
-  else if Hovered then
+  else if Tone = 1 then
   begin
-    FSurface.FillRoundRect(X, Y, W, H, 12, C_ROW_HOVER);
-    FSurface.StrokeRoundRect(X, Y, W, H, 12, ZRGB(255, 255, 255, 26), 1);
+    RowBG := P_ROW_DIM;
+    RowBorder := P_ROW_DIM_BORDER;
+    BadgeCol := P_BADGE_DIM;
   end
   else
   begin
-    FSurface.FillRoundRect(X, Y, W, H, 12, C_ROW);
-    FSurface.StrokeRoundRect(X, Y, W, H, 12, ZRGB(255, 255, 255, 12), 1);
+    RowBG := C_ROW;
+    RowBorder := P_CHIP_BORDER;
+    BadgeCol := StatusColorFor(HintStr);
+  end;
+
+  if Hovered and (not Selected) then
+  begin
+    if Tone = 0 then
+      RowBG := P_ROW_READY_HOVER
+    else if Tone = 1 then
+      RowBG := P_ROW_DIM_HOVER
+    else
+      RowBG := C_ROW_HOVER;
+  end;
+
+  if Selected then
+  begin
+    FSurface.FillRoundRectGradient(X, Y, W, H, 12, P_SEL_BG_A, P_SEL_BG_B, False);
+    FSurface.StrokeRoundRect(X, Y, W, H, 12, P_SEL_BORDER, 1.4);
+  end
+  else
+  begin
+    FSurface.FillRoundRect(X, Y, W, H, 12, RowBG);
+    FSurface.StrokeRoundRect(X, Y, W, H, 12, RowBorder, 1);
+  end;
+
+  if DimRow then
+  begin
+    TitleCol := P_ROW_DIM_TITLE;
+    SubCol := P_ROW_DIM_SUB;
+    IconCol := ZAlpha(KC, 145);
+    AccentCol := ZAlpha(KC, 85);
+  end
+  else
+  begin
+    TitleCol := C_TEXT;
+    SubCol := C_MUTED;
+    IconCol := KC;
+    AccentCol := KC;
   end;
 
   { left accent bar }
-  FSurface.FillRoundRect(X + 1, Y + 14, 3, H - 28, 2, KC);
+  FSurface.FillRoundRect(X + 1, Y + 14, 3, H - 28, 2, AccentCol);
 
   { icon tile }
-  FSurface.FillRoundRect(X + 14, Y + 18, 38, 38, 11, ZAlpha(KC, 36));
-  FSurface.StrokeRoundRect(X + 14, Y + 18, 38, 38, 11, ZAlpha(KC, 90), 1);
-  FSurface.Text(KindShort(Item.Kind), X + 14, Y + 27, 38, 15, KC, True, zaCenter);
+  if Tone = 0 then
+  begin
+    FSurface.FillRoundRect(X + 14, Y + 18, 38, 38, 11, ZAlpha(KC, 52));
+    FSurface.StrokeRoundRect(X + 14, Y + 18, 38, 38, 11, ZAlpha(KC, 120), 1.3);
+  end
+  else if Tone = 1 then
+  begin
+    FSurface.FillRoundRect(X + 14, Y + 18, 38, 38, 11, ZAlpha(KC, 20));
+    FSurface.StrokeRoundRect(X + 14, Y + 18, 38, 38, 11, ZAlpha(KC, 48), 1);
+  end
+  else
+  begin
+    FSurface.FillRoundRect(X + 14, Y + 18, 38, 38, 11, ZAlpha(KC, 36));
+    FSurface.StrokeRoundRect(X + 14, Y + 18, 38, 38, 11, ZAlpha(KC, 90), 1);
+  end;
+  FSurface.Text(KindShort(Item.Kind), X + 14, Y + 27, 38, 15, IconCol, True, zaCenter);
 
-  HintStr := LocalHintFor(Item);
   HintW := FSurface.TextWidth(HintStr, 12, False) + 18;
   if HintW < 44 then
     HintW := 44;
@@ -2972,15 +3481,30 @@ begin
     TitleW := 80;
 
   { title }
-  FSurface.Text(Item.Title, X + 62, Y + 12, TitleW, 16, C_TEXT, True, zaLeft, True);
+  FSurface.Text(Item.Title, X + 62, Y + 12, TitleW, 16, TitleCol, not DimRow, zaLeft, True);
   { subtitle }
   Sub := KindSubtitle(Item);
-  FSurface.Text(Sub, X + 62, Y + 40, TitleW, 13, C_MUTED, False, zaLeft, True);
+  FSurface.Text(Sub, X + 62, Y + 40, TitleW, 13, SubCol, False, zaLeft, True);
 
   { status badge }
-  FSurface.FillRoundRect(X + W - BadgeW - 12, Y + 24, BadgeW, 26, 13, ZAlpha(StatusColorFor(HintStr), 30));
-  FSurface.StrokeRoundRect(X + W - BadgeW - 12, Y + 24, BadgeW, 26, 13, ZAlpha(StatusColorFor(HintStr), 82), 1);
-  FSurface.Text(HintStr, X + W - BadgeW - 12, Y + 29, BadgeW, 12, StatusColorFor(HintStr), False, zaCenter, True);
+  if Tone = 0 then
+  begin
+    FSurface.FillRoundRect(X + W - BadgeW - 12, Y + 24, BadgeW, 26, 13, ZAlpha(BadgeCol, 46));
+    FSurface.StrokeRoundRect(X + W - BadgeW - 12, Y + 24, BadgeW, 26, 13, ZAlpha(BadgeCol, 115), 1);
+    FSurface.Text(HintStr, X + W - BadgeW - 12, Y + 29, BadgeW, 12, BadgeCol, True, zaCenter, True);
+  end
+  else if Tone = 1 then
+  begin
+    FSurface.FillRoundRect(X + W - BadgeW - 12, Y + 24, BadgeW, 26, 13, ZAlpha(BadgeCol, 16));
+    FSurface.StrokeRoundRect(X + W - BadgeW - 12, Y + 24, BadgeW, 26, 13, ZAlpha(BadgeCol, 48), 1);
+    FSurface.Text(HintStr, X + W - BadgeW - 12, Y + 29, BadgeW, 12, BadgeCol, False, zaCenter, True);
+  end
+  else
+  begin
+    FSurface.FillRoundRect(X + W - BadgeW - 12, Y + 24, BadgeW, 26, 13, ZAlpha(BadgeCol, 30));
+    FSurface.StrokeRoundRect(X + W - BadgeW - 12, Y + 24, BadgeW, 26, 13, ZAlpha(BadgeCol, 82), 1);
+    FSurface.Text(HintStr, X + W - BadgeW - 12, Y + 29, BadgeW, 12, BadgeCol, False, zaCenter, True);
+  end;
 end;
 
 procedure TZStudioMainForm.PaintDetail;
@@ -3001,13 +3525,13 @@ begin
   RY := FRectDetailCard.Y;
   RW := FRectDetailCard.W;
   RH := FRectDetailCard.H;
-  FSurface.FillRoundRect(RX + 2, RY + 6, RW, RH, 18, ZRGB(0, 0, 0, 62));
+  FSurface.FillRoundRect(RX + 2, RY + 6, RW, RH, 18, P_SHADOW);
   FSurface.FillRoundRectGradient(RX, RY, RW, RH, 18, C_CARD0, C_CARD1, True);
   FSurface.StrokeRoundRect(RX, RY, RW, RH, 18, C_CARD_BORDER, 1);
 
   if FSelected = nil then
   begin
-    FSurface.StrokeCircle(RX + RW / 2, RY + RH / 2 - 46, 24, ZRGB(255, 255, 255, 36), 2);
+    FSurface.StrokeCircle(RX + RW / 2, RY + RH / 2 - 46, 24, P_EMPTY_STROKE, 2);
     FSurface.Line(RX + RW / 2 - 8, RY + RH / 2 - 54, RX + RW / 2 - 8, RY + RH / 2 - 38, C_DIM, 2);
     FSurface.FillCircle(RX + RW / 2 - 8, RY + RH / 2 - 32, 1.4, C_DIM);
     FSurface.Text(FDetailTitle, RX + 20, RY + RH / 2 - 6, RW - 40, 19, C_TEXT, True, zaCenter);
@@ -3023,7 +3547,7 @@ begin
     HasImage := FSurface.DrawImage(FDetailImage, RX + 22, RY + 54, ImgW, ImgH, 12);
   if HasImage then
   begin
-    FSurface.StrokeRoundRect(RX + 22, RY + 54, ImgW, ImgH, 12, ZRGB(255, 255, 255, 40), 1);
+    FSurface.StrokeRoundRect(RX + 22, RY + 54, ImgW, ImgH, 12, P_IMG_BORDER, 1);
     TitleX := RX + 234;
     TitleY := RY + 48;
     TitleW := RW - 234 - 24;
@@ -3072,7 +3596,7 @@ begin
     HeroBottom := RY + 118;
     DividerY := RY + 124;
   end;
-  FSurface.Line(RX + 22, DividerY, RX + RW - 22, DividerY, ZRGB(255, 255, 255, 18), 1);
+  FSurface.Line(RX + 22, DividerY, RX + RW - 22, DividerY, P_DIVIDER, 1);
 
   { body }
   ActionTop := Round(RY + RH) - 66;
@@ -3108,7 +3632,7 @@ begin
           if CurY < BodyY + BodyH then
           begin
             FSurface.FillRoundRect(BodyX, CurY + 4, 3, 14, 1.5, C_CYAN);
-            FSurface.Text(LabelPart, BodyX + 10, CurY, BodyW - 10, 13.5, ZRGB(125, 211, 252), True, zaLeft, True);
+            FSurface.Text(LabelPart, BodyX + 10, CurY, BodyW - 10, 13.5, C_LABEL, True, zaLeft, True);
           end;
         end;
         CurY := CurY + 21;
@@ -3134,31 +3658,40 @@ begin
     FDetailScroll := ScrollMax;
   if FDetailContentH > BodyH then
   begin
-    FSurface.FillRoundRect(RX + RW - 12, BodyY, 4, BodyH, 2, ZRGB(255, 255, 255, 12));
+    FSurface.FillRoundRect(RX + RW - 12, BodyY, 4, BodyH, 2, P_DIVIDER_SOFT);
     FSurface.FillRoundRect(RX + RW - 12, BodyY + Round((BodyH - ZMaxF(24, BodyH * BodyH / FDetailContentH)) * FDetailScroll / ZMaxF(1, ScrollMax)),
-      4, ZMaxF(24, BodyH * BodyH / FDetailContentH), 2, ZRGB(125, 211, 252, 120));
+      4, ZMaxF(24, BodyH * BodyH / FDetailContentH), 2, C_SCROLL_THUMB);
   end;
 
   { action bar }
-  FSurface.Line(RX + 22, ActionTop, RX + RW - 22, ActionTop, ZRGB(255, 255, 255, 18), 1);
+  FSurface.Line(RX + 22, ActionTop, RX + RW - 22, ActionTop, P_DIVIDER, 1);
   { primary }
   if FPrimaryEnabled then
   begin
     if FHoverId = 'primary' then
       FSurface.FillRoundRectGradient(FRectPrimary.X, FRectPrimary.Y, FRectPrimary.W, FRectPrimary.H, 12,
-        ZRGB(103, 232, 249), ZRGB(139, 92, 246), False)
+        C_GRAD_A_HOVER, C_GRAD_B_HOVER, False)
     else
       FSurface.FillRoundRectGradient(FRectPrimary.X, FRectPrimary.Y, FRectPrimary.W, FRectPrimary.H, 12,
-        C_CYAN, C_VIOLET, False);
+        C_GRAD_A, C_GRAD_B, False);
     FSurface.Text(FPrimaryCaption, FRectPrimary.X, FRectPrimary.Y + 10, FRectPrimary.W, 14.5,
-      ZRGB(8, 14, 28), True, zaCenter);
+      C_ON_GRAD, True, zaCenter);
   end
   else
   begin
     FSurface.FillRoundRect(FRectPrimary.X, FRectPrimary.Y, FRectPrimary.W, FRectPrimary.H, 12,
-      ZRGB(255, 255, 255, 16));
+      P_PRIMARY_DIS_BG);
     FSurface.Text(FPrimaryCaption, FRectPrimary.X, FRectPrimary.Y + 10, FRectPrimary.W, 14.5,
-      C_DIM, False, zaCenter);
+      P_PRIMARY_DIS_TEXT, False, zaCenter);
+  end;
+
+  { run readiness hint beside the primary button }
+  if (FSelected <> nil) and (FSelected.Kind = 'demo') and (FPrimaryHint <> '') then
+  begin
+    if FPrimaryHintKind = 1 then
+      FSurface.Text(FPrimaryHint, FRectRunHint.X, FRectRunHint.Y + 12, FRectRunHint.W, 12, C_GREEN, True, zaCenter, True)
+    else
+      FSurface.Text(FPrimaryHint, FRectRunHint.X, FRectRunHint.Y + 12, FRectRunHint.W, 12, C_AMBER, True, zaCenter, True);
   end;
 
   { secondary }
@@ -3166,19 +3699,19 @@ begin
   begin
     if FHoverId = 'secondary' then
       FSurface.FillRoundRect(FRectSecondary.X, FRectSecondary.Y, FRectSecondary.W, FRectSecondary.H, 12,
-        ZRGB(33, 53, 86, 245))
+        P_SECONDARY_HOVER)
     else
       FSurface.FillRoundRect(FRectSecondary.X, FRectSecondary.Y, FRectSecondary.W, FRectSecondary.H, 12,
-        ZRGB(24, 39, 67, 235));
+        P_SECONDARY_BG);
     FSurface.StrokeRoundRect(FRectSecondary.X, FRectSecondary.Y, FRectSecondary.W, FRectSecondary.H, 12,
-      ZRGB(255, 255, 255, 40), 1);
+      P_SECONDARY_BORDER, 1);
     FSurface.Text(FSecondaryCaption, FRectSecondary.X, FRectSecondary.Y + 10, FRectSecondary.W, 13.5,
       C_TEXT, False, zaCenter);
   end
   else
   begin
     FSurface.FillRoundRect(FRectSecondary.X, FRectSecondary.Y, FRectSecondary.W, FRectSecondary.H, 12,
-      ZRGB(255, 255, 255, 10));
+      P_SECONDARY_DIS_BG);
     FSurface.Text(FSecondaryCaption, FRectSecondary.X, FRectSecondary.Y + 10, FRectSecondary.W, 13.5,
       C_DIM, False, zaCenter);
   end;
@@ -3188,32 +3721,32 @@ begin
   begin
     if FHoverId = 'openfolder' then
       FSurface.FillRoundRect(FRectOpenFolder.X, FRectOpenFolder.Y, FRectOpenFolder.W, FRectOpenFolder.H, 12,
-        ZRGB(32, 48, 78, 225))
+        P_OUTLINE_HOVER)
     else
       FSurface.FillRoundRect(FRectOpenFolder.X, FRectOpenFolder.Y, FRectOpenFolder.W, FRectOpenFolder.H, 12,
-        ZRGB(22, 36, 60, 190));
+        P_OUTLINE_BG);
     FSurface.Text(FOpenFolderCaption, FRectOpenFolder.X, FRectOpenFolder.Y + 10, FRectOpenFolder.W, 13,
       C_MUTED, False, zaCenter);
   end
   else
     FSurface.Text(FOpenFolderCaption, FRectOpenFolder.X, FRectOpenFolder.Y + 10, FRectOpenFolder.W, 13,
-      ZRGB(101, 119, 147, 120), False, zaCenter);
+      P_OUTLINE_DIS_TEXT, False, zaCenter);
 
   { open url }
   if FOpenUrlEnabled then
   begin
     if FHoverId = 'openurl' then
       FSurface.FillRoundRect(FRectOpenUrl.X, FRectOpenUrl.Y, FRectOpenUrl.W, FRectOpenUrl.H, 12,
-        ZRGB(32, 48, 78, 225))
+        P_OUTLINE_HOVER)
     else
       FSurface.FillRoundRect(FRectOpenUrl.X, FRectOpenUrl.Y, FRectOpenUrl.W, FRectOpenUrl.H, 12,
-        ZRGB(22, 36, 60, 190));
+        P_OUTLINE_BG);
     FSurface.Text(FOpenUrlCaption, FRectOpenUrl.X, FRectOpenUrl.Y + 10, FRectOpenUrl.W, 13,
       C_MUTED, False, zaCenter);
   end
   else
     FSurface.Text(FOpenUrlCaption, FRectOpenUrl.X, FRectOpenUrl.Y + 10, FRectOpenUrl.W, 13,
-      ZRGB(101, 119, 147, 120), False, zaCenter);
+      P_OUTLINE_DIS_TEXT, False, zaCenter);
   KindW := 0;
   Btm := 0;
 end;
@@ -3269,9 +3802,9 @@ begin
   Y := H - 30 - 108;
   PW := W - 40;
   PH := 92;
-  FSurface.FillRoundRect(X + 2, Y + 5, PW, PH, 16, ZRGB(0, 0, 0, 65));
-  FSurface.FillRoundRectGradient(X, Y, PW, PH, 16, ZRGB(24, 42, 74, 248), ZRGB(15, 25, 47, 248), False);
-  FSurface.StrokeRoundRect(X, Y, PW, PH, 16, ZRGB(34, 211, 238, 95), 1.2);
+  FSurface.FillRoundRect(X + 2, Y + 5, PW, PH, 16, P_TASK_SHADOW);
+  FSurface.FillRoundRectGradient(X, Y, PW, PH, 16, P_TASK_BG1, P_TASK_BG2, False);
+  FSurface.StrokeRoundRect(X, Y, PW, PH, 16, P_TASK_BORDER, 1.2);
 
   if FTaskKind = 'model-download' then
     KC := C_VIOLET
@@ -3304,21 +3837,21 @@ begin
   if FTaskCancelPending then
   begin
     FSurface.FillRoundRect(FRectTaskCancel.X, FRectTaskCancel.Y, FRectTaskCancel.W, FRectTaskCancel.H, 8,
-      ZRGB(255, 255, 255, 14));
+      P_TASK_CANCEL_PENDING);
     FSurface.Text('取消中', FRectTaskCancel.X, FRectTaskCancel.Y + 6, FRectTaskCancel.W, 12.5, C_DIM, False, zaCenter);
   end
   else
   begin
     if FHoverId = 'taskcancel' then
       FSurface.FillRoundRect(FRectTaskCancel.X, FRectTaskCancel.Y, FRectTaskCancel.W, FRectTaskCancel.H, 8,
-        ZRGB(120, 40, 52, 200))
+        P_TASK_CANCEL_HOVER)
     else
       FSurface.FillRoundRect(FRectTaskCancel.X, FRectTaskCancel.Y, FRectTaskCancel.W, FRectTaskCancel.H, 8,
-        ZRGB(64, 35, 48, 170));
+        P_TASK_CANCEL_BG);
     FSurface.StrokeRoundRect(FRectTaskCancel.X, FRectTaskCancel.Y, FRectTaskCancel.W, FRectTaskCancel.H, 8,
-      ZRGB(248, 113, 113, 90), 1);
+      P_TASK_CANCEL_BORDER, 1);
     FSurface.Text('取消', FRectTaskCancel.X, FRectTaskCancel.Y + 6, FRectTaskCancel.W, 12.5,
-      ZRGB(252, 165, 165), False, zaCenter);
+      P_TASK_CANCEL_TEXT, False, zaCenter);
   end;
 
   { progress bar }
@@ -3326,7 +3859,7 @@ begin
   TrackY := Y + 74;
   TrackW := PW - 78 - 20;
   TrackH := 7;
-  FSurface.FillRoundRect(TrackX, TrackY, TrackW, TrackH, 3.5, ZRGB(255, 255, 255, 20));
+  FSurface.FillRoundRect(TrackX, TrackY, TrackW, TrackH, 3.5, P_TASK_TRACK);
   if FTaskPercent > 0 then
   begin
     FillW := TrackW * Min(100, FTaskPercent) / 100;
@@ -3343,7 +3876,7 @@ begin
     if SheenX >= TrackX then
     begin
       FSurface.PushClipRound(TrackX, TrackY, FillW, TrackH, 3.5);
-      FSurface.FillGradientRect(SheenX, TrackY, SheenW, TrackH, ZRGB(255, 255, 255, 0), ZRGB(255, 255, 255, 60), False);
+      FSurface.FillGradientRect(SheenX, TrackY, SheenW, TrackH, ZAlpha(TZColor($FFFFFFFF), 0), P_SHEEN_END, False);
       FSurface.ResetClip;
     end;
   end
@@ -3365,8 +3898,8 @@ var
   LeftText, RightText: string;
 begin
   Y := H - 30;
-  FSurface.FillRect(0, Y, W, 30, ZRGB(6, 10, 20, 235));
-  FSurface.Line(0, Y, W, Y, ZRGB(255, 255, 255, 14), 1);
+  FSurface.FillRect(0, Y, W, 30, P_STATUS_BG);
+  FSurface.Line(0, Y, W, Y, P_STATUS_LINE, 1);
   FSurface.FillCircle(21, Y + 15, 3.5, C_GREEN);
   if FBusy then
     LeftText := '后台任务运行中 · 界面保持可操作'
@@ -3377,7 +3910,7 @@ begin
   if FLastActivity <> '' then
     LeftText := LeftText + '  ·  ' + ShortenForDisplay(FLastActivity, 70);
   FSurface.Text(LeftText, 32, Y + 7, W - 330, 12, C_MUTED, False, zaLeft, True);
-  RightText := '主入口 zpascal.net  ·  Z-Studio 2.3';
+  RightText := '主入口 zpascal.net  ·  Z-Studio 2.4';
   FSurface.Text(RightText, W - 310, Y + 7, 292, 12, C_DIM, False, zaRight);
 end;
 
@@ -3388,10 +3921,10 @@ var
   LabelText: string;
   Sel, Hov: Boolean;
 begin
-  FSurface.FillRoundRect(FRectPopup.X + 2, FRectPopup.Y + 4, FRectPopup.W, FRectPopup.H, 12, ZRGB(0, 0, 0, 90));
+  FSurface.FillRoundRect(FRectPopup.X + 2, FRectPopup.Y + 4, FRectPopup.W, FRectPopup.H, 12, P_POPUP_SHADOW);
   FSurface.FillRoundRectGradient(FRectPopup.X, FRectPopup.Y, FRectPopup.W, FRectPopup.H, 12,
-    ZRGB(20, 32, 56, 252), ZRGB(13, 21, 40, 252), True);
-  FSurface.StrokeRoundRect(FRectPopup.X, FRectPopup.Y, FRectPopup.W, FRectPopup.H, 12, ZRGB(125, 211, 252, 90), 1);
+    P_POPUP_BG1, P_POPUP_BG2, True);
+  FSurface.StrokeRoundRect(FRectPopup.X, FRectPopup.Y, FRectPopup.W, FRectPopup.H, 12, P_POPUP_BORDER, 1);
   FSurface.PushClipRect(FRectPopup.X + 6, FRectPopup.Y + 6, FRectPopup.W - 12, FRectPopup.H - 12);
   VisibleCount := FPopupVisibleRows;
   for I := 0 to VisibleCount - 1 do
@@ -3402,9 +3935,9 @@ begin
     Sel := FPopupScroll + I = FCategoryIndex;
     Hov := FHoverId = 'popup:' + IntToStr(FPopupScroll + I);
     if Sel then
-      FSurface.FillRoundRect(FRectPopup.X + 6, ItemY, FRectPopup.W - 12, 32, 8, ZRGB(34, 211, 238, 34))
+      FSurface.FillRoundRect(FRectPopup.X + 6, ItemY, FRectPopup.W - 12, 32, 8, P_POPUP_SEL)
     else if Hov then
-      FSurface.FillRoundRect(FRectPopup.X + 6, ItemY, FRectPopup.W - 12, 32, 8, ZRGB(255, 255, 255, 16));
+      FSurface.FillRoundRect(FRectPopup.X + 6, ItemY, FRectPopup.W - 12, 32, 8, P_POPUP_HOVER);
     if FPopupScroll + I = 0 then
       LabelText := '全部分类'
     else
@@ -3426,7 +3959,7 @@ begin
   { small scrollbar thumb }
   if FCategories.Count + 1 > VisibleCount then
     FSurface.FillRoundRect(FRectPopup.X + FRectPopup.W - 7, FRectPopup.Y + 10 + (FRectPopup.H - 20) * FPopupScroll / (FCategories.Count + 1),
-      3, 26, 1.5, ZRGB(125, 211, 252, 100));
+      3, 26, 1.5, C_SCROLL_THUMB);
 end;
 
 procedure TZStudioMainForm.PaintSettings(W, H: Integer);
@@ -3439,18 +3972,18 @@ var
   CaretX: Single;
   DotCol: TZColor;
 begin
-  FSurface.FillRect(0, 0, W, H, ZRGB(3, 6, 14, 175));
+  FSurface.FillRect(0, 0, W, H, P_OVERLAY);
   RX := FRectSettingsCard.X;
   RY := FRectSettingsCard.Y;
   RW := FRectSettingsCard.W;
   RH := FRectSettingsCard.H;
-  FSurface.FillRoundRect(RX + 4, RY + 10, RW, RH, 20, ZRGB(0, 0, 0, 90));
-  FSurface.FillRoundRectGradient(RX, RY, RW, RH, 20, ZRGB(18, 30, 54, 253), ZRGB(10, 18, 34, 253), True);
-  FSurface.StrokeRoundRect(RX, RY, RW, RH, 20, ZRGB(125, 211, 252, 95), 1.2);
+  FSurface.FillRoundRect(RX + 4, RY + 10, RW, RH, 20, P_SETTINGS_SHADOW);
+  FSurface.FillRoundRectGradient(RX, RY, RW, RH, 20, P_SETTINGS_BG1, P_SETTINGS_BG2, True);
+  FSurface.StrokeRoundRect(RX, RY, RW, RH, 20, P_SETTINGS_BORDER, 1.2);
 
   FSurface.Text('设置', RX + 28, RY + 18, 0, 22, C_TEXT, True);
   FSurface.Text('本机路径与运行环境 · 保存后立即生效', RX + 28, RY + 50, RW - 56, 13, C_MUTED);
-  FSurface.Line(RX + 28, RY + 76, RX + RW - 28, RY + 76, ZRGB(255, 255, 255, 18), 1);
+  FSurface.Line(RX + 28, RY + 76, RX + RW - 28, RY + 76, P_DIVIDER, 1);
 
   for I := 0 to 6 do
   begin
@@ -3458,11 +3991,11 @@ begin
     IsFocused := FActiveEdit = 2 + I;
     FSurface.Text(SettingLabel(I), Field.X, Field.Y - 21, Field.W, 13, C_MUTED, IsFocused);
     if IsFocused then
-      FSurface.FillRoundRect(Field.X, Field.Y, Field.W, Field.H, 9, ZRGB(21, 37, 64, 250))
+      FSurface.FillRoundRect(Field.X, Field.Y, Field.W, Field.H, 9, P_FIELD_FOCUS_BG)
     else
-      FSurface.FillRoundRect(Field.X, Field.Y, Field.W, Field.H, 9, ZRGB(13, 23, 42, 245));
+      FSurface.FillRoundRect(Field.X, Field.Y, Field.W, Field.H, 9, P_FIELD_BG);
     FSurface.StrokeRoundRect(Field.X, Field.Y, Field.W, Field.H, 9,
-      IfThenZ(IsFocused, ZRGB(34, 211, 238, 180), ZRGB(255, 255, 255, 24)), IfThenF(IsFocused, 1.4, 1));
+      IfThenZ(IsFocused, P_FIELD_FOCUS_BORDER, P_FIELD_BORDER), IfThenF(IsFocused, 1.4, 1));
 
     Val := SettingDisplayValue(I);
     if Val = '' then
@@ -3488,21 +4021,21 @@ begin
     { browse button }
     if FHoverId = 'setbrowse:' + IntToStr(I) then
       FSurface.FillRoundRect(FRectSettingsBrowse[I].X, FRectSettingsBrowse[I].Y, FRectSettingsBrowse[I].W, FRectSettingsBrowse[I].H, 9,
-        ZRGB(35, 55, 90, 240))
+        P_BROWSE_HOVER)
     else
       FSurface.FillRoundRect(FRectSettingsBrowse[I].X, FRectSettingsBrowse[I].Y, FRectSettingsBrowse[I].W, FRectSettingsBrowse[I].H, 9,
-        ZRGB(24, 40, 68, 235));
+        P_BROWSE_BG);
     FSurface.StrokeRoundRect(FRectSettingsBrowse[I].X, FRectSettingsBrowse[I].Y, FRectSettingsBrowse[I].W, FRectSettingsBrowse[I].H, 9,
-      ZRGB(255, 255, 255, 30), 1);
+      P_BROWSE_BORDER, 1);
     FSurface.Text('浏览', FRectSettingsBrowse[I].X, FRectSettingsBrowse[I].Y + 9, FRectSettingsBrowse[I].W, 13,
       C_TEXT, False, zaCenter);
   end;
 
   { environment diagnostics panel }
   EnvPanel := R(RX + 28, RY + 468, RW - 56, 112);
-  FSurface.FillRoundRect(EnvPanel.X, EnvPanel.Y, EnvPanel.W, EnvPanel.H, 12, ZRGB(10, 20, 38, 245));
+  FSurface.FillRoundRect(EnvPanel.X, EnvPanel.Y, EnvPanel.W, EnvPanel.H, 12, P_ENV_BG);
   FSurface.StrokeRoundRect(EnvPanel.X, EnvPanel.Y, EnvPanel.W, EnvPanel.H, 12,
-    IfThenZ(FHoverId = 'setprepare', ZRGB(34, 211, 238, 150), ZRGB(125, 211, 252, 44)), 1);
+    IfThenZ(FHoverId = 'setprepare', P_ENV_BORDER_HOVER, P_ENV_BORDER), 1);
 
   TextW := EnvPanel.W - 14 - FRectSettingsPrepare.W - 18;
   if TextW < 200 then
@@ -3567,35 +4100,35 @@ begin
   { prepare model env button }
   if FHoverId = 'setprepare' then
     FSurface.FillRoundRect(FRectSettingsPrepare.X, FRectSettingsPrepare.Y, FRectSettingsPrepare.W, FRectSettingsPrepare.H, 10,
-      ZRGB(34, 211, 238, 58))
+      P_PREP_HOVER)
   else
     FSurface.FillRoundRect(FRectSettingsPrepare.X, FRectSettingsPrepare.Y, FRectSettingsPrepare.W, FRectSettingsPrepare.H, 10,
-      ZRGB(20, 42, 76, 240));
+      P_PREP_BG);
   FSurface.StrokeRoundRect(FRectSettingsPrepare.X, FRectSettingsPrepare.Y, FRectSettingsPrepare.W, FRectSettingsPrepare.H, 10,
-    ZRGB(34, 211, 238, 140), 1);
+    P_PREP_BORDER, 1);
   FSurface.Text('准备模型环境', FRectSettingsPrepare.X, FRectSettingsPrepare.Y + 9, FRectSettingsPrepare.W, 13,
     C_TEXT, False, zaCenter);
 
   { footer buttons }
   if FHoverId = 'setcancel' then
     FSurface.FillRoundRect(FRectSettingsCancel.X, FRectSettingsCancel.Y, FRectSettingsCancel.W, FRectSettingsCancel.H, 10,
-      ZRGB(255, 255, 255, 22))
+      P_SETCANCEL_HOVER)
   else
     FSurface.FillRoundRect(FRectSettingsCancel.X, FRectSettingsCancel.Y, FRectSettingsCancel.W, FRectSettingsCancel.H, 10,
-      ZRGB(255, 255, 255, 10));
+      P_SETCANCEL_BG);
   FSurface.StrokeRoundRect(FRectSettingsCancel.X, FRectSettingsCancel.Y, FRectSettingsCancel.W, FRectSettingsCancel.H, 10,
-    ZRGB(255, 255, 255, 30), 1);
+    P_SETCANCEL_BORDER, 1);
   FSurface.Text('取消', FRectSettingsCancel.X, FRectSettingsCancel.Y + 9, FRectSettingsCancel.W, 14,
     C_MUTED, False, zaCenter);
 
   if FHoverId = 'setsave' then
     FSurface.FillRoundRectGradient(FRectSettingsSave.X, FRectSettingsSave.Y, FRectSettingsSave.W, FRectSettingsSave.H, 10,
-      ZRGB(103, 232, 249), ZRGB(139, 92, 246), False)
+      C_GRAD_A_HOVER, C_GRAD_B_HOVER, False)
   else
     FSurface.FillRoundRectGradient(FRectSettingsSave.X, FRectSettingsSave.Y, FRectSettingsSave.W, FRectSettingsSave.H, 10,
-      C_CYAN, C_VIOLET, False);
+      C_GRAD_A, C_GRAD_B, False);
   FSurface.Text('保存设置', FRectSettingsSave.X, FRectSettingsSave.Y + 9, FRectSettingsSave.W, 14,
-    ZRGB(8, 14, 28), True, zaCenter);
+    C_ON_GRAD, True, zaCenter);
 end;
 
 procedure TZStudioMainForm.PaintToast(W, H: Integer);
@@ -3623,8 +4156,8 @@ begin
     Col := C_RED
   else
     Col := C_CYAN;
-  FSurface.FillRoundRect(X + 2, Y + 4, TW, TH, 12, ZRGB(0, 0, 0, 80));
-  FSurface.FillRoundRectGradient(X, Y, TW, TH, 12, ZRGB(18, 28, 48, 250), ZRGB(12, 20, 36, 250), False);
+  FSurface.FillRoundRect(X + 2, Y + 4, TW, TH, 12, P_TOAST_SHADOW);
+  FSurface.FillRoundRectGradient(X, Y, TW, TH, 12, P_TOAST_BG1, P_TOAST_BG2, False);
   FSurface.StrokeRoundRect(X, Y, TW, TH, 12, ZAlpha(Col, 110), 1);
   FSurface.FillCircle(X + 18, Y + TH / 2, 4.5, Col);
   if FToastKind = 1 then
@@ -3782,6 +4315,11 @@ begin
         ShowSelected;
         EnsureSelectedVisible;
         FSmokeDetailOpened := (FSelected <> nil) and (FSelected.Kind = 'demo') and (Length(FDetailText) > 50);
+        FSmokeRunHintOk := (FSelected <> nil) and (FSelected.Kind = 'demo') and
+          (FPrimaryCaption = '一键运行') and (FPrimaryHint <> '') and
+          ((FPrimaryHintKind = 1) or (FPrimaryHintKind = 2));
+        if not FSmokeRunHintOk then
+          FSmokeErrors.Add('demo run hint missing');
       end
       else
         FSmokeErrors.Add('curated demo not found in default list');
@@ -3917,6 +4455,45 @@ begin
     end
     else if FSmokeStep = 8 then
     begin
+      FLoading := True;
+      try
+        FSearchText := '';
+        FSearchCaret := 0;
+        FKindIndex := 0;
+        RebuildCategories('');
+      finally
+        FLoading := False;
+      end;
+      ApplySearch;
+      SelectByKindId('demo', 'chart-overview', Found);
+      if not Found then
+        SelectByKindId('demo', 'tts-studio', Found);
+      if Found then
+      begin
+        ShowSelected;
+        EnsureSelectedVisible;
+      end;
+      SetThemeLight(True, False);
+      FSmokeThemeToggled := GThemeLight;
+      if not FSmokeThemeToggled then
+        FSmokeErrors.Add('light theme not applied');
+      SettleUI;
+      if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_light.png') then
+        FSmokeErrors.Add('light screenshot failed');
+      FSmokeStep := 9;
+    end
+    else if FSmokeStep = 9 then
+    begin
+      OpenSettings;
+      FActiveEdit := 0;
+      SettleUI;
+      if (FSmokeShotDir <> '') and not CaptureWindowToFile(Handle, ShotDir + 'zstudio_settings_light.png') then
+        FSmokeErrors.Add('light settings screenshot failed');
+      CloseSettings;
+      FSmokeStep := 10;
+    end
+    else if FSmokeStep = 10 then
+    begin
       tmrAuto.Enabled := False;
       WriteSmokeResult;
       Application.Terminate;
@@ -3952,6 +4529,8 @@ begin
     Obj.Add('site_project_opened', FSmokeProjectOpened);
     Obj.Add('site_update_opened', FSmokeUpdateOpened);
     Obj.Add('settings_opened', FSmokeSettingsOpened);
+    Obj.Add('theme_toggled', FSmokeThemeToggled);
+    Obj.Add('run_hint_ok', FSmokeRunHintOk);
     ErrArr := TJSONArray.Create;
     for I := 0 to FSmokeErrors.Count - 1 do
       ErrArr.Add(StrToU8(FSmokeErrors[I]));
