@@ -122,6 +122,10 @@
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
+                <Filename Value="zstudio.cli.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
                 <Filename Value="zstudio.theme.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>

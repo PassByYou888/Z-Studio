@@ -28,10 +28,29 @@ project ZStudio begin
            'src\zstudio.online.pas',
            'src\zstudio.share.pas',
            'src\zstudio.projects.pas',
+           'src\zstudio.cli.pas',
            'src\zstudio.theme.pas',
            'src\zstudio.settingsform.pas',
            'src\zstudio.projectwizard.pas',
            'src\zstudio.depsform.pas',
            'src\zstudio.imageviewer.pas',
            'src\zstudio.main.pas';
+end
+
+project ZStudioCli begin
+  kind    = console;
+  apptype = console;
+  requires = 'LazUtils';
+  source  = 'src\zstudio-cli.lpr';
+  output  = 'bin';
+  intdir  = 'Temp\dcu\ZStudioCli';
+  unit    = 'src\zstudio.util.pas',
+            'src\zstudio.db.pas',
+            'src\zstudio.config.pas',
+            'src\zstudio.env.pas',
+            'src\zstudio.store.pas',
+            'src\zstudio.engine.pas',
+            'src\zstudio.online.pas',
+            'src\zstudio.projects.pas',
+            'src\zstudio.cli.pas';
 end
