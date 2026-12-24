@@ -24,7 +24,7 @@ import sys
 from datetime import date
 from pathlib import Path
 
-TODAY = "2026-12-23"
+TODAY = "2026-12-24"
 
 OWN_REPOS = [
     "Z-CVTool", "zVision", "Z-Chart", "Z-NLP", "zNetV2", "zAnalysis", "Z-MQTT",
@@ -634,7 +634,22 @@ def map_model(name: str) -> tuple[str, str]:
             project = "zTTS-CosyVoice2"
         else:
             project = "TTS-LF"
-    if low.startswith("laya"):
+    if low.startswith("qwen3-4b-instruct") or low.startswith("nomic-embed"):
+        task = "语言大模型" if low.startswith("qwen3-4b-instruct") else "文本向量"
+        project = "LingoFuse-pasAgent-v3"
+    elif low.startswith("qwen3.5-9b") or low.startswith("qwen3-vl") or low.startswith("qwen2.5-vl"):
+        task = "视觉语言大模型"
+        project = "Z-AgentHub"
+    elif low.startswith("bge-m3"):
+        task = "文本向量"
+        project = "Z-AgentHub"
+    elif low.startswith("paddleocr") or low.startswith("deepseek-ocr"):
+        task = "图像文字识别"
+        project = "zOCR"
+    elif low.startswith("nllb"):
+        task = "机器翻译"
+        project = "CTranslate2-LF"
+    elif low.startswith("laya"):
         task = "决策模型"
         project = "LayaForPascal"
     elif low.startswith("sam3"):

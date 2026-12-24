@@ -8,7 +8,7 @@
     "summary": "用统一搜索、类型筛选和分类筛选，从 Demo、仓库、模型与知识四类资产中找到可运行入口。",
     "body": "Z-Studio 是 Z 系开源项目的本地体验启动器。顶部搜索框同时检索演示、仓库、模型和知识条目；类型下拉框可以只看 Demo、只看仓库、只看 ModelScope 模型或只看知识；分类下拉框按技术方向过滤。\n\n选中任意条目后，右侧显示元数据、依赖和边界，底部按钮执行当前条目的主操作：Demo 是一键运行，仓库是一键下载，模型是一键下载，知识是阅读全文。第一次使用建议先用 Demo 类型浏览标为“已实跑”的精选条目。\n\n公开数据库只保存仓库地址、相对路径提示与公开说明，不包含任何本机绝对路径。本机目录通过设置窗口、环境变量或命令行参数指定。",
     "keywords": "Z-Studio 使用 搜索 分类 筛选 一键运行 Demo 仓库 模型 知识",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "从需求找能力：Z-Studio 使用路径 入门 用统一搜索、类型筛选和分类筛选，从 Demo、仓库、模型与知识四类资产中找到可运行入口。 Z-Studio 是 Z 系开源项目的本地体验启动器。顶部搜索框同时检索演示、仓库、模型和知识条目；类型下拉框可以只看 Demo、只看仓库、只看 ModelScope 模型或只看知识；分类下拉框按技术方向过滤。\n\n选中任意条目后，右侧显示元数据、依赖和边界，底部按钮执行当前条目的主操作：Demo 是一键运行，仓库是一键下载，模型是一键下载，知识是阅读全文。第一次使用建议先用 Demo 类型浏览标为“已实跑”的精选条目。\n\n公开数据库只保存仓库地址、相对路径提示与公开说明，不包含任何本机绝对路径。本机目录通过设置窗口、环境变量或命令行参数指定。 Z-Studio 使用 搜索 分类 筛选 一键运行 Demo 仓库 模型 知识 知识 指南"
   },
@@ -21,7 +21,7 @@
     "summary": "Z-Studio 如何在本地 Demo 根目录、已下载仓库和自动构建之间定位并启动演示程序。",
     "body": "启动 Demo 时，Z-Studio 按以下顺序解析可执行文件：先在本机 Demo 根目录按登记的相对路径查找；再在已下载仓库目录中按相对路径和可执行文件名递归查找。\n\n如果可执行文件不存在，一键运行会先确保仓库已经下载到安装目录，然后再次查找；若仓库包含 pmmake.pms 且本机可用 pmmake，则自动执行 Release 构建后再查找。构建仍找不到目标程序时，界面会给出明确的日志和下一步命令，不会假装启动成功。\n\n部分 AI Demo 依赖本地服务（TTS、ASR、Caption）。Z-Studio 负责定位并启动桌面 Demo，不自动拉起用户自己的模型服务进程；模型权重可由模型页一键下载。",
     "keywords": "本地体验 下载 仓库 定位 可执行文件 启动 Demo pmmake 构建 依赖 服务",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "本地体验流程：下载仓库 → 定位程序 → 启动 Demo 使用指南 Z-Studio 如何在本地 Demo 根目录、已下载仓库和自动构建之间定位并启动演示程序。 启动 Demo 时，Z-Studio 按以下顺序解析可执行文件：先在本机 Demo 根目录按登记的相对路径查找；再在已下载仓库目录中按相对路径和可执行文件名递归查找。\n\n如果可执行文件不存在，一键运行会先确保仓库已经下载到安装目录，然后再次查找；若仓库包含 pmmake.pms 且本机可用 pmmake，则自动执行 Release 构建后再查找。构建仍找不到目标程序时，界面会给出明确的日志和下一步命令，不会假装启动成功。\n\n部分 AI Demo 依赖本地服务（TTS、ASR、Caption）。Z-Studio 负责定位并启动桌面 Demo，不自动拉起用户自己的模型服务进程；模型权重可由模型页一键下载。 本地体验 下载 仓库 定位 可执行文件 启动 Demo pmmake 构建 依赖 服务 知识 指南"
   },
@@ -34,7 +34,7 @@
     "summary": "模型页展示 PassByYou888 名下公开与私有模型仓，主操作调用 ModelScope CLI 下载到本机模型目录。",
     "body": "模型条目来自 ModelScope 个人主页 PassByYou888。每条记录包含仓库 ID、可见性、任务方向、关联项目、许可、下载量与点赞数。\n\n点击模型的一键下载后，Z-Studio 调用 modelscope download --model <owner/name> --local-dir <目录>，把整个模型仓快照拉取到本机模型根目录下的同名文件夹。需要先安装 ModelScope CLI 并保证 modelscope 命令在 PATH 中；私有仓还需要先在本机完成 ModelScope 登录。\n\n如果只要验证链路或只缺某个文件，可在命令行的模型下载命令里加 --include 参数，例如 --include README.md，只下载匹配的文件。",
     "keywords": "ModelScope 模型 下载 modelscope download 权重 本地 目录 私有仓 CLI",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "通过 ModelScope 下载模型到本机 模型 模型页展示 PassByYou888 名下公开与私有模型仓，主操作调用 ModelScope CLI 下载到本机模型目录。 模型条目来自 ModelScope 个人主页 PassByYou888。每条记录包含仓库 ID、可见性、任务方向、关联项目、许可、下载量与点赞数。\n\n点击模型的一键下载后，Z-Studio 调用 modelscope download --model <owner/name> --local-dir <目录>，把整个模型仓快照拉取到本机模型根目录下的同名文件夹。需要先安装 ModelScope CLI 并保证 modelscope 命令在 PATH 中；私有仓还需要先在本机完成 ModelScope 登录。\n\n如果只要验证链路或只缺某个文件，可在命令行的模型下载命令里加 --include 参数，例如 --include README.md，只下载匹配的文件。 ModelScope 模型 下载 modelscope download 权重 本地 目录 私有仓 CLI 知识 指南"
   },
@@ -47,7 +47,7 @@
     "summary": "TTS-LF 多引擎工作台与 zTTS-Kokoro、zTTS-MeloTTS、zTTS-CosyVoice2 单后端项目的分工。",
     "body": "TTS-LF 是本地多引擎文字转语音总入口，提供统一 LingoFuse 服务、Pascal 客户端、Voice Studio 桌面演示与批量脚本；模型与引擎变体通过 ModelScope 托管。\n\nzTTS 系列按后端拆分：zTTS-Kokoro 使用 Kokoro-82M ONNX，适合轻量 CPU 路径；zTTS-CosyVoice2 使用 PyTorch 后端并支持零样本参考克隆；zTTS-MeloTTS 提供 MeloTTS 后端。每个项目都有独立模型下载器与 Pascal CLI，部分后端提供 WebUI 与文件批处理。\n\n先看 Demo 的截图与依赖，再在模型页下载对应权重。TTS Demo 需要先启动项目自带的本地 TTS 服务。",
     "keywords": "TTS 文字转语音 语音合成 TTS-LF zTTS Kokoro MeloTTS CosyVoice2 模型 引擎",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "文字转语音（TTS）技术路线 AI 应用 TTS-LF 多引擎工作台与 zTTS-Kokoro、zTTS-MeloTTS、zTTS-CosyVoice2 单后端项目的分工。 TTS-LF 是本地多引擎文字转语音总入口，提供统一 LingoFuse 服务、Pascal 客户端、Voice Studio 桌面演示与批量脚本；模型与引擎变体通过 ModelScope 托管。\n\nzTTS 系列按后端拆分：zTTS-Kokoro 使用 Kokoro-82M ONNX，适合轻量 CPU 路径；zTTS-CosyVoice2 使用 PyTorch 后端并支持零样本参考克隆；zTTS-MeloTTS 提供 MeloTTS 后端。每个项目都有独立模型下载器与 Pascal CLI，部分后端提供 WebUI 与文件批处理。\n\n先看 Demo 的截图与依赖，再在模型页下载对应权重。TTS Demo 需要先启动项目自带的本地 TTS 服务。 TTS 文字转语音 语音合成 TTS-LF zTTS Kokoro MeloTTS CosyVoice2 模型 引擎 知识 指南"
   },
@@ -60,7 +60,7 @@
     "summary": "zASR 系列覆盖 SenseVoice、Whisper、WhisperCPP、sherpa-onnx、Vosk、Qwen3-ASR 与 FireRedASR2。",
     "body": "zASR 系列按模型后端拆分，每个仓库保持独立的模型下载、服务、Pascal 客户端与验收边界。zASR-SenseVoice 是入门项目，提供 10 项自检与 LCL 界面；zASR-sherpa-onnx 走 CPU int8 路径；zASR-vosk-api 体积小、适合轻量中文识别；zASR-Whisper 与 zASR-WhisperCPP 覆盖 Whisper 后端；zASR-Qwen3-ASR 与 zASR-FireRedASR2 面向更高精度的中文场景。\n\nzASR-zh-context 为多个后端提供上下文与热词透传。所有模型权重托管在 ModelScope 的 PassByYou888 仓库下。\n\nASR Demo 启动前需要对应项目的本地服务；CPU / GPU 性能、CER / WER 与 RTF 以各仓库验收记录为准。",
     "keywords": "ASR 语音转文字 语音识别 zASR SenseVoice Whisper WhisperCPP sherpa-onnx Vosk Qwen3 FireRed 模型",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "语音转文字（ASR）技术路线 AI 应用 zASR 系列覆盖 SenseVoice、Whisper、WhisperCPP、sherpa-onnx、Vosk、Qwen3-ASR 与 FireRedASR2。 zASR 系列按模型后端拆分，每个仓库保持独立的模型下载、服务、Pascal 客户端与验收边界。zASR-SenseVoice 是入门项目，提供 10 项自检与 LCL 界面；zASR-sherpa-onnx 走 CPU int8 路径；zASR-vosk-api 体积小、适合轻量中文识别；zASR-Whisper 与 zASR-WhisperCPP 覆盖 Whisper 后端；zASR-Qwen3-ASR 与 zASR-FireRedASR2 面向更高精度的中文场景。\n\nzASR-zh-context 为多个后端提供上下文与热词透传。所有模型权重托管在 ModelScope 的 PassByYou888 仓库下。\n\nASR Demo 启动前需要对应项目的本地服务；CPU / GPU 性能、CER / WER 与 RTF 以各仓库验收记录为准。 ASR 语音转文字 语音识别 zASR SenseVoice Whisper WhisperCPP sherpa-onnx Vosk Qwen3 FireRed 模型 知识 指南"
   },
@@ -73,7 +73,7 @@
     "summary": "zCaption-LF 通过 LingoFuse ipc:caption 服务接入 Pascal，支持 6 个图像描述模型与中文 OFA-CN。",
     "body": "zCaption-LF 把图像语义描述能力接到本地桌面：Python 服务加载模型，经 LingoFuse 命名管道或共享内存 IPC 提供给 Pascal 客户端；仓库包含 CLI、Studio 与 Compare 三个 Demo。\n\n公开托管的图像描述模型包括 Florence-2、BLIP、GIT 与 OFA-CN 中文系列，模型页按任务标注“图像描述”。使用 Studio 前先启动项目提供的 Caption 服务，并确保对应模型已下载到服务配置的目录。\n\n边界：描述结果是自然语言句子，不等同于 OCR 文本提取，也不替代目标检测框；具体模型许可见各仓库与模型卡。",
     "keywords": "图像描述 图像语义描述 Caption zCaption Florence BLIP GIT OFA 中文 模型 LingoFuse",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "图像语义描述：zCaption-LF AI 应用 zCaption-LF 通过 LingoFuse ipc:caption 服务接入 Pascal，支持 6 个图像描述模型与中文 OFA-CN。 zCaption-LF 把图像语义描述能力接到本地桌面：Python 服务加载模型，经 LingoFuse 命名管道或共享内存 IPC 提供给 Pascal 客户端；仓库包含 CLI、Studio 与 Compare 三个 Demo。\n\n公开托管的图像描述模型包括 Florence-2、BLIP、GIT 与 OFA-CN 中文系列，模型页按任务标注“图像描述”。使用 Studio 前先启动项目提供的 Caption 服务，并确保对应模型已下载到服务配置的目录。\n\n边界：描述结果是自然语言句子，不等同于 OCR 文本提取，也不替代目标检测框；具体模型许可见各仓库与模型卡。 图像描述 图像语义描述 Caption zCaption Florence BLIP GIT OFA 中文 模型 LingoFuse 知识 指南"
   },
@@ -86,7 +86,7 @@
     "summary": "zVision、Z-Raster、Z-Chart、Z-CVTool 与 zAnalysis 的能力分工和代表 Demo。",
     "body": "zVision 是独立 Object Pascal 视觉库，覆盖光栅、编解码、AGG、DrawEngine / Chart / UI、CVTool、H.264 / H.265 与 FFmpeg 绑定；Z-Raster 是独立光栅与渲染栈；Z-Chart 专注图表与脚本图表；Z-CVTool 提供 60 个图像处理与计算机视觉单元、78 台实验台；zAnalysis 覆盖数据分析、渲染、统计学习、行业套件与机器视觉测量。\n\n如果要在桌面程序里直接画图表，从 Z-Chart 的 Overview Demo 开始；要验证工业视觉测量与分割，从 zAnalysis 的 Vision Gauge Demo 开始；要批量找图像处理实验台，浏览 Z-CVTool 的 Demo 记录。\n\nDemo 目录里的每个可执行程序都是独立条目，按仓库归类，可直接搜索名称或分类。",
     "keywords": "视觉 图表 工业分析 zVision Z-Raster Z-Chart Z-CVTool zAnalysis 机器视觉 图表 渲染",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "视觉、图表与工业分析路线 视觉与图形 zVision、Z-Raster、Z-Chart、Z-CVTool 与 zAnalysis 的能力分工和代表 Demo。 zVision 是独立 Object Pascal 视觉库，覆盖光栅、编解码、AGG、DrawEngine / Chart / UI、CVTool、H.264 / H.265 与 FFmpeg 绑定；Z-Raster 是独立光栅与渲染栈；Z-Chart 专注图表与脚本图表；Z-CVTool 提供 60 个图像处理与计算机视觉单元、78 台实验台；zAnalysis 覆盖数据分析、渲染、统计学习、行业套件与机器视觉测量。\n\n如果要在桌面程序里直接画图表，从 Z-Chart 的 Overview Demo 开始；要验证工业视觉测量与分割，从 zAnalysis 的 Vision Gauge Demo 开始；要批量找图像处理实验台，浏览 Z-CVTool 的 Demo 记录。\n\nDemo 目录里的每个可执行程序都是独立条目，按仓库归类，可直接搜索名称或分类。 视觉 图表 工业分析 zVision Z-Raster Z-Chart Z-CVTool zAnalysis 机器视觉 图表 渲染 知识 指南"
   },
@@ -99,7 +99,7 @@
     "summary": "Z-MediaKit 容器与流媒体、MiniAudioPortPascal 音频栈，以及 MP3 / Opus / FLAC / AAC / H.264 / H.265 独立库。",
     "body": "Z-MediaKit 提供纯 Pascal 媒体容器、播放器与流媒体能力，包含 MP4 / MKV / FLAC、RTSP / RTMP 推拉流；代表 Demo 是 Stream Lab 自检台。MiniAudioPortPascal 是纯 Pascal MiniAudio 音频栈，覆盖 MP3 / AAC / FLAC / Opus 编解码、播放、采集与混音。\n\n独立编解码仓库按格式拆分：Z-MP3、Z-Opus、Z-Flac、Z-AAC、Z-H264、Z-H265。FFMPEG-9.0.2-ForPascal 提供 FFmpeg 9.0.2 的 Pascal 动态绑定、媒体单元与多平台预编译库。\n\n媒体 Demo 的边界以各仓库 README 与 THIRD_PARTY_NOTICES 为准，涉及编码标准、专利或第三方绑定时不要跨仓库推断能力。",
     "keywords": "媒体 编解码 MediaKit MiniAudio MP3 Opus FLAC AAC H264 H265 FFmpeg RTSP RTMP 容器 流媒体",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "媒体与编解码：Z-MediaKit 与音频库 媒体与音频 Z-MediaKit 容器与流媒体、MiniAudioPortPascal 音频栈，以及 MP3 / Opus / FLAC / AAC / H.264 / H.265 独立库。 Z-MediaKit 提供纯 Pascal 媒体容器、播放器与流媒体能力，包含 MP4 / MKV / FLAC、RTSP / RTMP 推拉流；代表 Demo 是 Stream Lab 自检台。MiniAudioPortPascal 是纯 Pascal MiniAudio 音频栈，覆盖 MP3 / AAC / FLAC / Opus 编解码、播放、采集与混音。\n\n独立编解码仓库按格式拆分：Z-MP3、Z-Opus、Z-Flac、Z-AAC、Z-H264、Z-H265。FFMPEG-9.0.2-ForPascal 提供 FFmpeg 9.0.2 的 Pascal 动态绑定、媒体单元与多平台预编译库。\n\n媒体 Demo 的边界以各仓库 README 与 THIRD_PARTY_NOTICES 为准，涉及编码标准、专利或第三方绑定时不要跨仓库推断能力。 媒体 编解码 MediaKit MiniAudio MP3 Opus FLAC AAC H264 H265 FFmpeg RTSP RTMP 容器 流媒体 知识 指南"
   },
@@ -112,7 +112,7 @@
     "summary": "zNetV2、Z-MQTT、LingoFuse 家族与 zIPC 在网络与跨语言集成中的位置。",
     "body": "zNetV2 是纯 Pascal 网络与分布式应用内核，整合 Z.Net、C4、ZDB2、FS3 与统一接口；Z-MQTT 提供 MQTT 3.1 / 3.1.1 / 5.0 客户端与代理；zIPC 提供跨进程通信基础；NetFileService 提供文件服务能力。\n\nLingoFuse 是跨语言 RPC 地基，提供 21 种语言原生绑定，零 IDL，共享内存 IPC 与跨机网格；LingoFuse-Tools 是接口生成层；LingoFuse-pasAgent 系列让 Pascal 与 AI Agent 互操作；LingoFuse-cppAgent / csharpAgent / tsAgent 负责其他语言的集成层。\n\n如果目标是给本地 AI 服务接 Pascal 客户端，优先看 LingoFuse 与对应项目的服务端口；如果目标是网络协议或 MQTT，直接看 zNetV2 与 Z-MQTT。",
     "keywords": "网络 分布式 跨语言 Agent zNetV2 Z-MQTT LingoFuse zIPC NetFileService MQTT RPC IPC",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "网络、跨语言与 Agent 路线 网络与分布式 zNetV2、Z-MQTT、LingoFuse 家族与 zIPC 在网络与跨语言集成中的位置。 zNetV2 是纯 Pascal 网络与分布式应用内核，整合 Z.Net、C4、ZDB2、FS3 与统一接口；Z-MQTT 提供 MQTT 3.1 / 3.1.1 / 5.0 客户端与代理；zIPC 提供跨进程通信基础；NetFileService 提供文件服务能力。\n\nLingoFuse 是跨语言 RPC 地基，提供 21 种语言原生绑定，零 IDL，共享内存 IPC 与跨机网格；LingoFuse-Tools 是接口生成层；LingoFuse-pasAgent 系列让 Pascal 与 AI Agent 互操作；LingoFuse-cppAgent / csharpAgent / tsAgent 负责其他语言的集成层。\n\n如果目标是给本地 AI 服务接 Pascal 客户端，优先看 LingoFuse 与对应项目的服务端口；如果目标是网络协议或 MQTT，直接看 zNetV2 与 Z-MQTT。 网络 分布式 跨语言 Agent zNetV2 Z-MQTT LingoFuse zIPC NetFileService MQTT RPC IPC 知识 指南"
   },
@@ -125,7 +125,7 @@
     "summary": "Z 系自有数据、核心运行时、脚本引擎与表达式引擎的定位。",
     "body": "ZDB2.0 是 Z 系自有的现代数据库体系，包含块存储引擎、DataSet 关系层、SQL、脚本与命令行工具，强调断电恢复与事务型写入。zCore 是基础库，面向 App 构建引用，不含网络、图像与 AI。\n\nZ-Script 是跨 FPC / Lazarus 与 Delphi 的 Pascal 脚本引擎，包含 AST、字节码 VM、调试器与大量示例；zExpression 是表达式与序列引擎，提供 LCL 设计器窗体 Demo 与自测；zAPI 提供统一 API 基础；CoreCipher 是 Delphi / FPC 标准化密码库。\n\nZInstaller2.0 与 Z-PasMake 负责工程构建与安装体验：PascalMake 可从脚本生成 Lazarus .lpi 与 Delphi .dproj 并驱动构建。",
     "keywords": "数据库 运行时 ZDB2 zCore Z-Script zExpression zAPI CoreCipher Z-PasMake 构建 安装",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "数据库与运行时：ZDB2.0、zCore、Z-Script、zExpression 语言与运行时 Z 系自有数据、核心运行时、脚本引擎与表达式引擎的定位。 ZDB2.0 是 Z 系自有的现代数据库体系，包含块存储引擎、DataSet 关系层、SQL、脚本与命令行工具，强调断电恢复与事务型写入。zCore 是基础库，面向 App 构建引用，不含网络、图像与 AI。\n\nZ-Script 是跨 FPC / Lazarus 与 Delphi 的 Pascal 脚本引擎，包含 AST、字节码 VM、调试器与大量示例；zExpression 是表达式与序列引擎，提供 LCL 设计器窗体 Demo 与自测；zAPI 提供统一 API 基础；CoreCipher 是 Delphi / FPC 标准化密码库。\n\nZInstaller2.0 与 Z-PasMake 负责工程构建与安装体验：PascalMake 可从脚本生成 Lazarus .lpi 与 Delphi .dproj 并驱动构建。 数据库 运行时 ZDB2 zCore Z-Script zExpression zAPI CoreCipher Z-PasMake 构建 安装 知识 指南"
   },
@@ -138,7 +138,7 @@
     "summary": "Z 系桌面项目使用 Lazarus / FPC LCL 与设计器窗体，PascalMake 负责工程生成与构建。",
     "body": "带界面的 Delphi / Lazarus 项目采用设计器窗体文件与代码成对实现：Lazarus 使用 .lfm 与 .pas，Delphi 使用 .dfm / .fmx 与 .pas。Z-Studio 本身也遵循这一规则，界面控件与布局定义在 .lfm 中，代码只处理事件与数据绑定。\n\n使用 PascalMake 的仓库通常含 pmmake.pms。生成并构建 Release 的通用命令是：pmmake pmmake.pms --build --mode=Release。运行前确认 lazbuild 与 FPC 已在 PATH 中；Z-Studio 的自动构建只在仓库存在 pmmake.pms 且本机可找到 pmmake 时触发。\n\n某些仓库同时提供 Delphi 与 Lazarus 工程，或需要 CUDA、FFmpeg、Python 服务等外部依赖；请以仓库 README 与验收记录为准。",
     "keywords": "PascalMake pmmake Lazarus FPC LCL LFM 设计器 构建 Release 环境 依赖",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "PascalMake 构建与 Lazarus / FPC 环境 使用指南 Z 系桌面项目使用 Lazarus / FPC LCL 与设计器窗体，PascalMake 负责工程生成与构建。 带界面的 Delphi / Lazarus 项目采用设计器窗体文件与代码成对实现：Lazarus 使用 .lfm 与 .pas，Delphi 使用 .dfm / .fmx 与 .pas。Z-Studio 本身也遵循这一规则，界面控件与布局定义在 .lfm 中，代码只处理事件与数据绑定。\n\n使用 PascalMake 的仓库通常含 pmmake.pms。生成并构建 Release 的通用命令是：pmmake pmmake.pms --build --mode=Release。运行前确认 lazbuild 与 FPC 已在 PATH 中；Z-Studio 的自动构建只在仓库存在 pmmake.pms 且本机可找到 pmmake 时触发。\n\n某些仓库同时提供 Delphi 与 Lazarus 工程，或需要 CUDA、FFmpeg、Python 服务等外部依赖；请以仓库 README 与验收记录为准。 PascalMake pmmake Lazarus FPC LCL LFM 设计器 构建 Release 环境 依赖 知识 指南"
   },
@@ -151,7 +151,7 @@
     "summary": "仓库清单同时登记 GitHub 与 Gitee 地址；模型统一从 ModelScope 个人主页下载。",
     "body": "公开仓库主地址在 GitHub 的 PassByYou888 账号下，Gitee 的 passbyyou888 账号作为国内镜像入口。Z-Studio 数据库为每个仓库保存两个地址，界面优先打开 GitHub，下载失败时引擎会尝试备用源。\n\n模型不进入源码 Git，统一托管在 ModelScope 的 PassByYou888 主页；模型条目的 ID 即 owner/name，可直接用 modelscope download 拉取。\n\n知识条目分为两类：随数据库发布的公开指南与项目摘要，以及用户通过 --import-kb 从本机 Markdown 目录导入的个人知识。导入内容只写入本机数据库副本，不回写公开种子库。",
     "keywords": "GitHub Gitee ModelScope 仓库 镜像 模型 下载 知识 导入 --import-kb",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 1,
     "search_text": "GitHub、Gitee 与 ModelScope 入口关系 使用指南 仓库清单同时登记 GitHub 与 Gitee 地址；模型统一从 ModelScope 个人主页下载。 公开仓库主地址在 GitHub 的 PassByYou888 账号下，Gitee 的 passbyyou888 账号作为国内镜像入口。Z-Studio 数据库为每个仓库保存两个地址，界面优先打开 GitHub，下载失败时引擎会尝试备用源。\n\n模型不进入源码 Git，统一托管在 ModelScope 的 PassByYou888 主页；模型条目的 ID 即 owner/name，可直接用 modelscope download 拉取。\n\n知识条目分为两类：随数据库发布的公开指南与项目摘要，以及用户通过 --import-kb 从本机 Markdown 目录导入的个人知识。导入内容只写入本机数据库副本，不回写公开种子库。 GitHub Gitee ModelScope 仓库 镜像 模型 下载 知识 导入 --import-kb 知识 指南"
   },
@@ -461,11 +461,11 @@
     "category": "AI 应用",
     "source": "https://github.com/PassByYou888/LingoFuse-pasAgent-v3",
     "summary": "工业级 Pascal 智能体技术体系 v3（让 AI 学会用 Pascal 代码，支持多模态）",
-    "body": "工业级 Pascal 智能体技术体系 v3（让 AI 学会用 Pascal 代码，支持多模态）\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/LingoFuse-pasAgent-v3\n国内镜像：https://gitee.com/passbyyou888/LingoFuse-pasAgent-v3\n代码规模：主仓库工作树约 196,699 行代码、222 个代码文件。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
+    "body": "工业级 Pascal 智能体技术体系 v3（让 AI 学会用 Pascal 代码，支持多模态）\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/LingoFuse-pasAgent-v3\n国内镜像：https://gitee.com/passbyyou888/LingoFuse-pasAgent-v3\n代码规模：主仓库工作树约 196,699 行代码、222 个代码文件。\n关联 ModelScope 模型：nomic-embed-text-v1.5-gguf、qwen3-4b-instruct-2507-gguf。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
     "keywords": "LingoFuse-pasAgent-v3 AI 应用 Pascal LingoFuse-pasAgent-v3 AI 应用 Pascal 工业级 Pascal 智能体技术体系 v3（让 AI 学会用 Pascal 代码，支持多模态） GitHub Gitee 开源 仓库 下载",
     "updated_at": "2026-11-08",
     "featured": 0,
-    "search_text": "LingoFuse-pasAgent-v3 AI 应用 工业级 Pascal 智能体技术体系 v3（让 AI 学会用 Pascal 代码，支持多模态） 工业级 Pascal 智能体技术体系 v3（让 AI 学会用 Pascal 代码，支持多模态）\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/LingoFuse-pasAgent-v3\n国内镜像：https://gitee.com/passbyyou888/LingoFuse-pasAgent-v3\n代码规模：主仓库工作树约 196,699 行代码、222 个代码文件。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
+    "search_text": "LingoFuse-pasAgent-v3 AI 应用 工业级 Pascal 智能体技术体系 v3（让 AI 学会用 Pascal 代码，支持多模态） 工业级 Pascal 智能体技术体系 v3（让 AI 学会用 Pascal 代码，支持多模态）\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/LingoFuse-pasAgent-v3\n国内镜像：https://gitee.com/passbyyou888/LingoFuse-pasAgent-v3\n代码规模：主仓库工作树约 196,699 行代码、222 个代码文件。\n关联 ModelScope 模型：nomic-embed-text-v1.5-gguf、qwen3-4b-instruct-2507-gguf。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
     "slug": "repo-cudacolorunmixing",
@@ -929,11 +929,11 @@
     "category": "AI 应用",
     "source": "https://github.com/PassByYou888/TTS-LF",
     "summary": "多引擎本地文字转语音服务与 Pascal 客户端，覆盖多套 TTS 引擎，模型经 ModelScope 下载。",
-    "body": "多引擎本地文字转语音服务与 Pascal 客户端，覆盖多套 TTS 引擎，模型经 ModelScope 下载。\n\n技术方向：AI 应用；主要语言：Python；公开仓库：https://github.com/PassByYou888/TTS-LF\n国内镜像：https://gitee.com/passbyyou888/TTS-LF\n代码规模：主仓库工作树约 119,698 行代码、625 个代码文件。\n已登记 Demo：4 个。代表入口：TTS CLI（_1500_TTS_CLI.exe）。\n关联 ModelScope 模型：tts-lf-cosyvoice3、tts-lf-chatterbox、tts-lf-qwen3-tts-12hz-0.6b-customvoice、tts-lf-models、tts-lf-qwen3-tts-12hz-1.7b-base、tts-lf-voxcpm2、tts-lf-chattts、tts-lf-indextts2 等。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
+    "body": "多引擎本地文字转语音服务与 Pascal 客户端，覆盖多套 TTS 引擎，模型经 ModelScope 下载。\n\n技术方向：AI 应用；主要语言：Python；公开仓库：https://github.com/PassByYou888/TTS-LF\n国内镜像：https://gitee.com/passbyyou888/TTS-LF\n代码规模：主仓库工作树约 119,698 行代码、625 个代码文件。\n已登记 Demo：4 个。代表入口：TTS CLI（_1500_TTS_CLI.exe）。\n关联 ModelScope 模型：tts-lf-indextts2、tts-lf-chatterbox、tts-lf-models、tts-lf-s2-pro、tts-lf-cosyvoice3、tts-lf-gpt-sovits、tts-lf-qwen3-tts-12hz-0.6b-customvoice、tts-lf-qwen3-tts-12hz-1.7b-base 等。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
     "keywords": "TTS-LF AI 应用 Python TTS-LF AI 应用 Python 多引擎本地文字转语音服务与 Pascal 客户端，覆盖多套 TTS 引擎，模型经 ModelScope 下载。 GitHub Gitee 开源 仓库 下载",
     "updated_at": "2026-12-23",
     "featured": 0,
-    "search_text": "TTS-LF AI 应用 多引擎本地文字转语音服务与 Pascal 客户端，覆盖多套 TTS 引擎，模型经 ModelScope 下载。 多引擎本地文字转语音服务与 Pascal 客户端，覆盖多套 TTS 引擎，模型经 ModelScope 下载。\n\n技术方向：AI 应用；主要语言：Python；公开仓库：https://github.com/PassByYou888/TTS-LF\n国内镜像：https://gitee.com/passbyyou888/TTS-LF\n代码规模：主仓库工作树约 119,698 行代码、625 个代码文件。\n已登记 Demo：4 个。代表入口：TTS CLI（_1500_TTS_CLI.exe）。\n关联 ModelScope 模型：tts-lf-cosyvoice3、tts-lf-chatterbox、tts-lf-qwen3-tts-12hz-0.6b-customvoice、tts-lf-models、tts-lf-qwen3-tts-12hz-1.7b-base、tts-lf-voxcpm2、tts-lf-chattts、tts-lf-indextts2 等。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
+    "search_text": "TTS-LF AI 应用 多引擎本地文字转语音服务与 Pascal 客户端，覆盖多套 TTS 引擎，模型经 ModelScope 下载。 多引擎本地文字转语音服务与 Pascal 客户端，覆盖多套 TTS 引擎，模型经 ModelScope 下载。\n\n技术方向：AI 应用；主要语言：Python；公开仓库：https://github.com/PassByYou888/TTS-LF\n国内镜像：https://gitee.com/passbyyou888/TTS-LF\n代码规模：主仓库工作树约 119,698 行代码、625 个代码文件。\n已登记 Demo：4 个。代表入口：TTS CLI（_1500_TTS_CLI.exe）。\n关联 ModelScope 模型：tts-lf-indextts2、tts-lf-chatterbox、tts-lf-models、tts-lf-s2-pro、tts-lf-cosyvoice3、tts-lf-gpt-sovits、tts-lf-qwen3-tts-12hz-0.6b-customvoice、tts-lf-qwen3-tts-12hz-1.7b-base 等。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
     "slug": "repo-ctranslate2-lf",
@@ -942,11 +942,11 @@
     "category": "工具与其他",
     "source": "https://github.com/PassByYou888/CTranslate2-LF",
     "summary": "C++ CTranslate2 0.3.0 后端、LingoFuse ipc:ct2 服务与 Pascal 5 单元前端，支持 CPU / GPU 变体。",
-    "body": "C++ CTranslate2 0.3.0 后端、LingoFuse ipc:ct2 服务与 Pascal 5 单元前端，支持 CPU / GPU 变体。\n\n技术方向：工具与其他；主要语言：C/C++；公开仓库：https://github.com/PassByYou888/CTranslate2-LF\n国内镜像：https://gitee.com/passbyyou888/CTranslate2-LF\n代码规模：主仓库工作树约 2,145,247 行代码、10274 个代码文件。\n已登记 Demo：1 个。代表入口：CTranslate2 LCL（_1499_CTranslate2_LCL.exe）。\n关联 ModelScope 模型：ctranslate2-lf-models。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
+    "body": "C++ CTranslate2 0.3.0 后端、LingoFuse ipc:ct2 服务与 Pascal 5 单元前端，支持 CPU / GPU 变体。\n\n技术方向：工具与其他；主要语言：C/C++；公开仓库：https://github.com/PassByYou888/CTranslate2-LF\n国内镜像：https://gitee.com/passbyyou888/CTranslate2-LF\n代码规模：主仓库工作树约 2,145,247 行代码、10274 个代码文件。\n已登记 Demo：1 个。代表入口：CTranslate2 LCL（_1499_CTranslate2_LCL.exe）。\n关联 ModelScope 模型：ctranslate2-lf-models、nllb-200-distilled-600m-ct2-int8。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
     "keywords": "CTranslate2-LF 工具与其他 C/C++ CTranslate2-LF 工具与其他 C/C++ C++ CTranslate2 0.3.0 后端、LingoFuse ipc:ct2 服务与 Pascal 5 单元前端，支持 CPU / GPU 变体。 GitHub Gitee 开源 仓库 下载",
     "updated_at": "2026-12-23",
     "featured": 0,
-    "search_text": "CTranslate2-LF 工具与其他 C++ CTranslate2 0.3.0 后端、LingoFuse ipc:ct2 服务与 Pascal 5 单元前端，支持 CPU / GPU 变体。 C++ CTranslate2 0.3.0 后端、LingoFuse ipc:ct2 服务与 Pascal 5 单元前端，支持 CPU / GPU 变体。\n\n技术方向：工具与其他；主要语言：C/C++；公开仓库：https://github.com/PassByYou888/CTranslate2-LF\n国内镜像：https://gitee.com/passbyyou888/CTranslate2-LF\n代码规模：主仓库工作树约 2,145,247 行代码、10274 个代码文件。\n已登记 Demo：1 个。代表入口：CTranslate2 LCL（_1499_CTranslate2_LCL.exe）。\n关联 ModelScope 模型：ctranslate2-lf-models。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
+    "search_text": "CTranslate2-LF 工具与其他 C++ CTranslate2 0.3.0 后端、LingoFuse ipc:ct2 服务与 Pascal 5 单元前端，支持 CPU / GPU 变体。 C++ CTranslate2 0.3.0 后端、LingoFuse ipc:ct2 服务与 Pascal 5 单元前端，支持 CPU / GPU 变体。\n\n技术方向：工具与其他；主要语言：C/C++；公开仓库：https://github.com/PassByYou888/CTranslate2-LF\n国内镜像：https://gitee.com/passbyyou888/CTranslate2-LF\n代码规模：主仓库工作树约 2,145,247 行代码、10274 个代码文件。\n已登记 Demo：1 个。代表入口：CTranslate2 LCL（_1499_CTranslate2_LCL.exe）。\n关联 ModelScope 模型：ctranslate2-lf-models、nllb-200-distilled-600m-ct2-int8。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
     "slug": "repo-zasr-sensevoice",
@@ -955,11 +955,11 @@
     "category": "AI 应用",
     "source": "https://github.com/PassByYou888/zASR-SenseVoice",
     "summary": "SenseVoice 本地语音转文字项目：Python / FunASR 服务、Pascal 客户端与 CLI / WebUI / 批处理 Demo。",
-    "body": "SenseVoice 本地语音转文字项目：Python / FunASR 服务、Pascal 客户端与 CLI / WebUI / 批处理 Demo。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-SenseVoice\n国内镜像：https://gitee.com/passbyyou888/zASR-SenseVoice\n已登记 Demo：1 个。代表入口：zASR-SenseVoice LCL（_1703_ZASR_SenseVoice_LCL.exe）。\n关联 ModelScope 模型：Fun-ASR-MLT-Nano-2512、SenseVoiceSmall-GGUF、fsmn-vad-GGUF、SenseVoiceSmall、Fun-ASR-Nano-2512、Fun-ASR-Nano-GGUF。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
+    "body": "SenseVoice 本地语音转文字项目：Python / FunASR 服务、Pascal 客户端与 CLI / WebUI / 批处理 Demo。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-SenseVoice\n国内镜像：https://gitee.com/passbyyou888/zASR-SenseVoice\n已登记 Demo：1 个。代表入口：zASR-SenseVoice LCL（_1703_ZASR_SenseVoice_LCL.exe）。\n关联 ModelScope 模型：SenseVoiceSmall、fsmn-vad-GGUF、Fun-ASR-MLT-Nano-2512、SenseVoiceSmall-GGUF、Fun-ASR-Nano-2512、Fun-ASR-Nano-GGUF。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
     "keywords": "zASR-SenseVoice AI 应用 Pascal zASR-SenseVoice AI 应用 Pascal SenseVoice 本地语音转文字项目：Python / FunASR 服务、Pascal 客户端与 CLI / WebUI / 批处理 Demo。 GitHub Gitee 开源 仓库 下载",
     "updated_at": "2026-12-23",
     "featured": 0,
-    "search_text": "zASR-SenseVoice AI 应用 SenseVoice 本地语音转文字项目：Python / FunASR 服务、Pascal 客户端与 CLI / WebUI / 批处理 Demo。 SenseVoice 本地语音转文字项目：Python / FunASR 服务、Pascal 客户端与 CLI / WebUI / 批处理 Demo。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-SenseVoice\n国内镜像：https://gitee.com/passbyyou888/zASR-SenseVoice\n已登记 Demo：1 个。代表入口：zASR-SenseVoice LCL（_1703_ZASR_SenseVoice_LCL.exe）。\n关联 ModelScope 模型：Fun-ASR-MLT-Nano-2512、SenseVoiceSmall-GGUF、fsmn-vad-GGUF、SenseVoiceSmall、Fun-ASR-Nano-2512、Fun-ASR-Nano-GGUF。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
+    "search_text": "zASR-SenseVoice AI 应用 SenseVoice 本地语音转文字项目：Python / FunASR 服务、Pascal 客户端与 CLI / WebUI / 批处理 Demo。 SenseVoice 本地语音转文字项目：Python / FunASR 服务、Pascal 客户端与 CLI / WebUI / 批处理 Demo。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-SenseVoice\n国内镜像：https://gitee.com/passbyyou888/zASR-SenseVoice\n已登记 Demo：1 个。代表入口：zASR-SenseVoice LCL（_1703_ZASR_SenseVoice_LCL.exe）。\n关联 ModelScope 模型：SenseVoiceSmall、fsmn-vad-GGUF、Fun-ASR-MLT-Nano-2512、SenseVoiceSmall-GGUF、Fun-ASR-Nano-2512、Fun-ASR-Nano-GGUF。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
     "slug": "repo-zasr-whisper",
@@ -968,11 +968,11 @@
     "category": "AI 应用",
     "source": "https://github.com/PassByYou888/zASR-Whisper",
     "summary": "Whisper 本地语音转文字项目，Python 后端经 LingoFuse IPC 对接 Pascal 客户端与多形态 Demo。",
-    "body": "Whisper 本地语音转文字项目，Python 后端经 LingoFuse IPC 对接 Pascal 客户端与多形态 Demo。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-Whisper\n国内镜像：https://gitee.com/passbyyou888/zASR-Whisper\n已登记 Demo：1 个。代表入口：ZASR Whisper LCL（_1704_ZASR_Whisper_LCL.exe）。\n关联 ModelScope 模型：whisper-large-v3-turbo、faster-whisper-large-v3-turbo、faster-whisper-medium、faster-whisper-large-v3、faster-whisper-tiny、faster-whisper-small、faster-whisper-base。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
+    "body": "Whisper 本地语音转文字项目，Python 后端经 LingoFuse IPC 对接 Pascal 客户端与多形态 Demo。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-Whisper\n国内镜像：https://gitee.com/passbyyou888/zASR-Whisper\n已登记 Demo：1 个。代表入口：ZASR Whisper LCL（_1704_ZASR_Whisper_LCL.exe）。\n关联 ModelScope 模型：whisper-large-v3-turbo、faster-whisper-large-v3-turbo、faster-whisper-small、faster-whisper-medium、faster-whisper-large-v3、faster-whisper-tiny、faster-whisper-base。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
     "keywords": "zASR-Whisper AI 应用 Pascal zASR-Whisper AI 应用 Pascal Whisper 本地语音转文字项目，Python 后端经 LingoFuse IPC 对接 Pascal 客户端与多形态 Demo。 GitHub Gitee 开源 仓库 下载",
     "updated_at": "2026-12-23",
     "featured": 0,
-    "search_text": "zASR-Whisper AI 应用 Whisper 本地语音转文字项目，Python 后端经 LingoFuse IPC 对接 Pascal 客户端与多形态 Demo。 Whisper 本地语音转文字项目，Python 后端经 LingoFuse IPC 对接 Pascal 客户端与多形态 Demo。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-Whisper\n国内镜像：https://gitee.com/passbyyou888/zASR-Whisper\n已登记 Demo：1 个。代表入口：ZASR Whisper LCL（_1704_ZASR_Whisper_LCL.exe）。\n关联 ModelScope 模型：whisper-large-v3-turbo、faster-whisper-large-v3-turbo、faster-whisper-medium、faster-whisper-large-v3、faster-whisper-tiny、faster-whisper-small、faster-whisper-base。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
+    "search_text": "zASR-Whisper AI 应用 Whisper 本地语音转文字项目，Python 后端经 LingoFuse IPC 对接 Pascal 客户端与多形态 Demo。 Whisper 本地语音转文字项目，Python 后端经 LingoFuse IPC 对接 Pascal 客户端与多形态 Demo。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-Whisper\n国内镜像：https://gitee.com/passbyyou888/zASR-Whisper\n已登记 Demo：1 个。代表入口：ZASR Whisper LCL（_1704_ZASR_Whisper_LCL.exe）。\n关联 ModelScope 模型：whisper-large-v3-turbo、faster-whisper-large-v3-turbo、faster-whisper-small、faster-whisper-medium、faster-whisper-large-v3、faster-whisper-tiny、faster-whisper-base。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
     "slug": "repo-zasr-whispercpp",
@@ -994,11 +994,11 @@
     "category": "AI 应用",
     "source": "https://github.com/PassByYou888/zASR-sherpa-onnx",
     "summary": "基于 sherpa-onnx 的 SenseVoiceSmall int8 本地语音转文字项目，覆盖 CLI、WebUI 与批处理。",
-    "body": "基于 sherpa-onnx 的 SenseVoiceSmall int8 本地语音转文字项目，覆盖 CLI、WebUI 与批处理。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-sherpa-onnx\n国内镜像：https://gitee.com/passbyyou888/zASR-sherpa-onnx\n已登记 Demo：1 个。代表入口：ZASR sherpa onnx LCL（_1707_ZASR_sherpa_onnx_LCL.exe）。\n关联 ModelScope 模型：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17、sherpa-onnx-whisper-turbo、sherpa-onnx-sense-voice-zh-en-ja-ko-yue、sherpa-onnx-paraformer-zh、sherpa-onnx-whisper-small、sherpa-onnx-paraformer-trilingual-zh-cantonese-en、sherpa-onnx-streaming-paraformer-bilingual-zh-en、sherpa-onnx-streaming-zipformer-bilingual-zh-en 等。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
+    "body": "基于 sherpa-onnx 的 SenseVoiceSmall int8 本地语音转文字项目，覆盖 CLI、WebUI 与批处理。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-sherpa-onnx\n国内镜像：https://gitee.com/passbyyou888/zASR-sherpa-onnx\n已登记 Demo：1 个。代表入口：ZASR sherpa onnx LCL（_1707_ZASR_sherpa_onnx_LCL.exe）。\n关联 ModelScope 模型：sherpa-onnx-sense-voice-zh-en-ja-ko-yue、sherpa-onnx-paraformer-zh-small、sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17、sherpa-onnx-whisper-turbo、sherpa-onnx-paraformer-zh、sherpa-onnx-whisper-small、sherpa-onnx-paraformer-trilingual-zh-cantonese-en、sherpa-onnx-streaming-paraformer-bilingual-zh-en 等。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
     "keywords": "zASR-sherpa-onnx AI 应用 Pascal zASR-sherpa-onnx AI 应用 Pascal 基于 sherpa-onnx 的 SenseVoiceSmall int8 本地语音转文字项目，覆盖 CLI、WebUI 与批处理。 GitHub Gitee 开源 仓库 下载",
     "updated_at": "2026-12-23",
     "featured": 0,
-    "search_text": "zASR-sherpa-onnx AI 应用 基于 sherpa-onnx 的 SenseVoiceSmall int8 本地语音转文字项目，覆盖 CLI、WebUI 与批处理。 基于 sherpa-onnx 的 SenseVoiceSmall int8 本地语音转文字项目，覆盖 CLI、WebUI 与批处理。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-sherpa-onnx\n国内镜像：https://gitee.com/passbyyou888/zASR-sherpa-onnx\n已登记 Demo：1 个。代表入口：ZASR sherpa onnx LCL（_1707_ZASR_sherpa_onnx_LCL.exe）。\n关联 ModelScope 模型：sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17、sherpa-onnx-whisper-turbo、sherpa-onnx-sense-voice-zh-en-ja-ko-yue、sherpa-onnx-paraformer-zh、sherpa-onnx-whisper-small、sherpa-onnx-paraformer-trilingual-zh-cantonese-en、sherpa-onnx-streaming-paraformer-bilingual-zh-en、sherpa-onnx-streaming-zipformer-bilingual-zh-en 等。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
+    "search_text": "zASR-sherpa-onnx AI 应用 基于 sherpa-onnx 的 SenseVoiceSmall int8 本地语音转文字项目，覆盖 CLI、WebUI 与批处理。 基于 sherpa-onnx 的 SenseVoiceSmall int8 本地语音转文字项目，覆盖 CLI、WebUI 与批处理。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-sherpa-onnx\n国内镜像：https://gitee.com/passbyyou888/zASR-sherpa-onnx\n已登记 Demo：1 个。代表入口：ZASR sherpa onnx LCL（_1707_ZASR_sherpa_onnx_LCL.exe）。\n关联 ModelScope 模型：sherpa-onnx-sense-voice-zh-en-ja-ko-yue、sherpa-onnx-paraformer-zh-small、sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17、sherpa-onnx-whisper-turbo、sherpa-onnx-paraformer-zh、sherpa-onnx-whisper-small、sherpa-onnx-paraformer-trilingual-zh-cantonese-en、sherpa-onnx-streaming-paraformer-bilingual-zh-en 等。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
     "slug": "repo-zasr-vosk-api",
@@ -1020,11 +1020,11 @@
     "category": "AI 应用",
     "source": "https://github.com/PassByYou888/zASR-Qwen3-ASR",
     "summary": "Qwen3-ASR 本地语音转文字项目，含中文识别评测与 Pascal 客户端。",
-    "body": "Qwen3-ASR 本地语音转文字项目，含中文识别评测与 Pascal 客户端。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-Qwen3-ASR\n国内镜像：https://gitee.com/passbyyou888/zASR-Qwen3-ASR\n已登记 Demo：1 个。代表入口：ZASR Qwen3 ASR LCL（_1705_ZASR_Qwen3_ASR_LCL.exe）。\n关联 ModelScope 模型：Qwen3-ASR-1.7B、Qwen3-ForcedAligner-0.6B、Qwen3-ASR-0.6B。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
+    "body": "Qwen3-ASR 本地语音转文字项目，含中文识别评测与 Pascal 客户端。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-Qwen3-ASR\n国内镜像：https://gitee.com/passbyyou888/zASR-Qwen3-ASR\n已登记 Demo：1 个。代表入口：ZASR Qwen3 ASR LCL（_1705_ZASR_Qwen3_ASR_LCL.exe）。\n关联 ModelScope 模型：Qwen3-ForcedAligner-0.6B、Qwen3-ASR-1.7B、Qwen3-ASR-0.6B。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
     "keywords": "zASR-Qwen3-ASR AI 应用 Pascal zASR-Qwen3-ASR AI 应用 Pascal Qwen3-ASR 本地语音转文字项目，含中文识别评测与 Pascal 客户端。 GitHub Gitee 开源 仓库 下载",
     "updated_at": "2026-12-23",
     "featured": 0,
-    "search_text": "zASR-Qwen3-ASR AI 应用 Qwen3-ASR 本地语音转文字项目，含中文识别评测与 Pascal 客户端。 Qwen3-ASR 本地语音转文字项目，含中文识别评测与 Pascal 客户端。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-Qwen3-ASR\n国内镜像：https://gitee.com/passbyyou888/zASR-Qwen3-ASR\n已登记 Demo：1 个。代表入口：ZASR Qwen3 ASR LCL（_1705_ZASR_Qwen3_ASR_LCL.exe）。\n关联 ModelScope 模型：Qwen3-ASR-1.7B、Qwen3-ForcedAligner-0.6B、Qwen3-ASR-0.6B。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
+    "search_text": "zASR-Qwen3-ASR AI 应用 Qwen3-ASR 本地语音转文字项目，含中文识别评测与 Pascal 客户端。 Qwen3-ASR 本地语音转文字项目，含中文识别评测与 Pascal 客户端。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-Qwen3-ASR\n国内镜像：https://gitee.com/passbyyou888/zASR-Qwen3-ASR\n已登记 Demo：1 个。代表入口：ZASR Qwen3 ASR LCL（_1705_ZASR_Qwen3_ASR_LCL.exe）。\n关联 ModelScope 模型：Qwen3-ForcedAligner-0.6B、Qwen3-ASR-1.7B、Qwen3-ASR-0.6B。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
     "slug": "repo-zasr-fireredasr2",
@@ -1033,11 +1033,11 @@
     "category": "AI 应用",
     "source": "https://github.com/PassByYou888/zASR-FireRedASR2",
     "summary": "FireRedASR2 本地语音转文字项目，含 AED / LLM 权重托管与 Pascal 客户端。",
-    "body": "FireRedASR2 本地语音转文字项目，含 AED / LLM 权重托管与 Pascal 客户端。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-FireRedASR2\n国内镜像：https://gitee.com/passbyyou888/zASR-FireRedASR2\n已登记 Demo：1 个。代表入口：ZASR FireRedASR2 LCL（_1706_ZASR_FireRedASR2_LCL.exe）。\n关联 ModelScope 模型：FireRedLID、FireRedPunc、FireRedChat-turn-detector、FireRedChat-pvad、FireRedVAD、FireRedASR2-AED、FireRedASR2-LLM。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
+    "body": "FireRedASR2 本地语音转文字项目，含 AED / LLM 权重托管与 Pascal 客户端。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-FireRedASR2\n国内镜像：https://gitee.com/passbyyou888/zASR-FireRedASR2\n已登记 Demo：1 个。代表入口：ZASR FireRedASR2 LCL（_1706_ZASR_FireRedASR2_LCL.exe）。\n关联 ModelScope 模型：FireRedLID、FireRedASR2-AED、FireRedPunc、FireRedChat-pvad、FireRedVAD、FireRedChat-turn-detector、FireRedASR2-LLM。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
     "keywords": "zASR-FireRedASR2 AI 应用 Pascal zASR-FireRedASR2 AI 应用 Pascal FireRedASR2 本地语音转文字项目，含 AED / LLM 权重托管与 Pascal 客户端。 GitHub Gitee 开源 仓库 下载",
     "updated_at": "2026-12-23",
     "featured": 0,
-    "search_text": "zASR-FireRedASR2 AI 应用 FireRedASR2 本地语音转文字项目，含 AED / LLM 权重托管与 Pascal 客户端。 FireRedASR2 本地语音转文字项目，含 AED / LLM 权重托管与 Pascal 客户端。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-FireRedASR2\n国内镜像：https://gitee.com/passbyyou888/zASR-FireRedASR2\n已登记 Demo：1 个。代表入口：ZASR FireRedASR2 LCL（_1706_ZASR_FireRedASR2_LCL.exe）。\n关联 ModelScope 模型：FireRedLID、FireRedPunc、FireRedChat-turn-detector、FireRedChat-pvad、FireRedVAD、FireRedASR2-AED、FireRedASR2-LLM。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
+    "search_text": "zASR-FireRedASR2 AI 应用 FireRedASR2 本地语音转文字项目，含 AED / LLM 权重托管与 Pascal 客户端。 FireRedASR2 本地语音转文字项目，含 AED / LLM 权重托管与 Pascal 客户端。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zASR-FireRedASR2\n国内镜像：https://gitee.com/passbyyou888/zASR-FireRedASR2\n已登记 Demo：1 个。代表入口：ZASR FireRedASR2 LCL（_1706_ZASR_FireRedASR2_LCL.exe）。\n关联 ModelScope 模型：FireRedLID、FireRedASR2-AED、FireRedPunc、FireRedChat-pvad、FireRedVAD、FireRedChat-turn-detector、FireRedASR2-LLM。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
     "slug": "repo-zasr-zh-context",
@@ -1059,11 +1059,11 @@
     "category": "AI 应用",
     "source": "https://github.com/PassByYou888/zCaption-LF",
     "summary": "本地图像语义描述服务与 Pascal 客户端，支持 6 个图像描述模型含中文 OFA-CN。",
-    "body": "本地图像语义描述服务与 Pascal 客户端，支持 6 个图像描述模型含中文 OFA-CN。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zCaption-LF\n国内镜像：https://gitee.com/passbyyou888/zCaption-LF\n已登记 Demo：3 个。代表入口：zCaption CLI（_1503_zCaption_CLI.exe）。\n关联 ModelScope 模型：mplug-image-captioning-coco-base-zh、git-base-coco、ofa-cn-caption-large、ofa-cn-caption-base、blip-image-captioning-base、git-large-coco、blip-image-captioning-large。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
+    "body": "本地图像语义描述服务与 Pascal 客户端，支持 6 个图像描述模型含中文 OFA-CN。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zCaption-LF\n国内镜像：https://gitee.com/passbyyou888/zCaption-LF\n已登记 Demo：3 个。代表入口：zCaption CLI（_1503_zCaption_CLI.exe）。\n关联 ModelScope 模型：ofa-cn-caption-base、mplug-image-captioning-coco-base-zh、git-base-coco、ofa-cn-caption-large、blip-image-captioning-base、git-large-coco、blip-image-captioning-large。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。",
     "keywords": "zCaption-LF AI 应用 Pascal zCaption-LF AI 应用 Pascal 本地图像语义描述服务与 Pascal 客户端，支持 6 个图像描述模型含中文 OFA-CN。 GitHub Gitee 开源 仓库 下载",
     "updated_at": "2026-12-23",
     "featured": 0,
-    "search_text": "zCaption-LF AI 应用 本地图像语义描述服务与 Pascal 客户端，支持 6 个图像描述模型含中文 OFA-CN。 本地图像语义描述服务与 Pascal 客户端，支持 6 个图像描述模型含中文 OFA-CN。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zCaption-LF\n国内镜像：https://gitee.com/passbyyou888/zCaption-LF\n已登记 Demo：3 个。代表入口：zCaption CLI（_1503_zCaption_CLI.exe）。\n关联 ModelScope 模型：mplug-image-captioning-coco-base-zh、git-base-coco、ofa-cn-caption-large、ofa-cn-caption-base、blip-image-captioning-base、git-large-coco、blip-image-captioning-large。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
+    "search_text": "zCaption-LF AI 应用 本地图像语义描述服务与 Pascal 客户端，支持 6 个图像描述模型含中文 OFA-CN。 本地图像语义描述服务与 Pascal 客户端，支持 6 个图像描述模型含中文 OFA-CN。\n\n技术方向：AI 应用；主要语言：Pascal；公开仓库：https://github.com/PassByYou888/zCaption-LF\n国内镜像：https://gitee.com/passbyyou888/zCaption-LF\n已登记 Demo：3 个。代表入口：zCaption CLI（_1503_zCaption_CLI.exe）。\n关联 ModelScope 模型：ofa-cn-caption-base、mplug-image-captioning-coco-base-zh、git-base-coco、ofa-cn-caption-large、blip-image-captioning-base、git-large-coco、blip-image-captioning-large。\n构建提示：pmmake pmmake.pms --build --mode=Release。\n以上信息来自公开仓库清单与项目摘要；具体依赖、许可与实跑边界以仓库 README 与验收记录为准。 知识 项目 仓库"
   },
   {
     "slug": "repo-ztts-kokoro",
@@ -1139,7 +1139,7 @@
     "summary": "ModelScope 上 PassByYou888 名下的其他模型模型仓清单。",
     "body": "该任务方向在 ModelScope 共登记 2 个模型仓：\n\n- PassByYou888/Florence-2-large-ft（public，mit，关联 未指定）\n- PassByYou888/Florence-2-base-ft（public，mit，关联 未指定）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "其他模型 模型 ModelScope 清单 下载",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 0,
     "search_text": "其他模型 模型 清单 ModelScope 下载 Florence-2-large-ft Florence-2-base-ft"
   },
@@ -1152,7 +1152,7 @@
     "summary": "ModelScope 上 PassByYou888 名下的决策模型模型仓清单。",
     "body": "该任务方向在 ModelScope 共登记 3 个模型仓：\n\n- PassByYou888/laya-typed-decisions（public，apache-2.0，关联 LayaForPascal）\n- PassByYou888/laya（public，apache-2.0，关联 LayaForPascal）\n- PassByYou888/laya-multilingual（public，apache-2.0，关联 LayaForPascal）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "决策模型 模型 ModelScope 清单 下载",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 0,
     "search_text": "决策模型 模型 清单 ModelScope 下载 laya-typed-decisions laya laya-multilingual"
   },
@@ -1165,7 +1165,7 @@
     "summary": "ModelScope 上 PassByYou888 名下的图像分割模型仓清单。",
     "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/sam3-gguf（public，apache-2.0，关联 SAM3.Pascal）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "图像分割 模型 ModelScope 清单 下载",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 0,
     "search_text": "图像分割 模型 清单 ModelScope 下载 sam3-gguf"
   },
@@ -1176,11 +1176,24 @@
     "category": "模型",
     "source": "https://www.modelscope.cn/models/PassByYou888",
     "summary": "ModelScope 上 PassByYou888 名下的图像描述模型仓清单。",
-    "body": "该任务方向在 ModelScope 共登记 7 个模型仓：\n\n- PassByYou888/mplug-image-captioning-coco-base-zh（public，apache-2.0，关联 zCaption-LF）\n- PassByYou888/git-base-coco（public，mit，关联 zCaption-LF）\n- PassByYou888/ofa-cn-caption-large（public，apache-2.0，关联 zCaption-LF）\n- PassByYou888/ofa-cn-caption-base（public，apache-2.0，关联 zCaption-LF）\n- PassByYou888/blip-image-captioning-base（public，bsd-3-clause，关联 zCaption-LF）\n- PassByYou888/git-large-coco（public，mit，关联 zCaption-LF）\n- PassByYou888/blip-image-captioning-large（public，bsd-3-clause，关联 zCaption-LF）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "body": "该任务方向在 ModelScope 共登记 7 个模型仓：\n\n- PassByYou888/ofa-cn-caption-base（public，apache-2.0，关联 zCaption-LF）\n- PassByYou888/mplug-image-captioning-coco-base-zh（public，apache-2.0，关联 zCaption-LF）\n- PassByYou888/git-base-coco（public，mit，关联 zCaption-LF）\n- PassByYou888/ofa-cn-caption-large（public，apache-2.0，关联 zCaption-LF）\n- PassByYou888/blip-image-captioning-base（public，bsd-3-clause，关联 zCaption-LF）\n- PassByYou888/git-large-coco（public，mit，关联 zCaption-LF）\n- PassByYou888/blip-image-captioning-large（public，bsd-3-clause，关联 zCaption-LF）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "图像描述 模型 ModelScope 清单 下载",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 0,
-    "search_text": "图像描述 模型 清单 ModelScope 下载 mplug-image-captioning-coco-base-zh git-base-coco ofa-cn-caption-large ofa-cn-caption-base blip-image-captioning-base git-large-coco blip-image-captioning-large"
+    "search_text": "图像描述 模型 清单 ModelScope 下载 ofa-cn-caption-base mplug-image-captioning-coco-base-zh git-base-coco ofa-cn-caption-large blip-image-captioning-base git-large-coco blip-image-captioning-large"
+  },
+  {
+    "slug": "models-uafa86250",
+    "title": "图像文字识别模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的图像文字识别模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 2 个模型仓：\n\n- PassByYou888/deepseek-ocr-2（public，apache-2.0，关联 zOCR）\n- PassByYou888/paddleocr-vl-1.8-gguf（public，apache-2.0，关联 zOCR）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "图像文字识别 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-24",
+    "featured": 0,
+    "search_text": "图像文字识别 模型 清单 ModelScope 下载 deepseek-ocr-2 paddleocr-vl-1.8-gguf"
   },
   {
     "slug": "models-u2a7418a5",
@@ -1191,7 +1204,7 @@
     "summary": "ModelScope 上 PassByYou888 名下的图像生成模型仓清单。",
     "body": "该任务方向在 ModelScope 共登记 4 个模型仓：\n\n- PassByYou888/sd-models（public，未标注，关联 StableDiffusion4P）\n- PassByYou888/sd-models-batch2（public，未标注，关联 StableDiffusion4P）\n- PassByYou888/sd-models-test（public，apache-2.0，关联 StableDiffusion4P）\n- PassByYou888/sd-models-batch3（private，未标注，关联 StableDiffusion4P）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "图像生成 模型 ModelScope 清单 下载",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 0,
     "search_text": "图像生成 模型 清单 ModelScope 下载 sd-models sd-models-batch2 sd-models-test sd-models-batch3"
   },
@@ -1202,11 +1215,24 @@
     "category": "模型",
     "source": "https://www.modelscope.cn/models/PassByYou888",
     "summary": "ModelScope 上 PassByYou888 名下的文字转语音模型仓清单。",
-    "body": "该任务方向在 ModelScope 共登记 23 个模型仓：\n\n- PassByYou888/tts-lf-cosyvoice3（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-kokoro（public，未标注，关联 zTTS-Kokoro）\n- PassByYou888/tts-lf-chatterbox（public，mit，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-customvoice（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-models（public，other，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-base（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-voxcpm2（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-chattts（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-melotts（public，mit，关联 zTTS-MeloTTS）\n- PassByYou888/tts-lf-indextts2（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-f5-tts（public，cc-by-nc-4.0，关联 TTS-LF）\n- PassByYou888/tts-lf-spark-tts（public，cc-by-nc-sa-4.0，关联 TTS-LF）\n- PassByYou888/tts-lf-s2-pro（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-cosyvoice2（public，apache-2.0，关联 zTTS-CosyVoice2）\n- PassByYou888/tts-lf-gpt-sovits（public，mit，关联 TTS-LF）\n- PassByYou888/tts-lf-openvoice-v2（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-fish-speech-1.5（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-openaudio-s1-mini（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-drama-3（public，other，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-base（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-customvoice（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-voicedesign（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-tokenizer-12hz（public，apache-2.0，关联 TTS-LF）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "body": "该任务方向在 ModelScope 共登记 23 个模型仓：\n\n- PassByYou888/tts-lf-melotts（public，mit，关联 zTTS-MeloTTS）\n- PassByYou888/tts-lf-indextts2（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-kokoro（public，未标注，关联 zTTS-Kokoro）\n- PassByYou888/tts-lf-chatterbox（public，mit，关联 TTS-LF）\n- PassByYou888/tts-lf-models（public，other，关联 TTS-LF）\n- PassByYou888/tts-lf-s2-pro（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-cosyvoice2（public，apache-2.0，关联 zTTS-CosyVoice2）\n- PassByYou888/tts-lf-cosyvoice3（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-gpt-sovits（public，mit，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-customvoice（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-base（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-voxcpm2（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-chattts（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-f5-tts（public，cc-by-nc-4.0，关联 TTS-LF）\n- PassByYou888/tts-lf-spark-tts（public，cc-by-nc-sa-4.0，关联 TTS-LF）\n- PassByYou888/tts-lf-openvoice-v2（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-fish-speech-1.5（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-openaudio-s1-mini（public，未标注，关联 TTS-LF）\n- PassByYou888/tts-lf-drama-3（public，other，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-base（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-customvoice（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-12hz-1.7b-voicedesign（public，apache-2.0，关联 TTS-LF）\n- PassByYou888/tts-lf-qwen3-tts-tokenizer-12hz（public，apache-2.0，关联 TTS-LF）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "文字转语音 模型 ModelScope 清单 下载",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 0,
-    "search_text": "文字转语音 模型 清单 ModelScope 下载 tts-lf-cosyvoice3 tts-lf-kokoro tts-lf-chatterbox tts-lf-qwen3-tts-12hz-0.6b-customvoice tts-lf-models tts-lf-qwen3-tts-12hz-1.7b-base tts-lf-voxcpm2 tts-lf-chattts tts-lf-melotts tts-lf-indextts2 tts-lf-f5-tts tts-lf-spark-tts tts-lf-s2-pro tts-lf-cosyvoice2 tts-lf-gpt-sovits tts-lf-openvoice-v2 tts-lf-fish-speech-1.5 tts-lf-openaudio-s1-mini tts-lf-drama-3 tts-lf-qwen3-tts-12hz-0.6b-base tts-lf-qwen3-tts-12hz-1.7b-customvoice tts-lf-qwen3-tts-12hz-1.7b-voicedesign tts-lf-qwen3-tts-tokenizer-12hz"
+    "search_text": "文字转语音 模型 清单 ModelScope 下载 tts-lf-melotts tts-lf-indextts2 tts-lf-kokoro tts-lf-chatterbox tts-lf-models tts-lf-s2-pro tts-lf-cosyvoice2 tts-lf-cosyvoice3 tts-lf-gpt-sovits tts-lf-qwen3-tts-12hz-0.6b-customvoice tts-lf-qwen3-tts-12hz-1.7b-base tts-lf-voxcpm2 tts-lf-chattts tts-lf-f5-tts tts-lf-spark-tts tts-lf-openvoice-v2 tts-lf-fish-speech-1.5 tts-lf-openaudio-s1-mini tts-lf-drama-3 tts-lf-qwen3-tts-12hz-0.6b-base tts-lf-qwen3-tts-12hz-1.7b-customvoice tts-lf-qwen3-tts-12hz-1.7b-voicedesign tts-lf-qwen3-tts-tokenizer-12hz"
+  },
+  {
+    "slug": "models-uc998f8d0",
+    "title": "文本向量模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的文本向量模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 2 个模型仓：\n\n- PassByYou888/bge-m3-gguf（public，mit，关联 Z-AgentHub）\n- PassByYou888/nomic-embed-text-v1.5-gguf（public，apache-2.0，关联 LingoFuse-pasAgent-v3）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "文本向量 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-24",
+    "featured": 0,
+    "search_text": "文本向量 模型 清单 ModelScope 下载 bge-m3-gguf nomic-embed-text-v1.5-gguf"
   },
   {
     "slug": "models-uad2c8ff6",
@@ -1215,11 +1241,37 @@
     "category": "模型",
     "source": "https://www.modelscope.cn/models/PassByYou888",
     "summary": "ModelScope 上 PassByYou888 名下的机器翻译模型仓清单。",
-    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/ctranslate2-lf-models（public，未标注，关联 CTranslate2-LF）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "body": "该任务方向在 ModelScope 共登记 2 个模型仓：\n\n- PassByYou888/ctranslate2-lf-models（public，未标注，关联 CTranslate2-LF）\n- PassByYou888/nllb-200-distilled-600m-ct2-int8（public，cc-by-nc-4.0，关联 CTranslate2-LF）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "机器翻译 模型 ModelScope 清单 下载",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 0,
-    "search_text": "机器翻译 模型 清单 ModelScope 下载 ctranslate2-lf-models"
+    "search_text": "机器翻译 模型 清单 ModelScope 下载 ctranslate2-lf-models nllb-200-distilled-600m-ct2-int8"
+  },
+  {
+    "slug": "models-u9efbcfaf",
+    "title": "视觉语言大模型模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的视觉语言大模型模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 4 个模型仓：\n\n- PassByYou888/qwen3-vl-4b-instruct-gguf（public，apache-2.0，关联 Z-AgentHub）\n- PassByYou888/qwen2.5-vl-7b-instruct-gguf（public，apache-2.0，关联 Z-AgentHub）\n- PassByYou888/qwen3-vl-8b-instruct-gguf（public，apache-2.0，关联 Z-AgentHub）\n- PassByYou888/qwen3.5-9b-gguf（public，apache-2.0，关联 Z-AgentHub）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "视觉语言大模型 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-24",
+    "featured": 0,
+    "search_text": "视觉语言大模型 模型 清单 ModelScope 下载 qwen3-vl-4b-instruct-gguf qwen2.5-vl-7b-instruct-gguf qwen3-vl-8b-instruct-gguf qwen3.5-9b-gguf"
+  },
+  {
+    "slug": "models-u3a4f5fa3",
+    "title": "语言大模型模型清单",
+    "kind": "guide",
+    "category": "模型",
+    "source": "https://www.modelscope.cn/models/PassByYou888",
+    "summary": "ModelScope 上 PassByYou888 名下的语言大模型模型仓清单。",
+    "body": "该任务方向在 ModelScope 共登记 1 个模型仓：\n\n- PassByYou888/qwen3-4b-instruct-2507-gguf（public，apache-2.0，关联 LingoFuse-pasAgent-v3）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "keywords": "语言大模型 模型 ModelScope 清单 下载",
+    "updated_at": "2026-12-24",
+    "featured": 0,
+    "search_text": "语言大模型 模型 清单 ModelScope 下载 qwen3-4b-instruct-2507-gguf"
   },
   {
     "slug": "models-udcbcedb0",
@@ -1228,10 +1280,10 @@
     "category": "模型",
     "source": "https://www.modelscope.cn/models/PassByYou888",
     "summary": "ModelScope 上 PassByYou888 名下的语音转文字模型仓清单。",
-    "body": "该任务方向在 ModelScope 共登记 36 个模型仓：\n\n- PassByYou888/Qwen3-ASR-1.7B（public，apache-2.0，关联 zASR-Qwen3-ASR）\n- PassByYou888/whisper-large-v3-turbo（public，mit，关联 zASR-Whisper）\n- PassByYou888/Fun-ASR-MLT-Nano-2512（public，other，关联 zASR-SenseVoice）\n- PassByYou888/Qwen3-ForcedAligner-0.6B（public，apache-2.0，关联 zASR-Qwen3-ASR）\n- PassByYou888/SenseVoiceSmall-GGUF（public，apache-2.0，关联 zASR-SenseVoice）\n- PassByYou888/fsmn-vad-GGUF（public，apache-2.0，关联 zASR-SenseVoice）\n- PassByYou888/SenseVoiceSmall（public，apache-2.0，关联 zASR-SenseVoice）\n- PassByYou888/vosk-model-small-cn-0.22（public，apache-2.0，关联 zASR-vosk-api）\n- PassByYou888/faster-whisper-large-v3-turbo（public，mit，关联 zASR-Whisper）\n- PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/faster-whisper-medium（public，mit，关联 zASR-Whisper）\n- PassByYou888/sherpa-onnx-whisper-turbo（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/FireRedLID（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/faster-whisper-large-v3（public，mit，关联 zASR-Whisper）\n- PassByYou888/FireRedPunc（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/sherpa-onnx-paraformer-zh（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/faster-whisper-tiny（public，mit，关联 zASR-Whisper）\n- PassByYou888/Fun-ASR-Nano-2512（public，other，关联 zASR-SenseVoice）\n- PassByYou888/sherpa-onnx-whisper-small（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/sherpa-onnx-paraformer-trilingual-zh-cantonese-en（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/sherpa-onnx-streaming-paraformer-bilingual-zh-en（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/sherpa-onnx-streaming-zipformer-bilingual-zh-en（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/faster-whisper-small（public，mit，关联 zASR-Whisper）\n- PassByYou888/FireRedChat-turn-detector（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/sherpa-onnx-whisper-tiny（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/faster-whisper-base（public，mit，关联 zASR-Whisper）\n- PassByYou888/FireRedChat-pvad（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/sherpa-onnx-paraformer-zh-small（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/FireRedVAD（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/FireRedASR2-AED（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/Qwen3-ASR-0.6B（public，apache-2.0，关联 zASR-Qwen3-ASR）\n- PassByYou888/Fun-ASR-Nano-GGUF（public，apache-2.0，关联 zASR-SenseVoice）\n- PassByYou888/Paraformer-GGUF（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/FireRedASR2-LLM（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/whisper-large-v3-turbo-ggml（public，mit，关联 zASR-WhisperCPP）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
+    "body": "该任务方向在 ModelScope 共登记 36 个模型仓：\n\n- PassByYou888/Qwen3-ForcedAligner-0.6B（public，apache-2.0，关联 zASR-Qwen3-ASR）\n- PassByYou888/Qwen3-ASR-1.7B（public，apache-2.0，关联 zASR-Qwen3-ASR）\n- PassByYou888/SenseVoiceSmall（public，apache-2.0，关联 zASR-SenseVoice）\n- PassByYou888/FireRedLID（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/Qwen3-ASR-0.6B（public，apache-2.0，关联 zASR-Qwen3-ASR）\n- PassByYou888/whisper-large-v3-turbo（public，mit，关联 zASR-Whisper）\n- PassByYou888/fsmn-vad-GGUF（public，apache-2.0，关联 zASR-SenseVoice）\n- PassByYou888/Fun-ASR-MLT-Nano-2512（public，other，关联 zASR-SenseVoice）\n- PassByYou888/faster-whisper-large-v3-turbo（public，mit，关联 zASR-Whisper）\n- PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/faster-whisper-small（public，mit，关联 zASR-Whisper）\n- PassByYou888/sherpa-onnx-paraformer-zh-small（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/FireRedASR2-AED（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/SenseVoiceSmall-GGUF（public，apache-2.0，关联 zASR-SenseVoice）\n- PassByYou888/FireRedPunc（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/FireRedChat-pvad（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/FireRedVAD（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/vosk-model-small-cn-0.22（public，apache-2.0，关联 zASR-vosk-api）\n- PassByYou888/whisper-large-v3-turbo-ggml（public，mit，关联 zASR-WhisperCPP）\n- PassByYou888/sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/faster-whisper-medium（public，mit，关联 zASR-Whisper）\n- PassByYou888/sherpa-onnx-whisper-turbo（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/faster-whisper-large-v3（public，mit，关联 zASR-Whisper）\n- PassByYou888/sherpa-onnx-paraformer-zh（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/faster-whisper-tiny（public，mit，关联 zASR-Whisper）\n- PassByYou888/Fun-ASR-Nano-2512（public，other，关联 zASR-SenseVoice）\n- PassByYou888/sherpa-onnx-whisper-small（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/sherpa-onnx-paraformer-trilingual-zh-cantonese-en（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/sherpa-onnx-streaming-paraformer-bilingual-zh-en（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/sherpa-onnx-streaming-zipformer-bilingual-zh-en（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/FireRedChat-turn-detector（public，apache-2.0，关联 zASR-FireRedASR2）\n- PassByYou888/sherpa-onnx-whisper-tiny（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/faster-whisper-base（public，mit，关联 zASR-Whisper）\n- PassByYou888/Fun-ASR-Nano-GGUF（public，apache-2.0，关联 zASR-SenseVoice）\n- PassByYou888/Paraformer-GGUF（public，apache-2.0，关联 zASR-sherpa-onnx）\n- PassByYou888/FireRedASR2-LLM（public，apache-2.0，关联 zASR-FireRedASR2）\n\n下载方式：modelscope download --model <owner/name> --local-dir <目录>。",
     "keywords": "语音转文字 模型 ModelScope 清单 下载",
-    "updated_at": "2026-12-23",
+    "updated_at": "2026-12-24",
     "featured": 0,
-    "search_text": "语音转文字 模型 清单 ModelScope 下载 Qwen3-ASR-1.7B whisper-large-v3-turbo Fun-ASR-MLT-Nano-2512 Qwen3-ForcedAligner-0.6B SenseVoiceSmall-GGUF fsmn-vad-GGUF SenseVoiceSmall vosk-model-small-cn-0.22 faster-whisper-large-v3-turbo sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 faster-whisper-medium sherpa-onnx-whisper-turbo FireRedLID faster-whisper-large-v3 FireRedPunc sherpa-onnx-sense-voice-zh-en-ja-ko-yue sherpa-onnx-paraformer-zh faster-whisper-tiny Fun-ASR-Nano-2512 sherpa-onnx-whisper-small sherpa-onnx-paraformer-trilingual-zh-cantonese-en sherpa-onnx-streaming-paraformer-bilingual-zh-en sherpa-onnx-streaming-zipformer-bilingual-zh-en faster-whisper-small FireRedChat-turn-detector sherpa-onnx-whisper-tiny faster-whisper-base FireRedChat-pvad sherpa-onnx-paraformer-zh-small FireRedVAD FireRedASR2-AED Qwen3-ASR-0.6B Fun-ASR-Nano-GGUF Paraformer-GGUF FireRedASR2-LLM whisper-large-v3-turbo-ggml"
+    "search_text": "语音转文字 模型 清单 ModelScope 下载 Qwen3-ForcedAligner-0.6B Qwen3-ASR-1.7B SenseVoiceSmall FireRedLID Qwen3-ASR-0.6B whisper-large-v3-turbo fsmn-vad-GGUF Fun-ASR-MLT-Nano-2512 faster-whisper-large-v3-turbo sherpa-onnx-sense-voice-zh-en-ja-ko-yue faster-whisper-small sherpa-onnx-paraformer-zh-small FireRedASR2-AED SenseVoiceSmall-GGUF FireRedPunc FireRedChat-pvad FireRedVAD vosk-model-small-cn-0.22 whisper-large-v3-turbo-ggml sherpa-onnx-sense-voice-zh-en-ja-ko-yue-int8-2024-07-17 faster-whisper-medium sherpa-onnx-whisper-turbo faster-whisper-large-v3 sherpa-onnx-paraformer-zh faster-whisper-tiny Fun-ASR-Nano-2512 sherpa-onnx-whisper-small sherpa-onnx-paraformer-trilingual-zh-cantonese-en sherpa-onnx-streaming-paraformer-bilingual-zh-en sherpa-onnx-streaming-zipformer-bilingual-zh-en FireRedChat-turn-detector sherpa-onnx-whisper-tiny faster-whisper-base Fun-ASR-Nano-GGUF Paraformer-GGUF FireRedASR2-LLM"
   }
 ]
