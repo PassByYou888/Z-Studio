@@ -152,6 +152,14 @@ begin
   FDb.Exec('CREATE TABLE IF NOT EXISTS site_updates (' +
     'id TEXT PRIMARY KEY, date TEXT DEFAULT '''', tag TEXT DEFAULT '''', title TEXT NOT NULL,' +
     'summary TEXT DEFAULT '''', link TEXT DEFAULT '''', source TEXT DEFAULT '''', search_text TEXT DEFAULT '''')');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS user_projects (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, name TEXT NOT NULL, project_dir TEXT NOT NULL,' +
+    'repo_id TEXT DEFAULT '''', repo_name TEXT DEFAULT '''', repo_dir TEXT DEFAULT '''',' +
+    'pmmake_file TEXT DEFAULT '''', unit_dir_count INTEGER DEFAULT 0, unit_paths TEXT DEFAULT '''',' +
+    'sample_uses TEXT DEFAULT '''', status TEXT DEFAULT '''', note TEXT DEFAULT '''',' +
+    'created_at TEXT DEFAULT '''', updated_at TEXT DEFAULT '''')');
+  FDb.Exec('CREATE INDEX IF NOT EXISTS idx_user_projects_dir ON user_projects(project_dir)');
+  FDb.Exec('CREATE INDEX IF NOT EXISTS idx_user_projects_updated ON user_projects(updated_at DESC)');
   FDb.Exec('CREATE INDEX IF NOT EXISTS idx_site_projects_category ON site_projects(category)');
   FDb.Exec('CREATE INDEX IF NOT EXISTS idx_site_updates_date ON site_updates(date DESC)');
   FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT url FROM repos WHERE repos.id=search_index.entity_id),'''') ' +
@@ -162,8 +170,8 @@ begin
     'WHERE kind=''model'' AND COALESCE(url,'''')=''''');
   FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT source FROM knowledge WHERE knowledge.slug=search_index.entity_id),'''') ' +
     'WHERE kind=''knowledge'' AND COALESCE(url,'''')=''''');
-  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''3'')');
-  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.6.0'')');
+  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''4'')');
+  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.7.0'')');
 end;
 
 destructor TZStudioStore.Destroy;

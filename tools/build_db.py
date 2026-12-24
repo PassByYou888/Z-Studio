@@ -15,8 +15,8 @@ import json
 import sqlite3
 from pathlib import Path
 
-SCHEMA_VERSION = "3"
-APP_VERSION = "2.6.0"
+SCHEMA_VERSION = "4"
+APP_VERSION = "2.7.0"
 
 DDL = """
 PRAGMA foreign_keys = ON;
@@ -184,6 +184,23 @@ CREATE TABLE site_updates (
   search_text TEXT DEFAULT ''
 );
 
+CREATE TABLE user_projects (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  name TEXT NOT NULL,
+  project_dir TEXT NOT NULL,
+  repo_id TEXT DEFAULT '',
+  repo_name TEXT DEFAULT '',
+  repo_dir TEXT DEFAULT '',
+  pmmake_file TEXT DEFAULT '',
+  unit_dir_count INTEGER DEFAULT 0,
+  unit_paths TEXT DEFAULT '',
+  sample_uses TEXT DEFAULT '',
+  status TEXT DEFAULT '',
+  note TEXT DEFAULT '',
+  created_at TEXT DEFAULT '',
+  updated_at TEXT DEFAULT ''
+);
+
 CREATE INDEX idx_repos_category ON repos(category);
 CREATE INDEX idx_demos_repo ON demos(repo_id);
 CREATE INDEX idx_demos_category ON demos(category);
@@ -328,7 +345,7 @@ def main() -> int:
             "app_version": APP_VERSION,
             "title": "Z-Studio",
             "site_url": site_meta.get("base_url", "https://zpascal.net") if isinstance(site_meta, dict) else "https://zpascal.net",
-            "updated_at": "2026-12-23",
+            "updated_at": "2026-12-24",
             "site_synced_at": str(site_meta.get("synced_at", "")) if isinstance(site_meta, dict) else "",
             "repo_count": str(len(repos)),
             "demo_count": str(len(demos)),

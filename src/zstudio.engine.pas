@@ -6,7 +6,7 @@ interface
 
 uses
   SysUtils, Classes, Math, Process, SyncObjs, FileUtil, ZStudio.Config, ZStudio.Store, ZStudio.Util,
-  ZStudio.Env;
+  ZStudio.Env, ZStudio.Projects;
 
 type
   TJobOutcome = record
@@ -22,6 +22,8 @@ type
     FKind: string;
     FRepoId, FRepoUrl, FGiteeUrl, FDemoId, FExeRel, FExeName: string;
     FModelId, FIncludePattern, FLogFile: string;
+    FProjectName, FProjectDir, FRepoName, FRepoDir: string;
+    FIntegration: TZProjectIntegrationResult;
     FPaths: TZStudioPaths;
     FAllowBuild, FForce: Boolean;
     FOutcome: TJobOutcome;
@@ -35,6 +37,7 @@ type
     FCancelRequested: Boolean;
     procedure InitProgress;
     function GetDone: Boolean;
+    procedure IntegrationProgress(StageCode, Percent: Integer; const StageText, Detail: string);
   protected
     procedure Execute; override;
   public
@@ -45,6 +48,8 @@ type
       const Paths: TZStudioPaths; AllowBuild: Boolean; const ModelId: string = '');
     constructor CreateBundle(const RepoId, RepoUrl, GiteeUrl, ModelId: string;
       const Paths: TZStudioPaths; Force: Boolean);
+    constructor CreateIntegrate(const ProjectName, ProjectDir, RepoId, RepoName, RepoDir: string;
+      const Paths: TZStudioPaths);
     destructor Destroy; override;
     procedure ReportProgress(StageCode, Percent: Integer; const StageText, Detail: string;
       BytesDone, BytesTotal: Int64);
@@ -53,6 +58,7 @@ type
     procedure Snapshot(out StageCode, Percent: Integer; out StageText, Detail: string;
       out BytesDone, BytesTotal: Int64; out UpdatedTick, StartTick: QWord; out Cancelled: Boolean);
     property Outcome: TJobOutcome read FOutcome;
+    property IntegrationResult: TZProjectIntegrationResult read FIntegration;
     property LogFile: string read FLogFile;
     property Done: Boolean read GetDone;
   end;
@@ -2174,6 +2180,29 @@ begin
   AppendLog(FLogFile, 'Job bundle ' + RepoId + ' model=' + ModelId);
 end;
 
+procedure TZStudioWorker.IntegrationProgress(StageCode, Percent: Integer; const StageText, Detail: string);
+begin
+  GStageCode := StageCode;
+  ReportProgress(StageCode, Percent, StageText, Detail, 0, 0);
+end;
+
+constructor TZStudioWorker.CreateIntegrate(const ProjectName, ProjectDir, RepoId, RepoName, RepoDir: string;
+  const Paths: TZStudioPaths);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  InitProgress;
+  FKind := 'integrate-project';
+  FProjectName := ProjectName;
+  FProjectDir := ProjectDir;
+  FRepoId := RepoId;
+  FRepoName := RepoName;
+  FRepoDir := RepoDir;
+  FPaths := Paths;
+  FLogFile := LocalAppDir + 'logs' + PathDelim + 'integrate_' + SafeFileComponent(ProjectName) + '_' +
+    FormatDateTime('yyyymmdd_hhnnss_zzz', Now) + '.log';
+  AppendLog(FLogFile, 'Job integrate-project ' + ProjectName + ' repo=' + RepoName);
+end;
 procedure TZStudioWorker.Execute;
 var
   RepoPath, Log, ModelPath, ModelLog: string;
@@ -2266,6 +2295,25 @@ begin
           FOutcome.Message := '已取消：准备模型环境'
         else
           FOutcome.Message := '模型环境准备失败，详情见日志';
+      end
+      else if FKind = 'integrate-project' then
+      begin
+        BeginProgressStage(1, 6, 0, '工程', '检查工程目录与仓库目录…');
+        Ok := IntegrateRepoIntoProject(FProjectName, FProjectDir, FRepoId, FRepoName, FRepoDir,
+          FPaths, @IntegrationProgress, FIntegration);
+        FOutcome.Success := Ok;
+        FOutcome.Path := FIntegration.ProjectDir;
+        FOutcome.Message := FIntegration.Message;
+        FOutcome.Log := FIntegration.PmmakeLog;
+        if Ok then
+        begin
+          EmitProgress(100, FIntegration.Message);
+          AppendLog(FLogFile, 'OK ' + FIntegration.Message);
+        end
+        else if CancelRequested then
+          FOutcome.Message := '已取消：项目接入'
+        else
+          AppendLog(FLogFile, 'FAIL ' + FOutcome.Message);
       end
       else if FKind = 'demo' then
       begin

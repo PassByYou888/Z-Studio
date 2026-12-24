@@ -118,6 +118,10 @@
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
+                <Filename Value="zstudio.projects.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
                 <Filename Value="zstudio.gdiplus.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>

@@ -11,7 +11,7 @@ uses
 
 type
   TZStudioMode = (zmGui, zmCheck, zmCheckEnv, zmPrepareEnv, zmList, zmSearch, zmLaunch, zmRunRepo,
-    zmDownloadRepo, zmDownloadModel, zmDownloadBundle, zmImportKb, zmSmoke, zmSyncSite);
+    zmDownloadRepo, zmDownloadModel, zmDownloadBundle, zmImportKb, zmSmoke, zmSyncSite, zmIntegrateProject);
 
   TZStudioOptions = record
     Mode: TZStudioMode;
@@ -32,6 +32,9 @@ type
     Kind: string;
     Category: string;
     Target: string;
+    ProjectName: string;
+    ProjectDir: string;
+    RepoName: string;
     IncludePattern: string;
     SiteBase: string;
     Limit: Integer;
