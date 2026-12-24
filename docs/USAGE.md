@@ -1,8 +1,8 @@
-# Z-Studio 2.3 使用说明
+# Z-Studio 2.4 使用说明
 
 ## 定位
 
-Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.3 在单 `TForm` 全自绘深色界面（无标准 LCL 可视控件与 `.lfm` 文件，说明见 `docs/UI_DESIGN.md`）与后台任务中心基础上，加入 Python / C++ / ModelScope 环境诊断、一键准备与缺失自动引导。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
+Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.4 在单 `TForm` 全自绘界面（无标准 LCL 可视控件与 `.lfm` 文件，说明见 `docs/UI_DESIGN.md`）与 2.3 运行环境集成基础上，完成界面与交互四项修正：标题区排版与 v2.4 胶囊、深色/浅色一键换肤并持久化、Demo 主按钮固定“一键运行”并显示就绪提示、左侧列表按本机能否直接运行做高亮/低亮分级。公开种子数据库是 `data/zstudio.db`，本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
 
 ## 构建
 
@@ -51,7 +51,7 @@ bin/ZStudio.exe
 - 模型下载目录：`%LOCALAPPDATA%\ZStudio\models`
 - 托管工具目录：`%LOCALAPPDATA%\ZStudio\tools\modelscope-venv`（缺失 ModelScope CLI 时自动创建）
 - 本机知识与日志：`%LOCALAPPDATA%\ZStudio\logs`
-- 设置文件：`%LOCALAPPDATA%\ZStudio\settings.ini`
+- 设置文件：`%LOCALAPPDATA%\ZStudio\settings.ini`（`[ui] theme` 保存主题偏好）
 
 ## 设置层与环境诊断
 
@@ -87,10 +87,11 @@ bin/ZStudio.exe
 
 - 顶部统计：显示数据库中的仓库、Demo、模型、知识、站点项目、更新动态数量；下方搜索框支持实时检索、多关键词 AND 组合与中文子串，Ctrl+F 聚焦、Esc 清空、Enter 应用。
 - 类型筛选：全部 / 演示 / 仓库 / 模型 / 知识 / 项目 / 动态共 7 个 chip；分类下拉根据当前类型动态填充；切换类型后回到“全部分类”。
-- 结果列表：自绘圆角行包含类型色条、字形图标、标题与副标题、本机状态或项目星标；默认最多显示 300 条，列表顶部显示总命中数；支持悬停、选中、滚动条与鼠标滚轮。
-- 详情区：展示类型与状态胶囊、真实截图（如有）、标题、副标题、结构化分段正文、依赖、仓库或模型路径、本机状态；无截图条目自动收紧头部，不留大块空白；正文可滚动。
+- 结果列表：自绘圆角行包含类型色条、字形图标、标题与副标题、本机状态或项目星标；默认最多显示 300 条，列表顶部显示总命中数；支持悬停、选中、滚动条与鼠标滚轮。左侧列表按就绪度分级：本机已有可执行文件、可直接运行的 Demo 高亮（青色浅底、亮色标题、绿色“可运行”徽章），需下载的 Demo 低亮（低对比灰底、暗色文字、琥珀“需下载”徽章）；仓库与模型以“已下载 / 需下载”区分。
+- 详情区：展示类型与状态胶囊、真实截图（如有）、标题、副标题、结构化分段正文、依赖、仓库或模型路径、本机状态；无截图条目自动收紧头部，不留大块空白；正文可滚动。Demo 状态显示“本机就绪”或“需下载后运行”。
+- 主题切换：头部标题右侧“深色 / 浅色”分段胶囊一键换肤，界面即时重绘并写入 `%LOCALAPPDATA%\ZStudio\settings.ini` 的 `[ui] theme`，重启后保持上次选择；深色保留 Aurora 视觉，浅色使用浅蓝白底、白色卡片与高对比深色文字。
 - 主按钮：随条目类型变化。
-  - Demo：“一键运行”。本机 Demo 根或已下载仓库找到可执行文件时直接启动；找不到时后台下载仓库、准备 Python 依赖、定位或构建 exe 后启动。
+  - Demo：固定显示“一键运行”，按钮旁按本机状态显示“已就绪，可直接运行”（绿色）或“需下载后才能运行”（琥珀色）。本机 Demo 根或已下载仓库找到可执行文件时直接启动；找不到时按钮仍可点击，后台下载仓库、准备 Python 依赖、定位或构建 exe 后启动。
   - 仓库：“一键下载仓库 / 更新仓库”。优先 `git clone --depth 1`，失败回退 GitHub / Gitee ZIP 下载与解压；构建时自动准备 Python 依赖与 C++ 工具链。
   - 模型：“一键下载模型”。调用 ModelScope CLI（缺失时自动引导托管环境）下载到本机模型目录。
   - 知识：“复制正文”。
@@ -154,7 +155,7 @@ bin/ZStudio.exe --help
 - `--download-model <owner/name>`：调用 ModelScope CLI 下载模型；`--include=PATTERN` 可只下载匹配文件。
 - `--import-kb`：把本机 Markdown 目录导入本机数据库；`--import-kb=<dir>` 或使用设置中的知识目录。
 - `--sync-site`：通过 WinHTTP 在线同步站点项目与更新动态到本机数据库；已有 Schema 2 本机库会先原地迁移到 Schema 3；`--site-base=<url>` 可覆盖默认站点地址 `https://zpascal.net`。
-- `--smoke`：GUI 冒烟；验证默认列表、演示分类搜索“语音”、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情与设置层，并把 7 张客户区截图保存到 `--shot-dir`；通过退出码 0。
+- `--smoke`：GUI 冒烟；验证默认列表、演示分类搜索“语音”、精选 Demo 详情、模型详情、知识详情、站点项目详情、更新动态详情与设置层、主题切换与 Demo 运行提示，并把 9 张客户区截图保存到 `--shot-dir`；通过退出码 0。
 - `--db=<file>`：指定本机数据库路径；`--seed-db=<file>`：指定种子库；`--reset-db`：用种子库重置本机库。
 - `--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`：临时覆盖本机目录。
 - `--pmmake=<file>`、`--modelscope=<file>`、`--python=<file>`：临时指定工具路径。
@@ -172,6 +173,8 @@ bin/ZStudio.exe --help
 - `default_visible`：默认可见列表条数（最多 300）。
 - `search_voice_total`、`search_voice_visible`：演示分类下搜索“语音”的总数与显示数。
 - `detail_opened`、`model_opened`、`knowledge_opened`、`site_project_opened`、`site_update_opened`、`settings_opened`：各详情与设置层是否打开并含内容。
+- `theme_toggled`：调用浅色切换后主题状态是否生效。
+- `run_hint_ok`：选中 Demo 时主按钮是否为“一键运行”，且按钮旁提示非空、就绪类型有效。
 - `errors`：断言或截图错误列表。
 
 ### `--check` 输出字段
@@ -194,7 +197,8 @@ bin/ZStudio.exe --help
 
 - 首次打开列表没有选中条目：点击任意条目或直接输入搜索词；程序会自动选中首条并更新详情。
 - 下载 / 构建看起来没反应：查看窗口底部任务中心抽屉，确认进度条、阶段与百分比；需要停止时点击“取消”，模型下载会保留已下载分片。
-- Demo 显示“本机未找到”：设置 Demo 根目录，或直接点击“一键运行”让后台下载仓库、定位或构建 exe；也可用 `--check --demo-root=...` 定位。
+- Demo 提示“需下载后才能运行”：可设置 Demo 根目录指向已有可执行文件，或直接点击“一键运行”让后台下载仓库、定位或构建 exe；也可用 `--check --demo-root=...` 定位。已有可执行文件时列表高亮、按钮旁显示“已就绪，可直接运行”。
+- 想切回深色/浅色：点击头部“深色 / 浅色”分段胶囊；选择会写入 settings.ini 并在下次启动时恢复。
 - 仓库下载失败：确认本机有 `git` 与网络；失败时会尝试 GitHub / Gitee ZIP 回退，日志写入 `%LOCALAPPDATA%\ZStudio\logs`。
 - 仓库构建失败：先查看 `--check-env` 或设置层的环境诊断。Pascal 仓库确认 `pmmake` 可执行；C++ 仓库确认已安装 Visual Studio（含 C++ 工具集）或 CMake+MinGW；Python 依赖失败时确认设置中的 Python 带 pip 并检查 `%LOCALAPPDATA%\ZStudio\logs` 日志尾部。
 - 模型下载失败：确认网络与 ModelScope 登录态；如果本机没有 `modelscope`，先点击设置层“准备模型环境”或执行 `--prepare-env --target=modelscope`。私有模型仓需要相应访问权限。
