@@ -584,21 +584,21 @@ function LoadThemePreference: string;
 var
   Ini: TIniFile;
 begin
-  Result := 'dark';
+  Result := 'light';
   if not FileExists(SettingsFilePath) then
     Exit;
   try
     Ini := TIniFile.Create(SettingsFilePath);
     try
-      Result := LowerCase(Trim(Ini.ReadString('ui', 'theme', 'dark')));
+      Result := LowerCase(Trim(Ini.ReadString('ui', 'theme', 'light')));
     finally
       Ini.Free;
     end;
   except
-    Result := 'dark';
+    Result := 'light';
   end;
   if Result <> 'light' then
-    Result := 'dark';
+    Result := 'light';
 end;
 
 function SaveThemePreference(const ThemeName: string): Boolean;

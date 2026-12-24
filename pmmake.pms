@@ -28,7 +28,9 @@ project ZStudio begin
            'src\zstudio.online.pas',
            'src\zstudio.share.pas',
            'src\zstudio.projects.pas',
-           'src\zstudio.gdiplus.pas',
-           'src\zstudio.render.pas',
+           'src\zstudio.theme.pas',
+           'src\zstudio.settingsform.pas',
+           'src\zstudio.projectwizard.pas',
+           'src\zstudio.depsform.pas',
            'src\zstudio.main.pas';
 end

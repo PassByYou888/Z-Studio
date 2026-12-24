@@ -175,7 +175,7 @@ var
   Q: TZStudioQuery;
 begin
   Result := False;
-  FillChar(P, SizeOf(P), 0);
+  P := Default(TZUserProject);
   if (Db = nil) or (Trim(ProjectDir) = '') then
     Exit;
   EnsureUserProjectSchema(Db);
@@ -202,7 +202,7 @@ var
   Q: TZStudioQuery;
 begin
   Result := False;
-  FillChar(P, SizeOf(P), 0);
+  P := Default(TZUserProject);
   if Db = nil then
     Exit;
   EnsureUserProjectSchema(Db);

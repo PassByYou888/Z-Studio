@@ -122,11 +122,19 @@
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
-                <Filename Value="zstudio.gdiplus.pas"/>
+                <Filename Value="zstudio.theme.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
-                <Filename Value="zstudio.render.pas"/>
+                <Filename Value="zstudio.settingsform.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
+                <Filename Value="zstudio.projectwizard.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
+                <Filename Value="zstudio.depsform.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>

@@ -1,0 +1,217 @@
+object ZProjectWizardForm: TZProjectWizardForm
+  Left = 140
+  Top = 90
+  ClientHeight = 700
+  ClientWidth = 860
+  Caption = 'Z-Studio 项目接入向导'
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -16
+  Font.Name = 'Microsoft YaHei UI'
+  Font.Style = []
+  Position = poOwnerFormCenter
+  OnCreate = FormCreate
+  OnShow = FormShow
+  TextHeight = 21
+  Constraints.MinHeight = 640
+  Constraints.MinWidth = 800
+  object PanelHeader: TPanel
+    Left = 0
+    Top = 0
+    Width = 860
+    Height = 72
+    Align = alTop
+    BevelOuter = bvNone
+    TabOrder = 0
+    object LblTitle: TLabel
+      Left = 24
+      Top = 10
+      Width = 360
+      Height = 30
+      Caption = '把你的 Pascal 工程接入已下载仓库'
+      Font.Height = -24
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object LblSubtitle: TLabel
+      Left = 24
+      Top = 43
+      Width = 760
+      Height = 20
+      Anchors = [akLeft, akTop, akRight]
+      AutoSize = False
+      Caption = '填写工程名和工程路径，选择已下载仓库，一键调用 pmmake 生成引用与工程文件。'
+      Font.Height = -16
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = []
+      ParentFont = False
+    end
+  end
+  object PanelBody: TPanel
+    Left = 0
+    Top = 72
+    Width = 860
+    Height = 570
+    Align = alClient
+    BevelOuter = bvNone
+    TabOrder = 1
+    object LblName: TLabel
+      Left = 24
+      Top = 14
+      Width = 120
+      Height = 22
+      Caption = '工程名'
+      AutoSize = False
+    end
+    object EditName: TEdit
+      Left = 180
+      Top = 10
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 0
+    end
+    object LblProjDir: TLabel
+      Left = 24
+      Top = 58
+      Width = 140
+      Height = 22
+      Caption = '工程目录'
+      AutoSize = False
+    end
+    object EditProjDir: TEdit
+      Left = 180
+      Top = 54
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 1
+    end
+    object BtnBrowseProject: TButton
+      Left = 676
+      Top = 53
+      Width = 128
+      Height = 32
+      Anchors = [akTop, akRight]
+      Caption = '浏览工程…'
+      TabOrder = 2
+      OnClick = BtnBrowseProjectClick
+    end
+    object LblRepoDir: TLabel
+      Left = 24
+      Top = 102
+      Width = 140
+      Height = 22
+      Caption = '仓库目录'
+      AutoSize = False
+    end
+    object EditRepoDir: TEdit
+      Left = 180
+      Top = 98
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 3
+      OnChange = EditRepoDirChange
+    end
+    object BtnBrowseRepo: TButton
+      Left = 676
+      Top = 97
+      Width = 128
+      Height = 32
+      Anchors = [akTop, akRight]
+      Caption = '浏览仓库…'
+      TabOrder = 4
+      OnClick = BtnBrowseRepoClick
+    end
+    object LblRepos: TLabel
+      Left = 24
+      Top = 142
+      Width = 420
+      Height = 22
+      Caption = '本机已下载仓库（点选自动填入）'
+      AutoSize = False
+    end
+    object ListBoxRepos: TListBox
+      Left = 24
+      Top = 168
+      Width = 780
+      Height = 96
+      Anchors = [akLeft, akTop, akRight]
+      ItemHeight = 26
+      TabOrder = 5
+      OnClick = ListBoxReposClick
+    end
+    object LblStatus: TLabel
+      Left = 24
+      Top = 274
+      Width = 780
+      Height = 42
+      Anchors = [akLeft, akTop, akRight]
+      AutoSize = False
+      Caption = '就绪：选择工程目录和仓库目录后点击“一键接入”。'
+      WordWrap = True
+    end
+    object MemoResult: TMemo
+      Left = 24
+      Top = 322
+      Width = 780
+      Height = 232
+      Anchors = [akLeft, akTop, akRight, akBottom]
+      BorderStyle = bsNone
+      ReadOnly = True
+      ScrollBars = ssVertical
+      TabOrder = 6
+    end
+  end
+  object PanelBottom: TPanel
+    Left = 0
+    Top = 642
+    Width = 860
+    Height = 58
+    Align = alBottom
+    BevelOuter = bvNone
+    TabOrder = 2
+    object BtnIntegrate: TButton
+      Left = 24
+      Top = 10
+      Width = 210
+      Height = 38
+      Caption = '一键接入并生成配置'
+      Default = True
+      TabOrder = 0
+      OnClick = BtnIntegrateClick
+    end
+    object BtnOpenProject: TButton
+      Left = 250
+      Top = 10
+      Width = 130
+      Height = 38
+      Caption = '打开工程目录'
+      TabOrder = 1
+      OnClick = BtnOpenProjectClick
+    end
+    object BtnCopyUses: TButton
+      Left = 396
+      Top = 10
+      Width = 130
+      Height = 38
+      Caption = '复制 uses'
+      TabOrder = 2
+      OnClick = BtnCopyUsesClick
+    end
+    object BtnClose: TButton
+      Left = 740
+      Top = 10
+      Width = 96
+      Height = 38
+      Anchors = [akTop, akRight]
+      Caption = '关闭'
+      Cancel = True
+      TabOrder = 3
+      OnClick = BtnCloseClick
+    end
+  end
+end

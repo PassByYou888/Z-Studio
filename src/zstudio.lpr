@@ -10,11 +10,12 @@ uses
   ZStudio.Projects;
 
 const
-  ZSTUDIO_VERSION = '2.8.0';
+  ZSTUDIO_VERSION = '2.9.0';
   ZSTUDIO_BUILD = '2026-12-24';
 
 var
   ParseErrorText: string;
+  MainForm: TZStudioMainForm;
 
 procedure PrintUsage;
 begin
@@ -1854,16 +1855,16 @@ begin
       end;
   end;
 
-  RequireDerivedFormResource := False;
+  RequireDerivedFormResource := True;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.8';
-  Application.CreateForm(TZStudioMainForm, frmMain);
+  Application.Title := 'Z-Studio 2.9';
+  Application.CreateForm(TZStudioMainForm, MainForm);
   Application.Run;
   if GOptions.Mode = zmSmoke then
   begin
-    if frmMain.SmokeFinished then
-      Halt(frmMain.SmokeExitCode)
+    if MainForm.SmokeFinished then
+      Halt(MainForm.SmokeExitCode)
     else
       Halt(1);
   end;

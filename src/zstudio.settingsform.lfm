@@ -1,0 +1,350 @@
+object ZSettingsForm: TZSettingsForm
+  Left = 120
+  Top = 80
+  ClientHeight = 680
+  ClientWidth = 800
+  Caption = 'Z-Studio 设置'
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -16
+  Font.Name = 'Microsoft YaHei UI'
+  Font.Style = []
+  Position = poOwnerFormCenter
+  OnCreate = FormCreate
+  OnShow = FormShow
+  TextHeight = 21
+  Constraints.MinHeight = 640
+  Constraints.MinWidth = 760
+  object PanelHeader: TPanel
+    Left = 0
+    Top = 0
+    Width = 800
+    Height = 70
+    Align = alTop
+    BevelOuter = bvNone
+    TabOrder = 0
+    object LblTitle: TLabel
+      Left = 24
+      Top = 10
+      Width = 300
+      Height = 30
+      Caption = '本机路径与环境设置'
+      Font.Height = -24
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object LblSubtitle: TLabel
+      Left = 24
+      Top = 42
+      Width = 650
+      Height = 20
+      Caption = '留空使用自动探测；保存后立即生效。可直接粘贴路径。'
+      Font.Height = -16
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = []
+      ParentFont = False
+    end
+  end
+  object PanelBody: TPanel
+    Left = 0
+    Top = 70
+    Width = 800
+    Height = 374
+    Align = alTop
+    BevelOuter = bvNone
+    TabOrder = 1
+    object Lbl0: TLabel
+      Left = 24
+      Top = 14
+      Width = 165
+      Height = 22
+      Caption = '本机 Demo 根目录'
+      AutoSize = False
+    end
+    object Edit0: TEdit
+      Left = 198
+      Top = 10
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 0
+    end
+    object BtnBrowse0: TButton
+      Left = 688
+      Top = 9
+      Width = 88
+      Height = 32
+      Anchors = [akTop, akRight]
+      Caption = '浏览…'
+      TabOrder = 1
+      Tag = 0
+      OnClick = BtnBrowseClick
+    end
+    object Lbl1: TLabel
+      Left = 24
+      Top = 58
+      Width = 165
+      Height = 22
+      Caption = '开源仓库下载目录'
+      AutoSize = False
+    end
+    object Edit1: TEdit
+      Left = 198
+      Top = 54
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 2
+    end
+    object BtnBrowse1: TButton
+      Left = 688
+      Top = 53
+      Width = 88
+      Height = 32
+      Anchors = [akTop, akRight]
+      Caption = '浏览…'
+      TabOrder = 3
+      Tag = 1
+      OnClick = BtnBrowseClick
+    end
+    object Lbl2: TLabel
+      Left = 24
+      Top = 102
+      Width = 165
+      Height = 22
+      Caption = '模型下载目录'
+      AutoSize = False
+    end
+    object Edit2: TEdit
+      Left = 198
+      Top = 98
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 4
+    end
+    object BtnBrowse2: TButton
+      Left = 688
+      Top = 97
+      Width = 88
+      Height = 32
+      Anchors = [akTop, akRight]
+      Caption = '浏览…'
+      TabOrder = 5
+      Tag = 2
+      OnClick = BtnBrowseClick
+    end
+    object Lbl3: TLabel
+      Left = 24
+      Top = 146
+      Width = 165
+      Height = 22
+      Caption = '本地知识目录'
+      AutoSize = False
+    end
+    object Edit3: TEdit
+      Left = 198
+      Top = 142
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 6
+    end
+    object BtnBrowse3: TButton
+      Left = 688
+      Top = 141
+      Width = 88
+      Height = 32
+      Anchors = [akTop, akRight]
+      Caption = '浏览…'
+      TabOrder = 7
+      Tag = 3
+      OnClick = BtnBrowseClick
+    end
+    object Lbl4: TLabel
+      Left = 24
+      Top = 190
+      Width = 165
+      Height = 22
+      Caption = 'pmmake 路径'
+      AutoSize = False
+    end
+    object Edit4: TEdit
+      Left = 198
+      Top = 186
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 8
+    end
+    object BtnBrowse4: TButton
+      Left = 688
+      Top = 185
+      Width = 88
+      Height = 32
+      Anchors = [akTop, akRight]
+      Caption = '浏览…'
+      TabOrder = 9
+      Tag = 4
+      OnClick = BtnBrowseClick
+    end
+    object Lbl5: TLabel
+      Left = 24
+      Top = 234
+      Width = 165
+      Height = 22
+      Caption = 'modelscope 路径'
+      AutoSize = False
+    end
+    object Edit5: TEdit
+      Left = 198
+      Top = 230
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 10
+    end
+    object BtnBrowse5: TButton
+      Left = 688
+      Top = 229
+      Width = 88
+      Height = 32
+      Anchors = [akTop, akRight]
+      Caption = '浏览…'
+      TabOrder = 11
+      Tag = 5
+      OnClick = BtnBrowseClick
+    end
+    object Lbl6: TLabel
+      Left = 24
+      Top = 278
+      Width = 165
+      Height = 22
+      Caption = 'Python 解释器'
+      AutoSize = False
+    end
+    object Edit6: TEdit
+      Left = 198
+      Top = 274
+      Width = 480
+      Height = 30
+      Anchors = [akLeft, akTop, akRight]
+      TabOrder = 12
+    end
+    object BtnBrowse6: TButton
+      Left = 688
+      Top = 273
+      Width = 88
+      Height = 32
+      Anchors = [akTop, akRight]
+      Caption = '浏览…'
+      TabOrder = 13
+      Tag = 6
+      OnClick = BtnBrowseClick
+    end
+    object LblPip: TLabel
+      Left = 24
+      Top = 326
+      Width = 165
+      Height = 22
+      Caption = '国内 PyPI 镜像'
+      AutoSize = False
+    end
+    object ComboPipMirror: TComboBox
+      Left = 198
+      Top = 322
+      Width = 250
+      Height = 30
+      Style = csDropDownList
+      TabOrder = 14
+      Items.Strings = (
+        '自动测速（推荐）'
+        '清华 TUNA'
+        '阿里云'
+        '腾讯云'
+        '中科大 USTC'
+        '华为云'
+        'PyPI 官方')
+    end
+    object BtnProbeEnv: TButton
+      Left = 478
+      Top = 320
+      Width = 140
+      Height = 34
+      Anchors = [akTop, akRight]
+      Caption = '重新检测环境'
+      TabOrder = 15
+      OnClick = BtnProbeEnvClick
+    end
+  end
+  object PanelEnv: TPanel
+    Left = 0
+    Top = 444
+    Width = 800
+    Height = 176
+    Align = alTop
+    BevelOuter = bvNone
+    TabOrder = 2
+    object LblEnvInfo: TLabel
+      Left = 24
+      Top = 0
+      Width = 300
+      Height = 22
+      Caption = '环境探测结果'
+      AutoSize = False
+    end
+    object MemoEnvInfo: TMemo
+      Left = 24
+      Top = 26
+      Width = 752
+      Height = 142
+      Anchors = [akLeft, akTop, akRight, akBottom]
+      BorderStyle = bsNone
+      ReadOnly = True
+      ScrollBars = ssVertical
+      TabOrder = 0
+    end
+  end
+  object PanelBottom: TPanel
+    Left = 0
+    Top = 626
+    Width = 800
+    Height = 54
+    Align = alBottom
+    BevelOuter = bvNone
+    TabOrder = 3
+    object BtnPrepareEnv: TButton
+      Left = 24
+      Top = 10
+      Width = 170
+      Height = 36
+      Caption = '准备模型环境'
+      TabOrder = 0
+      OnClick = BtnPrepareEnvClick
+    end
+    object BtnSave: TButton
+      Left = 546
+      Top = 10
+      Width = 112
+      Height = 36
+      Anchors = [akTop, akRight]
+      Caption = '保存'
+      Default = True
+      TabOrder = 1
+      OnClick = BtnSaveClick
+    end
+    object BtnCancel: TButton
+      Left = 666
+      Top = 10
+      Width = 110
+      Height = 36
+      Anchors = [akTop, akRight]
+      Caption = '关闭'
+      Cancel = True
+      TabOrder = 2
+      OnClick = BtnCancelClick
+    end
+  end
+end

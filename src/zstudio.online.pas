@@ -38,7 +38,7 @@ TZDownloadPackageSpec = record
 const
   Z_DOWNLOAD_PACKAGES: array[0..1] of TZDownloadPackageSpec = (
     (IdMatch: 'zstudio-desktop'; RepoMatch: 'z-studio'; ProductMatch: 'z-studio';
-     RepoSlug: 'Z-Studio'; Tag: 'v2.8.0'; Asset: 'ZStudio-Setup-2.8.0.exe'),
+     RepoSlug: 'Z-Studio'; Tag: 'v2.9.0'; Asset: 'ZStudio-Setup-2.9.0.exe'),
     (IdMatch: 'z-chart'; RepoMatch: 'z-chart'; ProductMatch: 'z-chart';
      RepoSlug: 'Z-Chart'; Tag: 'v1.0.0'; Asset: 'zchart-quickstart-win64-v1.0.0.zip')
   );
@@ -53,7 +53,7 @@ type
   end;
   TZDependencyAssets = array of TZDependencyAsset;
 
-{ Z-Studio 2.8 dependency center catalog. Every item is a real, verified
+{ Z-Studio 2.9 dependency center catalog. Every item is a real, verified
   release asset. LingoFuse supplies per-platform prebuilt dynamic libraries;
   Z-Raster supplies per-platform C/C++ FFmpeg runtimes. Each item resolves to
   up to three direct channels (zpascal.net mirror, GitHub Releases, Gitee
