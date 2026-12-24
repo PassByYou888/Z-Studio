@@ -26,6 +26,23 @@ type
   If Gitee is unavailable, at least two channels (zpascal.net + GitHub) are
   required. Add new package maps here; do not emit a single-channel download
   strip. }
+TZDownloadPackageSpec = record
+    IdMatch, RepoMatch, ProductMatch: string;
+    RepoSlug, Tag, Asset: string;
+  end;
+
+{ Every downloadable binary/SDK shown in the client must come from this table.
+  The three URLs are generated from one verified asset name, so the site mirror
+  and both release assets can never drift apart. Add a new verified package
+  here only after the same file has been uploaded to all three channels. }
+const
+  Z_DOWNLOAD_PACKAGES: array[0..1] of TZDownloadPackageSpec = (
+    (IdMatch: 'zstudio-desktop'; RepoMatch: 'z-studio'; ProductMatch: 'z-studio';
+     RepoSlug: 'Z-Studio'; Tag: 'v2.6.0'; Asset: 'ZStudio-Setup-2.6.0.exe'),
+    (IdMatch: 'z-chart'; RepoMatch: 'z-chart'; ProductMatch: 'z-chart';
+     RepoSlug: 'Z-Chart'; Tag: 'v1.0.0'; Asset: 'zchart-quickstart-win64-v1.0.0.zip')
+  );
+
 function ResolveDownloadChannels(const Kind, Id, RepoId, Product, RepoUrl,
   GiteeUrl, LatestReleaseUrl, SiteBase: string): TZDownloadChannels;
 
@@ -41,21 +58,56 @@ begin
   A[High(A)].Url := Trim(Url);
 end;
 
-function IsZChartRef(const Id, RepoId, Product: string): Boolean;
+function NormalizeMatchValue(const Value: string): string;
 var
-  R, I, P: string;
+  V: string;
+  P: Integer;
 begin
-  R := LowerCase(Trim(RepoId));
+  V := LowerCase(Trim(Value));
+  while (Length(V) > 0) and (V[Length(V)] = '/') do
+    Delete(V, Length(V), 1);
+  P := LastDelimiter('/', V);
+  if P > 0 then
+    V := Copy(V, P + 1, MaxInt);
+  if Copy(V, 1, 4) = 'www.' then
+    Delete(V, 1, 4);
+  Result := V;
+end;
+
+function PackageMatches(const Spec: TZDownloadPackageSpec; const Id, RepoId,
+  Product, RepoUrl, GiteeUrl: string): Boolean;
+var
+  I, R, P, U, G: string;
+begin
   I := LowerCase(Trim(Id));
+  R := NormalizeMatchValue(RepoId);
   P := LowerCase(Trim(Product));
-  Result := (R = 'z-chart') or (R = 'passbyyou888/z-chart') or
-    (I = 'z-chart') or (I = 'passbyyou888/z-chart') or (P = 'z-chart');
+  U := NormalizeMatchValue(RepoUrl);
+  G := NormalizeMatchValue(GiteeUrl);
+  Result := ((Spec.IdMatch <> '') and (I = Spec.IdMatch)) or
+    ((Spec.RepoMatch <> '') and ((R = Spec.RepoMatch) or (U = Spec.RepoMatch) or
+      (G = Spec.RepoMatch))) or
+    ((Spec.ProductMatch <> '') and (P = Spec.ProductMatch));
+end;
+
+procedure AddThreeChannelPackage(var A: TZDownloadChannels; const Base: string;
+  const Spec: TZDownloadPackageSpec);
+begin
+  AddDownloadChannel(A, 'zpascal', 'zpascal.net 站内下载',
+    Base + '/download/' + Spec.Asset);
+  AddDownloadChannel(A, 'github', 'GitHub Releases 下载',
+    'https://github.com/PassByYou888/' + Spec.RepoSlug + '/releases/download/' +
+    Spec.Tag + '/' + Spec.Asset);
+  AddDownloadChannel(A, 'gitee', 'Gitee Releases 下载',
+    'https://gitee.com/passbyyou888/' + Spec.RepoSlug + '/releases/download/' +
+    Spec.Tag + '/' + Spec.Asset);
 end;
 
 function ResolveDownloadChannels(const Kind, Id, RepoId, Product, RepoUrl,
   GiteeUrl, LatestReleaseUrl, SiteBase: string): TZDownloadChannels;
 var
   Base: string;
+  I: Integer;
 begin
   Result := nil;
   if (Kind <> 'demo') and (Kind <> 'repo') and (Kind <> 'project') then
@@ -65,17 +117,12 @@ begin
     Base := DefaultSiteBase;
   while (Length(Base) > 0) and (Base[Length(Base)] = '/') do
     Delete(Base, Length(Base), 1);
-  if IsZChartRef(Id, RepoId, Product) then
-  begin
-    { Z-Chart quick-start bundle v1.0.0: same 11.7 MB file on three channels,
-      verified SHA-256 eccce70075b0a2944390bf05d9ed9dca13fd0fd9e1c103c132554e7915e89371. }
-    AddDownloadChannel(Result, 'zpascal', 'zpascal.net 站内下载',
-      Base + '/download/zchart-quickstart-win64-v1.0.0.zip');
-    AddDownloadChannel(Result, 'github', 'GitHub Releases 下载',
-      'https://github.com/PassByYou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip');
-    AddDownloadChannel(Result, 'gitee', 'Gitee Releases 下载',
-      'https://gitee.com/passbyyou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip');
-  end;
+  for I := Low(Z_DOWNLOAD_PACKAGES) to High(Z_DOWNLOAD_PACKAGES) do
+    if PackageMatches(Z_DOWNLOAD_PACKAGES[I], Id, RepoId, Product, RepoUrl, GiteeUrl) then
+    begin
+      AddThreeChannelPackage(Result, Base, Z_DOWNLOAD_PACKAGES[I]);
+      Exit;
+    end;
 end;
 
 function DefaultSiteBase: string;
