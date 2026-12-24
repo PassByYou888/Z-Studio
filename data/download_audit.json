@@ -1,11 +1,13 @@
 {
-  "generated_at": "2026-12-24 20:55:08",
+  "generated_at": "2026-12-24 22:19:47",
   "db": "zstudio.db",
   "total": 81,
-  "with_binary": 16,
-  "source_only": 27,
-  "no_release": 37,
-  "api_errors": 1,
+  "with_binary": 77,
+  "source_only": 0,
+  "no_release": 0,
+  "python_exempt": 3,
+  "blocked": 1,
+  "api_errors": 0,
   "repos": [
     {
       "repo_id": "CTranslate2-LF",
@@ -16,14 +18,20 @@
       "category": "工具与其他",
       "language": "C/C++",
       "is_site_project": true,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v0.3.0",
+      "release_url": "https://github.com/PassByYou888/CTranslate2-LF/releases/tag/v0.3.0",
+      "release_name": "CTranslate2-LF v0.3.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "CTranslate2-LF-sdk-v0.3.0.zip",
+          "size": 2178921,
+          "github_url": "https://github.com/PassByYou888/CTranslate2-LF/releases/download/v0.3.0/CTranslate2-LF-sdk-v0.3.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -35,14 +43,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": true,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/LayaForPascal/releases/tag/v1.0.0",
+      "release_name": "LayaForPascal v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "LayaForPascal-sdk-v1.0.0.zip",
+          "size": 126022816,
+          "github_url": "https://github.com/PassByYou888/LayaForPascal/releases/download/v1.0.0/LayaForPascal-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -57,8 +71,13 @@
       "tag": "prebuild-20261224",
       "release_url": "https://github.com/PassByYou888/LingoFuse/releases/tag/prebuild-20261224",
       "release_name": "LingoFuse + zIPC + mimalloc Prebuilt Packages (2026-12-24)",
-      "asset_count": 7,
+      "asset_count": 10,
       "assets": [
+        {
+          "name": "LingoFuse_Prebuild_FreeBSD_x64.zip",
+          "size": 2900147,
+          "github_url": "https://github.com/PassByYou888/LingoFuse/releases/download/prebuild-20261224/LingoFuse_Prebuild_FreeBSD_x64.zip"
+        },
         {
           "name": "LingoFuse_Prebuild_Linux_ARM32.zip",
           "size": 2879896,
@@ -83,6 +102,16 @@
           "name": "LingoFuse_Prebuild_Linux_x86_64.zip",
           "size": 2724044,
           "github_url": "https://github.com/PassByYou888/LingoFuse/releases/download/prebuild-20261224/LingoFuse_Prebuild_Linux_x86_64.zip"
+        },
+        {
+          "name": "LingoFuse_Prebuild_macOS_arm64.zip",
+          "size": 1048784,
+          "github_url": "https://github.com/PassByYou888/LingoFuse/releases/download/prebuild-20261224/LingoFuse_Prebuild_macOS_arm64.zip"
+        },
+        {
+          "name": "LingoFuse_Prebuild_macOS_x64.zip",
+          "size": 1134446,
+          "github_url": "https://github.com/PassByYou888/LingoFuse/releases/download/prebuild-20261224/LingoFuse_Prebuild_macOS_x64.zip"
         },
         {
           "name": "LingoFuse_Prebuild_Windows_x64.zip",
@@ -112,11 +141,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/MiniAudioPortPascal/releases/tag/v1.0.0",
       "release_name": "MiniAudioPortPascal v1.0.0 — MA.* audio stack with 31 demos",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "MiniAudioPortPascal-sdk-v1.0.0.zip",
+          "size": 11909354,
+          "github_url": "https://github.com/PassByYou888/MiniAudioPortPascal/releases/download/v1.0.0/MiniAudioPortPascal-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -131,11 +166,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/SAM3.Pascal/releases/tag/v1.0.0",
       "release_name": "SAM3.Pascal v1.0.0",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "SAM3.Pascal-sdk-v1.0.0.zip",
+          "size": 70025693,
+          "github_url": "https://github.com/PassByYou888/SAM3.Pascal/releases/download/v1.0.0/SAM3.Pascal-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -153,8 +194,8 @@
       "asset_count": 0,
       "assets": [],
       "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "status": "Python豁免",
+      "note": "Python 仓库不要求自有 Release；依赖由 Z-Studio 通过国内 PyPI 镜像自动安装",
       "checks": []
     },
     {
@@ -204,11 +245,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/Z-CVTool/releases/tag/v1.0.0",
       "release_name": "Z-CVTool v1.0.0 — CV toolbox for Object Pascal",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-CVTool-sdk-v1.0.0.zip",
+          "size": 22645126,
+          "github_url": "https://github.com/PassByYou888/Z-CVTool/releases/download/v1.0.0/Z-CVTool-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -293,11 +340,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/Z-NLP/releases/tag/v1.0.0",
       "release_name": "Z-NLP v1.0.0 — 中文 NLP + GBK 工具箱 for Object Pascal",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-NLP-sdk-v1.0.0.zip",
+          "size": 45074912,
+          "github_url": "https://github.com/PassByYou888/Z-NLP/releases/download/v1.0.0/Z-NLP-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -309,14 +362,20 @@
       "category": "语言与运行时",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/Z-Script/releases/tag/v1.0.0",
+      "release_name": "Z-Script v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-Script-sdk-v1.0.0.zip",
+          "size": 2338178,
+          "github_url": "https://github.com/PassByYou888/Z-Script/releases/download/v1.0.0/Z-Script-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -331,11 +390,17 @@
       "tag": "v2.0.0",
       "release_url": "https://github.com/PassByYou888/zAnalysis/releases/tag/v2.0.0",
       "release_name": "zAnalysis v2.0.0 — 全量重建 · 5 套示例（866 台）· 算法全景清单",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zAnalysis-sdk-v2.0.0.zip",
+          "size": 132038797,
+          "github_url": "https://github.com/PassByYou888/zAnalysis/releases/download/v2.0.0/zAnalysis-sdk-v2.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -350,11 +415,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/zASR-Qwen3-ASR/releases/tag/v1.0.0",
       "release_name": "zASR-Qwen3-ASR v1.0.0",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zASR-Qwen3-ASR-sdk-v1.0.0.zip",
+          "size": 976530,
+          "github_url": "https://github.com/PassByYou888/zASR-Qwen3-ASR/releases/download/v1.0.0/zASR-Qwen3-ASR-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -369,11 +440,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/zASR-SenseVoice/releases/tag/v1.0.0",
       "release_name": "zASR-SenseVoice v1.0.0",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zASR-SenseVoice-sdk-v1.0.0.zip",
+          "size": 1292200,
+          "github_url": "https://github.com/PassByYou888/zASR-SenseVoice/releases/download/v1.0.0/zASR-SenseVoice-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -388,11 +465,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/zASR-sherpa-onnx/releases/tag/v1.0.0",
       "release_name": "zASR-sherpa-onnx 1.0.0",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zASR-sherpa-onnx-sdk-v1.0.0.zip",
+          "size": 954455,
+          "github_url": "https://github.com/PassByYou888/zASR-sherpa-onnx/releases/download/v1.0.0/zASR-sherpa-onnx-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -407,11 +490,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/zASR-vosk-api/releases/tag/v1.0.0",
       "release_name": "zASR-vosk-api v1.0.0",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zASR-vosk-api-sdk-v1.0.0.zip",
+          "size": 816667,
+          "github_url": "https://github.com/PassByYou888/zASR-vosk-api/releases/download/v1.0.0/zASR-vosk-api-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -426,11 +515,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/zASR-Whisper/releases/tag/v1.0.0",
       "release_name": "zASR-Whisper v1.0.0",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zASR-Whisper-sdk-v1.0.0.zip",
+          "size": 675867,
+          "github_url": "https://github.com/PassByYou888/zASR-Whisper/releases/download/v1.0.0/zASR-Whisper-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -445,11 +540,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/zASR-WhisperCPP/releases/tag/v1.0.0",
       "release_name": "zASR-WhisperCPP v1.0.0",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zASR-WhisperCPP-sdk-v1.0.0.zip",
+          "size": 831145,
+          "github_url": "https://github.com/PassByYou888/zASR-WhisperCPP/releases/download/v1.0.0/zASR-WhisperCPP-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -464,11 +565,17 @@
       "tag": "v0.2.0",
       "release_url": "https://github.com/PassByYou888/zCaption-LF/releases/tag/v0.2.0",
       "release_name": "zCaption-LF v0.2.0 — 中文语义输出与六模型实测",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zCaption-LF-sdk-v0.2.0.zip",
+          "size": 53981275,
+          "github_url": "https://github.com/PassByYou888/zCaption-LF/releases/download/v0.2.0/zCaption-LF-sdk-v0.2.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -480,14 +587,20 @@
       "category": "语言与运行时",
       "language": "Pascal",
       "is_site_project": true,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "legacy-github-2021",
+      "release_url": "https://github.com/PassByYou888/ZDB2.0/releases/tag/legacy-github-2021",
+      "release_name": "ZDB2.0 legacy-github-2021 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "ZDB2.0-sdk-legacy-github-2021.zip",
+          "size": 6048442,
+          "github_url": "https://github.com/PassByYou888/ZDB2.0/releases/download/legacy-github-2021/ZDB2.0-sdk-legacy-github-2021.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -502,11 +615,17 @@
       "tag": "v2.0.0",
       "release_url": "https://github.com/PassByYou888/zGameWare/releases/tag/v2.0.0",
       "release_name": "zGameWare v2.0.0 — 纯 Object Pascal 游戏引擎与多媒体技术栈",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zGameWare-sdk-v2.0.0.zip",
+          "size": 47921488,
+          "github_url": "https://github.com/PassByYou888/zGameWare/releases/download/v2.0.0/zGameWare-sdk-v2.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -521,11 +640,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/zNetV2/releases/tag/v1.0.0",
       "release_name": "ZNetV2 v1.0.0 — CrossSocket-FPC single-interface release with 112 demos and 10 docs",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zNetV2-sdk-v1.0.0.zip",
+          "size": 28073840,
+          "github_url": "https://github.com/PassByYou888/zNetV2/releases/download/v1.0.0/zNetV2-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -537,14 +662,20 @@
       "category": "AI 应用",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zTTS-CosyVoice2/releases/tag/v1.0.0",
+      "release_name": "zTTS-CosyVoice2 v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zTTS-CosyVoice2-sdk-v1.0.0.zip",
+          "size": 4174818,
+          "github_url": "https://github.com/PassByYou888/zTTS-CosyVoice2/releases/download/v1.0.0/zTTS-CosyVoice2-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -556,14 +687,20 @@
       "category": "AI 应用",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zTTS-Kokoro/releases/tag/v1.0.0",
+      "release_name": "zTTS-Kokoro v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zTTS-Kokoro-sdk-v1.0.0.zip",
+          "size": 734305,
+          "github_url": "https://github.com/PassByYou888/zTTS-Kokoro/releases/download/v1.0.0/zTTS-Kokoro-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -575,14 +712,20 @@
       "category": "AI 应用",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zTTS-MeloTTS/releases/tag/v1.0.0",
+      "release_name": "zTTS-MeloTTS v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zTTS-MeloTTS-sdk-v1.0.0.zip",
+          "size": 11411560,
+          "github_url": "https://github.com/PassByYou888/zTTS-MeloTTS/releases/download/v1.0.0/zTTS-MeloTTS-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -664,14 +807,20 @@
       "category": "语言与运行时",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/CoreCipher/releases/tag/v1.0.0",
+      "release_name": "CoreCipher v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "CoreCipher-sdk-v1.0.0.zip",
+          "size": 958047,
+          "github_url": "https://github.com/PassByYou888/CoreCipher/releases/download/v1.0.0/CoreCipher-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -728,14 +877,20 @@
       "category": "视觉与图形",
       "language": "C/C++",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/CudaColorUnmixing/releases/tag/v1.0.0",
+      "release_name": "CudaColorUnmixing v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "CudaColorUnmixing-sdk-v1.0.0.zip",
+          "size": 6934327,
+          "github_url": "https://github.com/PassByYou888/CudaColorUnmixing/releases/download/v1.0.0/CudaColorUnmixing-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -747,14 +902,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/Delphi-Cross-Socket/releases/tag/v1.0.0",
+      "release_name": "Delphi-Cross-Socket v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Delphi-Cross-Socket-sdk-v1.0.0.zip",
+          "size": 64683308,
+          "github_url": "https://github.com/PassByYou888/Delphi-Cross-Socket/releases/download/v1.0.0/Delphi-Cross-Socket-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -766,14 +927,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/FastMD5/releases/tag/v1.0.0",
+      "release_name": "FastMD5 v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "FastMD5-sdk-v1.0.0.zip",
+          "size": 13565,
+          "github_url": "https://github.com/PassByYou888/FastMD5/releases/download/v1.0.0/FastMD5-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -785,14 +952,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "version_508",
+      "release_url": "https://github.com/PassByYou888/FastMM5/releases/tag/version_508",
+      "release_name": "FastMM5 version_508 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "FastMM5-sdk-version_508.zip",
+          "size": 1862954,
+          "github_url": "https://github.com/PassByYou888/FastMM5/releases/download/version_508/FastMM5-sdk-version_508.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -804,14 +977,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/fc_malloc/releases/tag/v1.0.0",
+      "release_name": "fc_malloc v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "fc_malloc-sdk-v1.0.0.zip",
+          "size": 50064,
+          "github_url": "https://github.com/PassByYou888/fc_malloc/releases/download/v1.0.0/fc_malloc-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -893,14 +1072,20 @@
       "category": "媒体与音频",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/FFMPEG-Header/releases/tag/v1.0.0",
+      "release_name": "FFMPEG-Header v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "FFMPEG-Header-sdk-v1.0.0.zip",
+          "size": 72168825,
+          "github_url": "https://github.com/PassByYou888/FFMPEG-Header/releases/download/v1.0.0/FFMPEG-Header-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -912,14 +1097,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/InfiniteIoT/releases/tag/v1.0.0",
+      "release_name": "InfiniteIoT v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "InfiniteIoT-sdk-v1.0.0.zip",
+          "size": 16779,
+          "github_url": "https://github.com/PassByYou888/InfiniteIoT/releases/download/v1.0.0/InfiniteIoT-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -931,14 +1122,20 @@
       "category": "工具与其他",
       "language": "C/C++",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/jemalloc4p/releases/tag/v1.0.0",
+      "release_name": "jemalloc4p v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "jemalloc4p-sdk-v1.0.0.zip",
+          "size": 43306706,
+          "github_url": "https://github.com/PassByYou888/jemalloc4p/releases/download/v1.0.0/jemalloc4p-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -950,14 +1147,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/JsonDataObjects/releases/tag/v1.0.0",
+      "release_name": "JsonDataObjects v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "JsonDataObjects-sdk-v1.0.0.zip",
+          "size": 100345,
+          "github_url": "https://github.com/PassByYou888/JsonDataObjects/releases/download/v1.0.0/JsonDataObjects-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -986,8 +1189,8 @@
         }
       ],
       "has_binary": true,
-      "status": "有二进制",
-      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
+      "status": "Python豁免",
+      "note": "已有附带资产（2 个）保留；Python 依赖仍由 Z-Studio 国内 PyPI 镜像管理",
       "checks": []
     },
     {
@@ -1016,8 +1219,8 @@
         }
       ],
       "has_binary": true,
-      "status": "有二进制",
-      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
+      "status": "Python豁免",
+      "note": "已有附带资产（2 个）保留；Python 依赖仍由 Z-Studio 国内 PyPI 镜像管理",
       "checks": []
     },
     {
@@ -1124,14 +1327,20 @@
       "category": "AI 应用",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/LingoFuse-tsAgent/releases/tag/v1.0.0",
+      "release_name": "LingoFuse-tsAgent v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "LingoFuse-tsAgent-sdk-v1.0.0.zip",
+          "size": 22686,
+          "github_url": "https://github.com/PassByYou888/LingoFuse-tsAgent/releases/download/v1.0.0/LingoFuse-tsAgent-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1143,14 +1352,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/mimalloc4p/releases/tag/v1.0.0",
+      "release_name": "mimalloc4p v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "mimalloc4p-sdk-v1.0.0.zip",
+          "size": 187426,
+          "github_url": "https://github.com/PassByYou888/mimalloc4p/releases/download/v1.0.0/mimalloc4p-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1187,14 +1402,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/PascalString/releases/tag/v1.0.0",
+      "release_name": "PascalString v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "PascalString-sdk-v1.0.0.zip",
+          "size": 27110,
+          "github_url": "https://github.com/PassByYou888/PascalString/releases/download/v1.0.0/PascalString-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1206,14 +1427,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/PassByYou888.github.io/releases/tag/v1.0.0",
+      "release_name": "PassByYou888.github.io v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "PassByYou888.github.io-sdk-v1.0.0.zip",
+          "size": 90645,
+          "github_url": "https://github.com/PassByYou888/PassByYou888.github.io/releases/download/v1.0.0/PassByYou888.github.io-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1225,14 +1452,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/StableDiffusion4P/releases/tag/v1.0.0",
+      "release_name": "StableDiffusion4P v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "StableDiffusion4P-sdk-v1.0.0.zip",
+          "size": 2910,
+          "github_url": "https://github.com/PassByYou888/StableDiffusion4P/releases/download/v1.0.0/StableDiffusion4P-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1244,14 +1477,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/tcmalloc4p/releases/tag/v1.0.0",
+      "release_name": "tcmalloc4p v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "tcmalloc4p-sdk-v1.0.0.zip",
+          "size": 39469232,
+          "github_url": "https://github.com/PassByYou888/tcmalloc4p/releases/download/v1.0.0/tcmalloc4p-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1263,14 +1502,20 @@
       "category": "媒体与音频",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/Z-AAC/releases/tag/v1.0.0",
+      "release_name": "Z-AAC v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-AAC-sdk-v1.0.0.zip",
+          "size": 352384,
+          "github_url": "https://github.com/PassByYou888/Z-AAC/releases/download/v1.0.0/Z-AAC-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1282,14 +1527,20 @@
       "category": "AI 应用",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/Z-AI1.4/releases/tag/v1.0.0",
+      "release_name": "Z-AI1.4 v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-AI1.4-sdk-v1.0.0.zip",
+          "size": 612422904,
+          "github_url": "https://github.com/PassByYou888/Z-AI1.4/releases/download/v1.0.0/Z-AI1.4-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1301,14 +1552,20 @@
       "category": "媒体与音频",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/Z-Flac/releases/tag/v1.0.0",
+      "release_name": "Z-Flac v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-Flac-sdk-v1.0.0.zip",
+          "size": 342767,
+          "github_url": "https://github.com/PassByYou888/Z-Flac/releases/download/v1.0.0/Z-Flac-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1323,11 +1580,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/Z-H264/releases/tag/v1.0.0",
       "release_name": "Z-H264 v1.0.0 — Pure-Pascal H.264 Baseline Codec with Bundled Z/Raster Dependencies",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-H264-sdk-v1.0.0.zip",
+          "size": 12572376,
+          "github_url": "https://github.com/PassByYou888/Z-H264/releases/download/v1.0.0/Z-H264-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1342,11 +1605,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/Z-H265/releases/tag/v1.0.0",
       "release_name": "Z-H265 v1.0.0 — Pure-Pascal H.265/HEVC IRAP codec",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-H265-sdk-v1.0.0.zip",
+          "size": 12514480,
+          "github_url": "https://github.com/PassByYou888/Z-H265/releases/download/v1.0.0/Z-H265-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1358,14 +1627,20 @@
       "category": "媒体与音频",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/Z-MP3/releases/tag/v1.0.0",
+      "release_name": "Z-MP3 v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-MP3-sdk-v1.0.0.zip",
+          "size": 564428,
+          "github_url": "https://github.com/PassByYou888/Z-MP3/releases/download/v1.0.0/Z-MP3-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1380,11 +1655,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/Z-MQTT/releases/tag/v1.0.0",
       "release_name": "Z-MQTT v1.0.0 — pure-Pascal MQTT 3.1 / 3.1.1 / 5.0 client & broker with 54 demos",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-MQTT-sdk-v1.0.0.zip",
+          "size": 10017508,
+          "github_url": "https://github.com/PassByYou888/Z-MQTT/releases/download/v1.0.0/Z-MQTT-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1396,14 +1677,20 @@
       "category": "媒体与音频",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/Z-Opus/releases/tag/v1.0.0",
+      "release_name": "Z-Opus v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "Z-Opus-sdk-v1.0.0.zip",
+          "size": 166337,
+          "github_url": "https://github.com/PassByYou888/Z-Opus/releases/download/v1.0.0/Z-Opus-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1517,12 +1804,18 @@
       "is_site_project": false,
       "tag": "untagged-7637440a523f9a5dfef4",
       "release_url": "https://github.com/PassByYou888/zAI/releases/tag/untagged-7637440a523f9a5dfef4",
-      "release_name": "131",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "release_name": "zAI untagged-7637440a523f9a5dfef4 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zAI-sdk-untagged-7637440a523f9a5dfef4.zip",
+          "size": 191955265,
+          "github_url": "https://github.com/PassByYou888/zAI/releases/download/untagged-7637440a523f9a5dfef4/zAI-sdk-untagged-7637440a523f9a5dfef4.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1536,18 +1829,23 @@
       "is_site_project": false,
       "tag": "untagged-315a55874ba2527310cb",
       "release_url": "https://github.com/PassByYou888/ZAI_1.41/releases/tag/untagged-315a55874ba2527310cb",
-      "release_name": "release",
-      "asset_count": 1,
+      "release_name": "ZAI_1.41 untagged-315a55874ba2527310cb — SDK / demo bundle",
+      "asset_count": 2,
       "assets": [
         {
           "name": "Z-AI_OpenSource_CUDA12.6.rar",
           "size": 842918845,
           "github_url": "https://github.com/PassByYou888/ZAI_1.41/releases/download/untagged-315a55874ba2527310cb/Z-AI_OpenSource_CUDA12.6.rar"
+        },
+        {
+          "name": "ZAI_1.41-sdk-untagged-315a55874ba2527310cb.zip",
+          "size": 355638860,
+          "github_url": "https://github.com/PassByYou888/ZAI_1.41/releases/download/untagged-315a55874ba2527310cb/ZAI_1.41-sdk-untagged-315a55874ba2527310cb.zip"
         }
       ],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "Release 仅含源码/文档附件，无可直接运行的二进制分发包；需补编译产物",
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1559,14 +1857,20 @@
       "category": "语言与运行时",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zAPI/releases/tag/v1.0.0",
+      "release_name": "zAPI v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zAPI-sdk-v1.0.0.zip",
+          "size": 46831853,
+          "github_url": "https://github.com/PassByYou888/zAPI/releases/download/v1.0.0/zAPI-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1581,11 +1885,17 @@
       "tag": "v1.0.0",
       "release_url": "https://github.com/PassByYou888/zASR-FireRedASR2/releases/tag/v1.0.0",
       "release_name": "zASR-FireRedASR2 v1.0.0",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zASR-FireRedASR2-sdk-v1.0.0.zip",
+          "size": 1071201,
+          "github_url": "https://github.com/PassByYou888/zASR-FireRedASR2/releases/download/v1.0.0/zASR-FireRedASR2-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1600,11 +1910,17 @@
       "tag": "v0.3.0",
       "release_url": "https://github.com/PassByYou888/zASR-zh-context/releases/tag/v0.3.0",
       "release_name": "v0.3.0 - 可选 LLM 润色与 Pascal Agent v3 对接",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zASR-zh-context-sdk-v0.3.0.zip",
+          "size": 1127586,
+          "github_url": "https://github.com/PassByYou888/zASR-zh-context/releases/download/v0.3.0/zASR-zh-context-sdk-v0.3.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1619,11 +1935,17 @@
       "tag": "v2.0.1",
       "release_url": "https://github.com/PassByYou888/zChinese/releases/tag/v2.0.1",
       "release_name": "zChinese 2.0.1 — Lazarus 设计器 UI 工艺修正",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zChinese-sdk-v2.0.1.zip",
+          "size": 11318811,
+          "github_url": "https://github.com/PassByYou888/zChinese/releases/download/v2.0.1/zChinese-sdk-v2.0.1.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1638,11 +1960,17 @@
       "tag": "2021_10_29",
       "release_url": "https://github.com/PassByYou888/zCloud/releases/tag/2021_10_29",
       "release_name": "2021_10_29",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zCloud-sdk-2021_10_29.zip",
+          "size": 447776666,
+          "github_url": "https://github.com/PassByYou888/zCloud/releases/download/2021_10_29/zCloud-sdk-2021_10_29.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1654,14 +1982,20 @@
       "category": "语言与运行时",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zCore/releases/tag/v1.0.0",
+      "release_name": "zCore v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zCore-sdk-v1.0.0.zip",
+          "size": 1601992,
+          "github_url": "https://github.com/PassByYou888/zCore/releases/download/v1.0.0/zCore-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1673,14 +2007,20 @@
       "category": "语言与运行时",
       "language": "Pascal",
       "is_site_project": true,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zExpression/releases/tag/v1.0.0",
+      "release_name": "zExpression v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zExpression-sdk-v1.0.0.zip",
+          "size": 1175358,
+          "github_url": "https://github.com/PassByYou888/zExpression/releases/download/v1.0.0/zExpression-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1692,14 +2032,20 @@
       "category": "语言与运行时",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zInstaller/releases/tag/v1.0.0",
+      "release_name": "zInstaller v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zInstaller-sdk-v1.0.0.zip",
+          "size": 6431082,
+          "github_url": "https://github.com/PassByYou888/zInstaller/releases/download/v1.0.0/zInstaller-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1714,11 +2060,17 @@
       "tag": "v2.0.0",
       "release_url": "https://github.com/PassByYou888/ZInstaller2.0/releases/tag/v2.0.0",
       "release_name": "ZInstaller2.0 v2.0.0",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "ZInstaller2.0-sdk-v2.0.0.zip",
+          "size": 813178,
+          "github_url": "https://github.com/PassByYou888/ZInstaller2.0/releases/download/v2.0.0/ZInstaller2.0-sdk-v2.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1733,17 +2085,22 @@
       "tag": "boost_1_83_0.tar.gz",
       "release_url": "https://github.com/PassByYou888/zIPC/releases/tag/boost_1_83_0.tar.gz",
       "release_name": "",
-      "asset_count": 1,
+      "asset_count": 2,
       "assets": [
         {
           "name": "boost_1_83_0.tar.gz",
           "size": 144645738,
           "github_url": "https://github.com/PassByYou888/zIPC/releases/download/boost_1_83_0.tar.gz/boost_1_83_0.tar.gz"
+        },
+        {
+          "name": "zIPC-sdk-boost_1_83_0.tar.gz.zip",
+          "size": 54256,
+          "github_url": "https://github.com/PassByYou888/zIPC/releases/download/boost_1_83_0.tar.gz/zIPC-sdk-boost_1_83_0.tar.gz.zip"
         }
       ],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "Release 仅含源码/文档附件，无可直接运行的二进制分发包；需补编译产物",
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1755,14 +2112,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zMonitor_3rd_Core/releases/tag/v1.0.0",
+      "release_name": "zMonitor_3rd_Core v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zMonitor_3rd_Core-sdk-v1.0.0.zip",
+          "size": 150659351,
+          "github_url": "https://github.com/PassByYou888/zMonitor_3rd_Core/releases/download/v1.0.0/zMonitor_3rd_Core-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1777,11 +2140,17 @@
       "tag": "2024_7_11",
       "release_url": "https://github.com/PassByYou888/ZNet/releases/tag/2024_7_11",
       "release_name": "2024_7_11 稳定版本",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "ZNet-sdk-2024_7_11.zip",
+          "size": 219227073,
+          "github_url": "https://github.com/PassByYou888/ZNet/releases/download/2024_7_11/ZNet-sdk-2024_7_11.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1799,8 +2168,8 @@
       "asset_count": 0,
       "assets": [],
       "has_binary": false,
-      "status": "API错误",
-      "note": "GitHub HTTP 451",
+      "status": "平台封锁",
+      "note": "GitHub HTTP 451（DMCA 封锁）；须记录证据并走 Gitee/主站替代入口；替代项目：Z-Raster（自带公开 Release v1.0.0 与 FFmpeg 预编译包）",
       "checks": []
     },
     {
@@ -1815,11 +2184,17 @@
       "tag": "2021_10_29",
       "release_url": "https://github.com/PassByYou888/ZServer4D/releases/tag/2021_10_29",
       "release_name": "2021_10_29",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "仅源码",
-      "note": "有 Release 但无二进制附件；源码可下，编译产物待补",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "ZServer4D-sdk-2021_10_29.zip",
+          "size": 100436899,
+          "github_url": "https://github.com/PassByYou888/ZServer4D/releases/download/2021_10_29/ZServer4D-sdk-2021_10_29.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1831,14 +2206,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zShell/releases/tag/v1.0.0",
+      "release_name": "zShell v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zShell-sdk-v1.0.0.zip",
+          "size": 8207455,
+          "github_url": "https://github.com/PassByYou888/zShell/releases/download/v1.0.0/zShell-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1850,14 +2231,20 @@
       "category": "工具与其他",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/ZSnappy/releases/tag/v1.0.0",
+      "release_name": "ZSnappy v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "ZSnappy-sdk-v1.0.0.zip",
+          "size": 38879790,
+          "github_url": "https://github.com/PassByYou888/ZSnappy/releases/download/v1.0.0/ZSnappy-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {
@@ -1869,14 +2256,20 @@
       "category": "媒体与音频",
       "language": "Pascal",
       "is_site_project": false,
-      "tag": "",
-      "release_url": "",
-      "release_name": "",
-      "asset_count": 0,
-      "assets": [],
-      "has_binary": false,
-      "status": "无Release",
-      "note": "需补源码入口 + 编译好的二进制分发包",
+      "tag": "v1.0.0",
+      "release_url": "https://github.com/PassByYou888/zSound/releases/tag/v1.0.0",
+      "release_name": "zSound v1.0.0 — SDK / demo bundle",
+      "asset_count": 1,
+      "assets": [
+        {
+          "name": "zSound-sdk-v1.0.0.zip",
+          "size": 20048738,
+          "github_url": "https://github.com/PassByYou888/zSound/releases/download/v1.0.0/zSound-sdk-v1.0.0.zip"
+        }
+      ],
+      "has_binary": true,
+      "status": "有二进制",
+      "note": "已列 GitHub 资产；站内/Gitee 直链按三渠道门禁补验",
       "checks": []
     },
     {

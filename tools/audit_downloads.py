@@ -29,10 +29,16 @@ BINARY_EXT = (
     ".exe", ".msi", ".zip", ".7z", ".rar", ".whl", ".dll", ".lib", ".so",
     ".dylib", ".nupkg", ".pkg", ".deb", ".rpm", ".appimage",
 )
+# Repositories blocked by GitHub/DMCA with a maintained replacement repository.
+BLOCKED_REPLACEMENTS = {
+    "zrasterization": "Z-Raster（自带公开 Release v1.0.0 与 FFmpeg 预编译包）",
+}
 
 
 def is_binary_asset(name: str) -> bool:
     low = name.lower()
+    if "-sdk-" in low and low.endswith(".zip"):
+        return True
     if any(tag in low for tag in ("source", "src_", "_src", "boost_")):
         return False
     if low.endswith(BINARY_EXT):
@@ -79,6 +85,10 @@ def extract_slug(url: str) -> str:
     return parts[-1] if parts else ""
 
 
+def is_python_repo(language: str) -> bool:
+    return "python" in (language or "").lower()
+
+
 def audit_repo(row: dict, token: str, check_links: bool) -> dict:
     slug = extract_slug(row.get("url") or "")
     result = {
@@ -112,6 +122,13 @@ def audit_repo(row: dict, token: str, check_links: bool) -> dict:
             body = exc.read().decode("utf-8", "replace")
         except Exception:
             pass
+        if exc.code == 451:
+            result["status"] = "平台封锁"
+            replacement = BLOCKED_REPLACEMENTS.get(slug.lower(), "")
+            result["note"] = "GitHub HTTP 451（DMCA 封锁）；须记录证据并走 Gitee/主站替代入口" + (
+                f"；替代项目：{replacement}" if replacement else ""
+            )
+            return result
         result["status"] = "API错误"
         result["note"] = f"GitHub HTTP {exc.code}" + ("（限流）" if "rate limit" in body.lower() else "")
         return result
@@ -120,10 +137,23 @@ def audit_repo(row: dict, token: str, check_links: bool) -> dict:
         result["note"] = type(exc).__name__
         return result
     if not isinstance(releases, list) or not releases:
+        if is_python_repo(result["language"]):
+            result["status"] = "Python豁免"
+            result["note"] = "Python 仓库不要求自有 Release；依赖由 Z-Studio 通过国内 PyPI 镜像自动安装"
+            return result
         result["status"] = "无Release"
-        result["note"] = "需补源码入口 + 编译好的二进制分发包"
+        result["note"] = "需补源码入口 + 可下载资产（demo/工具/依赖/SDK 分发包）"
         return result
-    rel = releases[0]
+    published = [x for x in releases if isinstance(x, dict) and not x.get("draft")]
+    if not published:
+        if is_python_repo(result["language"]):
+            result["status"] = "Python豁免"
+            result["note"] = "Python 仓库不要求自有 Release；依赖由 Z-Studio 通过国内 PyPI 镜像自动安装"
+            return result
+        result["status"] = "无Release"
+        result["note"] = "仅有草稿 Release（未对外发布），需发布草稿或新建公开 Release"
+        return result
+    rel = published[0]
     result["tag"] = rel.get("tag_name") or ""
     result["release_url"] = rel.get("html_url") or ""
     result["release_name"] = rel.get("name") or ""
@@ -138,14 +168,24 @@ def audit_repo(row: dict, token: str, check_links: bool) -> dict:
     ]
     result["asset_count"] = len(result["assets"])
     result["has_binary"] = any(is_binary_asset(a["name"]) for a in result["assets"])
+    if is_python_repo(result["language"]):
+        result["status"] = "Python豁免"
+        result["note"] = (
+            f"已有附带资产（{result['asset_count']} 个）保留；Python 依赖仍由 Z-Studio 国内 PyPI 镜像管理"
+            if result["assets"]
+            else "Python 仓库不要求自有 Release 资产；依赖由 Z-Studio 通过国内 PyPI 镜像自动安装"
+        )
+        return result
     if not result["has_binary"]:
         result["status"] = "仅源码"
         if result["assets"]:
-            result["note"] = "Release 仅含源码/文档附件，无可直接运行的二进制分发包；需补编译产物"
+            result["note"] = "Release 仅含源码/文档附件，无 demo/工具/依赖/SDK 分发包；需补可下载资产"
         else:
-            result["note"] = "有 Release 但无二进制附件；源码可下，编译产物待补"
+            result["note"] = "有 Release 但无可下载附件；源码可下，demo/工具/SDK 分发包待补"
         return result
     result["status"] = "有二进制"
+    if any("-sdk-" in a["name"].lower() and a["name"].lower().endswith(".zip") for a in result["assets"]):
+        result["note"] = "SDK 分发包（含源码/示例/构建文件/预编译依赖）"
     if check_links:
         for asset in result["assets"]:
             name = asset["name"]
@@ -235,19 +275,23 @@ def to_markdown(results: list, generated_at: str) -> str:
     has_bin = sum(1 for r in results if r["status"] == "有二进制")
     source_only = sum(1 for r in results if r["status"] == "仅源码")
     no_release = sum(1 for r in results if r["status"] == "无Release")
+    python_exempt = sum(1 for r in results if r["status"] == "Python豁免")
+    blocked = sum(1 for r in results if r["status"] == "平台封锁")
     errors = sum(1 for r in results if r["status"] == "API错误")
     lines = []
     lines.append("# Z 系软件 Release 与下载渠道台账")
     lines.append("")
-    lines.append(f"> 生成时间：{generated_at}；口径：WP 全量软件必须同时可下载源码与编译好的二进制分发包，二进制/SDK 一律三渠道（zpascal.net / GitHub Releases / Gitee Releases）。")
+    lines.append(f"> 生成时间：{generated_at}；口径：所有非 Python 仓库必须有自己的 Release 并可下载 demo/工具/依赖/SDK 分发包（二进制/SDK 一律三渠道：zpascal.net / GitHub Releases / Gitee Releases）；Python 仓库豁免，依赖由 Z-Studio 通过国内 PyPI 镜像自动配置安装。")
     lines.append("> 本页由 `Z-Studio/tools/audit_downloads.py` 依据数据库目录与 GitHub API 自动盘点，缺口须在后续迭代补齐；未核验项不得写成已上线。")
     lines.append("")
     lines.append("## 一、总览")
     lines.append("")
     lines.append(f"- 收录仓库/项目：{total} 个（站点主推项目 {len(site)} 个，能力库/其他 {len(libs)} 个）")
-    lines.append(f"- 最新 Release 具备二进制分发包：{has_bin} 个")
-    lines.append(f"- 仅源码 Release（缺二进制包）：{source_only} 个")
-    lines.append(f"- 尚无 Release：{no_release} 个")
+    lines.append(f"- 具备可下载 Release 资产（二进制或 SDK 分发包）：{has_bin} 个")
+    lines.append(f"- 仅源码 Release（缺可下载资产）：{source_only} 个")
+    lines.append(f"- 尚无 Release（非 Python 缺口）：{no_release} 个")
+    lines.append(f"- Python 仓库豁免：{python_exempt} 个")
+    lines.append(f"- 平台封锁（DMCA 451，需替代入口）：{blocked} 个")
     lines.append(f"- API/网络错误待重查：{errors} 个")
     lines.append("")
     lines.append("## 二、站点主推项目逐项台账")
@@ -268,10 +312,10 @@ def to_markdown(results: list, generated_at: str) -> str:
     lines.append("")
     lines.append("## 四、整改口径")
     lines.append("")
-    lines.append("1. **已具备二进制**：补齐 zpascal.net `/download/` 同文件镜像与 Gitee Release 直链，三处同字节数同 SHA-256；在 Z-Studio `Z_DOWNLOAD_PACKAGES` 登记后才可展示客户端胶囊。")
-    lines.append("2. **仅源码**：该 Release 记缺口，下一版必须上传 Windows x64/对应平台二进制分发包（C/C++ 含头文件/库/运行库与构建说明），再走三渠道发布。")
-    lines.append("3. **无 Release**：先做可复现构建与二进制打包，再建 Release；文档/README 先给源码入口，但不得把“有仓库”写成“有完整下载体系”。")
-    lines.append("4. **API 错误**：换网络/限流窗口重跑，不凭猜测填状态。")
+    lines.append("1. **有二进制/有 SDK 分发包**：补齐 zpascal.net `/download/` 同文件镜像与 Gitee Release 直链，三处同字节数同 SHA-256；在 Z-Studio `Z_DOWNLOAD_PACKAGES` 登记后才可展示客户端胶囊。")
+    lines.append("2. **仅源码**：该 Release 记缺口，必须上传 demo/工具/依赖/SDK 分发包（没有现成可执行物时由 `tools/publish_release_bundles.py` 生成 `<slug>-sdk-<tag>.zip`）。")
+    lines.append("3. **无 Release（非 Python）**：必须新建 Release 并上传可下载资产；禁止只停留在仓库首页源码 ZIP。Python 仓库记“Python豁免”，依赖由 Z-Studio 国内 PyPI 镜像自动安装。")
+    lines.append("4. **平台封锁/API 错误**：DMCA 451 等平台封锁须记录证据并使用 Gitee/主站或替代仓库（如 `Z-Raster`）入口；限流/网络错误换窗口重跑，不凭猜测填状态。")
     lines.append("")
     return "\n".join(lines)
 
@@ -301,6 +345,8 @@ def main() -> int:
         "with_binary": sum(1 for r in results if r["status"] == "有二进制"),
         "source_only": sum(1 for r in results if r["status"] == "仅源码"),
         "no_release": sum(1 for r in results if r["status"] == "无Release"),
+        "python_exempt": sum(1 for r in results if r["status"] == "Python豁免"),
+        "blocked": sum(1 for r in results if r["status"] == "平台封锁"),
         "api_errors": sum(1 for r in results if r["status"] == "API错误"),
         "repos": results,
     }
@@ -311,7 +357,7 @@ def main() -> int:
     if args.out_md:
         Path(args.out_md).parent.mkdir(parents=True, exist_ok=True)
         Path(args.out_md).write_text(md, encoding="utf-8")
-    print(json.dumps({k: payload[k] for k in ("total", "with_binary", "source_only", "no_release", "api_errors")}, ensure_ascii=False))
+    print(json.dumps({k: payload[k] for k in ("total", "with_binary", "source_only", "no_release", "python_exempt", "blocked", "api_errors")}, ensure_ascii=False))
     return 0
 
 

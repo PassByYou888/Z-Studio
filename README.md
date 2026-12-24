@@ -15,6 +15,7 @@
 - 条目不再写死在界面里：种子库 `data/zstudio.db` 与种子 JSON `data/seed/` 是数据源，程序本身以数据库驱动；以后扩展主要维护数据体系。
 - 每个条目都有明确的下一步动作：Demo 可一键运行（本机找不到可执行文件时自动下载仓库、定位或构建），仓库可一键下载或构建，模型可调用 ModelScope CLI 下载，知识可阅读与复制正文，站点项目可打开项目页或仓库，更新动态可打开原文。
 - 三套一键下载通道（2026-12-24）：Demo、仓库与站点项目详情对已在 `Z_DOWNLOAD_PACKAGES` 登记的包显示“一键下载”胶囊，由同一资产名生成 zpascal.net 站内镜像、GitHub Releases、Gitee Releases 三条直链，点击后由浏览器直接开始下载；当前已登记 Z-Studio 安装器（`ZStudio-Setup-2.6.0.exe`）与 Z-Chart 快速包（`zchart-quickstart-win64-v1.0.0.zip`）。规范要求所有二进制/SDK 都必须三渠道同文件，Gitee 不可用时至少保留 zpascal.net + GitHub 两套，不展示单渠道直链；新增包须先三处上传并复核后再登记。
+- 全仓库 Release 硬规范（2026-12-24）：除 Python 仓库外，每个公开仓库都必须有自己的 Release 并提供可下载入口（demo、工具、依赖/SDK 分发包）；仓库内没有现成可执行物时，由 `tools/publish_release_bundles.py` 打包 `<slug>-sdk-<tag>.zip`（源码、示例、文档、构建文件与仓库内的预编译依赖，自动排除 `.git`/缓存/临时目录与超大第三方目录）并上传到该仓库自己的 Release。**Python 仓库豁免**：Python 包由 Z-Studio 通过国内 PyPI 镜像自动安装，已有 Release 资产保留。归档仓库若阻止创建 Release，可临时取消归档发布后再恢复；被平台封锁（如 DMCA 451）的仓库须记录证据并走 Gitee/主站替代入口。
 - 站点最新项目与更新动态已进入同一数据库与搜索索引；桌面端可通过 WinHTTP 在线同步，也可由维护脚本抓取后重建种子库。
 - 公开种子库只保存公开安全内容与相对路径；本机路径、任务日志与导入内容写入用户目录 `%LOCALAPPDATA%\ZStudio\`。
 
