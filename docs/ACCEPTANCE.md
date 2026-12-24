@@ -1,52 +1,66 @@
-# Z-Studio 2.5 验收记录
+# Z-Studio 2.6 验收记录
 
 日期：2026-12-24
 
 ## 验收范围
 
-本记录对应 Z-Studio 2.5「一键传播」版本。在 2.4 的双主题、标题排版、Demo 就绪提示与列表高亮分级基础上，新增一项完整功能：
+本记录对应 Z-Studio 2.6「安装版 + 内嵌工具 + 项目/模型组合下载」版本。在 2.5 一键传播、2.4 双主题与就绪分级的基础上，完成用户要求的四项改造：
 
-- 选中任意条目后点击工具栏“一键传播”，一次点击完成：截取当前实机窗口 PNG → 上传分享接口 → 读取官网实时运营动态 → 复制传播文案 → 自动打开分享落地页。目标用户打开分享页即可看截图、官网实时信息，并一键打开网站、下载 Z-Studio 或打开项目地址。
-- 零设置、一键式；离线或接口不可用时自动退化为本地保存截图 + 带官网链接的备用文案，不阻断使用。
+- **安装版分发**：把基础工具与常用下载工具打进分发包，做成安装程序发布到 GitHub Release，主站提供安装包镜像，不再让用户裸跑 exe。
+- **内嵌工具**：Git（MinGit 2.47.1）、curl 8.24.0_4、7-Zip、Python 3.12.7（含 venv、pip 24.2）与 pmmake 随安装目录 `tools/` 分发；程序自动优先使用内嵌工具，用户安装后即可找到 Demo 体验。
+- **GitHub / Gitee 项目下载**：详情右上角“下载源 · GitHub / Gitee”一键切换并持久化；克隆失败自动清理残留目录、自动切换另一源，并保留 ZIP 镜像回退。
+- **ModelScope 模型下载 + 组合下载**：“项目+模型”“下载配套模型”与 Demo 运行前自动补齐模型；模型目录 `.zstudio-ready` 记录就绪状态；任务卡升级为多阶段步骤、实时速率与预计剩余时间。
 
-同步升级版本号至 `2.5.0`、公开种子库元数据、文档、9 张真实界面截图，并在官网部署 `share.html`、`/api/share/*` 与 `/download/ZStudio.exe` 直链。
+同步升级版本号至 `2.6.0`、Application.Title / 窗口胶囊 / UA、种子库元数据、10 张真实界面截图、README / README_en / docs / llms.txt。
 
-## 构建验收
+## 构建与种子库
 
-- 执行：`pmmake.pms` 生成 `src/zstudio.lpi` 后执行 `pmmake pmmake.pms --build --mode=Release`。
-- 结果：`projects=1 dproj=0 lpi=1 failed=0 warnings=0`，`builds=1 buildfailed=0`。
-- Release 模式由 Lazarus 4.8 调用 FPC 3.2.2 真实编译，0 warnings、0 failures，生成 `bin/ZStudio.exe`（3,067,904 字节）。
-- 工程单元：新增 `src/zstudio.share.pas`，与 `zstudio.online.pas`（新增 WinHTTP POST JSON 能力）及其余既有单元一同编译。
-- 版本统一：源码版本 `2.5.0`，`Application.Title` 与窗口内版本为 `2.5` / `Z-Studio 2.5`，HTTP UA、`tools/build_db.py` 元数据版本与公开种子库 `app_version=2.5.0` 同步更新。
-- 种子库：`python tools/build_db.py --seed-dir data/seed --out data/zstudio.db` 重建成功，3,575,808 字节，计数 81 / 935 / 77 / 95 / 21 / 43。
+- 执行：`pmmake pmmake.pms --build --mode=Release`。
+- 结果：`projects=1 dproj=0 lpi=1 failed=0 warnings=0`，`builds=1 buildfailed=0`，0 warnings、0 failures；生成 `bin/ZStudio.exe`（3099136 字节）。
+- 版本统一：`zstudio.lpr` 常量 `2.6.0`、窗口标题 `Z-Studio 2.6`、界面胶囊 `v2.6`、状态栏“主入口 zpascal.net · Z-Studio 2.6”、`zstudio.online.pas` UA `Z-Studio/2.6`、`zstudio.share.pas` 下载常量 `https://zpascal.net/download/ZStudio-Setup-2.6.0.exe`、`tools/build_db.py` / `tools/sync_site.py` 同步升级。
+- 种子库：`python tools/build_db.py --seed-dir data/seed --out data/zstudio.db` 重建成功，3,575,808 字节，计数 81 / 935 / 77 / 95 / 21 / 43，`app_version=2.6.0`、`schema_version=3`。
 
-## 一键传播验收
+## 安装包验收
 
-### 桌面端
+- 安装器脚本：`installer/ZStudio.iss`（Inno Setup 6.7.4），按用户安装（`PrivilegesRequired=lowest`，默认目录 `{autopf}\Z-Studio`），创建开始菜单与可选桌面快捷方式，完成后可勾选“立即启动 Z-Studio”。
+- 构建脚本：`tools/build_installer.ps1`，一条命令组装 staging（程序、种子库、截图资产、README/LICENSE、tools 工具树）并调用 `ISCC.exe`。
+- 最终安装包：`ZStudio-Setup-2.6.0.exe`
+  - 大小：**47,687,440 字节**
+  - SHA256：**`ecef593f06a84e56c1d6eeb4c3dd314f7bceef73e500ac4f803ff2aaf071f19a`**
+- 静默安装测试（`/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=<tmp> /NOICONS`）：退出码 0，耗时 19.2 秒；安装目录包含 `ZStudio.exe`、`data/zstudio.db`、`assets/*.png`、`tools/{git,curl,7zip,python,pmmake}`、README 与 LICENSE。
+- 安装后自检：不传 `--tools-dir` 直接运行安装版 `ZStudio.exe --check`，返回 `ok=true`、`version=2.6.0`，`tools.tools_dir` 自动指向安装目录 `tools`，`git_bundled / curl_bundled / sevenzip_bundled / python_bundled / pmmake_bundled` 均为 `true`，`bundle_model_example=PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-customvoice`。
+- 安装版冒烟：从最终安装目录运行 `--smoke`，退出码 0，`ok=true`、`errors=[]`，10 张 1280×860 截图生成。
 
-- 工具栏右侧新增渐变“一键传播”按钮（位于“同步站点”左），在 1080 px 最小宽度下自动压缩搜索框与筛选 chip，实测与分类下拉、同步按钮、设置按钮无重叠。
-- 点击后清空 Toast 与编辑态，`CaptureWindowToFile` 截取当前客户区 PNG（1280×860，约 133 KB），保存到 `%LOCALAPPDATA%\ZStudio\share\zstudio_share_<kind>_<id>_<timestamp>.png`，并同目录写入 `.txt` 传播文案。
-- 文案包含：标题与摘要、官网分享页 URL、官网实时运营动态标题与动态链接、`https://zpascal.net/download/ZStudio.exe` 一键下载地址、`https://zpascal.net/zstudio.html` 产品页、项目地址；成功后自动复制到剪贴板并打开默认浏览器。
-- 异常路径：无选中条目或后台任务中禁用；上传失败时复制备用文案并保存截图，不崩溃；分享请求使用 6 秒超时与 2.5 秒实时动态读取超时。
+## 下载与运行环境实测
 
-### 官网端
+- 工具树检查：`git\cmd\git.exe`、`curl\bin\curl.exe`、`7zip\7z.exe` + `7z.dll`、`python\python.exe`（pip 24.2、venv 可用）、`pmmake\pmmake.exe` 均存在；第三方许可证保留在各自目录。
+- Gitee 克隆：`--download-repo zCore --source=gitee --force` 使用内嵌 Git 成功，耗时 4.2 秒。
+- 自动切源 + 失败清理：在测试库把 `zTTS-Kokoro` 的 GitHub 地址改为不可达地址后执行 `--download-repo zTTS-Kokoro --source=github --force`，GitHub 连接失败后自动清除残留 `.git` 目录并切换 Gitee 克隆成功，耗时 5.7 秒；同时修复了 `DeleteTree` 不清理只读 Git 对象、以及失败克隆残留目录阻止下一源克隆的问题（失败目录无法删除时自动改名为 `.stale_*` 隔离）。
+- 模型下载：`--download-model PassByYou888/tts-lf-kokoro --include=*.json --force` 成功，模型路径 `<ModelsDir>\PassByYou888\tts-lf-kokoro`，写入 `.zstudio-ready` 标记。
+- 组合下载：`--download-bundle zTTS-Kokoro --source=gitee --include=*.json --force` 一次完成仓库与配套模型 `PassByYou888/tts-lf-kokoro` 下载，耗时 5.8 秒，输出 `ok=true`、`download_source=gitee`、模型快照就绪。
+- 全新用户模型环境：在隔离 `LOCALAPPDATA` 且 PATH 仅保留系统目录（移除系统 modelscope）下执行 `--prepare-env`，使用安装版内嵌 Python 3.12 创建托管 venv 并安装 ModelScope 成功，耗时 84.7 秒；随后用安装版执行 `--download-model PassByYou888/tts-lf-kokoro --include=*.json` 成功并写入 `.zstudio-ready`（8.1 秒）。
+- 下载源与模型映射：`--check` 示例返回 TTS-LF 的推荐模型 `PassByYou888/tts-lf-qwen3-tts-12hz-0.6b-customvoice`；内置映射的模型 ID 已逐条与 `data/zstudio.db` 核对存在且为公开模型；其余仓库按 `project_id` 公开模型、轻量名称优先与下载量回退。
+- 未完成真实全量验证的项：`CTranslate2-LF` 全量仓库对象约 14,349 个，测试时网络速率低（约 40–100 KiB/s），260 秒内未下完，已终止测试进程后用轻量仓库 `zTTS-Kokoro` 完成等价组合下载验证；完整大仓库下载时间取决于网络，不阻断功能验收。
 
-- 新增 ZForum 服务端 `lib/share.js`（`ShareStore`）：分享数据与 PNG 存储在数据目录 `shares/<16位hex>.json|.png`，不保存 IP / 账号等个人信息；校验 PNG 魔数、4 MB 上限、URL 协议与文本长度，最多保留 2000 条。
-- `web.js` 新增路由：`POST /api/share/create`（JSON，8 MB 读取上限，单 IP 10 分钟 40 次限流）、`GET /api/share/item/<id>`、`GET /api/share/image/<id>.png`。
-- 新增站点根目录 `share.html`：深浅主题自适应、响应式布局，展示实机截图、类型胶囊、标题摘要、三个行动入口（一键下载 Z-Studio / 打开网站看详情 / 打开项目地址）、复制链接，以及实时读取 `/api/site/live.json` 的“网站实时运营”列表（4 条）。
-- 下载直链：站点 `download/ZStudio.exe`，3,067,904 字节，SHA256 `FF9A40CCE471B517D0A104CD4E6B3B9C50888813897FBA02FCC0AA0EA48426BB`，与本地 Release 构建一致；`HEAD https://zpascal.net/download/ZStudio.exe` 返回 200。
-- 备份：部署前已备份分享模块与旧版产品截图；ZForum 服务已重启并验证 `/forum/health` 200、`/share.html` 200。
+## 界面与交互验收
 
-## 自动化验收
+- 详情：Demo / 仓库展示“配套模型”与“模型状态”；右上角“下载源 · GitHub / Gitee”胶囊按主题着色（GitHub 青色、Gitee 粉色），标题宽度避让不重叠。
+- 按钮：有配套模型的仓库主按钮“项目+模型”/“更新+模型”，次按钮“下载配套模型”；Demo 主按钮仍为“一键运行”，模型未就绪时提示“需下载配套模型 / 需下载项目和模型”，点击后先补齐模型再启动。
+- 任务卡：底部卡片改为 116 px 多阶段卡；Demo 运行显示 项目 → 模型 → 环境 → 启动，组合下载显示 项目 → 模型 → 校验，仓库 / 模型 / 环境任务各自三步；当前步骤脉冲、完成步骤打勾，右侧大号百分比、取消按钮，底部流式进度条与“已用 / 速率 / 预计剩余”。
+- `--smoke`：退出码 0，`ok=true, errors=[]`；`default_visible=300`、`search_voice_total=11`、`theme_toggled=true`、`run_hint_ok=true`、**`bundle_model_hint=true`、`source_toggled=true`**、`share_ok=true`、`share_remote=true`；生成 10 张 1280×860 真实客户区截图（新增 `zstudio_task.png`），全部同步至 `docs/screenshots/`。
+- 截图目检：深色主界面显示 `v2.6` 胶囊、“下载源 · GitHub”胶囊、Demo 详情“配套模型/模型状态”与“需下载项目和模型 / 下载模型”按钮；浅色任务卡截图显示步骤节点（项目已完成勾选、模型当前步骤）、63%、4%/s、已用 48s、约剩 9s；无本机盘符或桌面元素。
 
-- `--smoke --db <tmp> --reset-db --shot-dir <dir> --out <file>`：退出码 0，`ok=true, errors=[]`。
-- 输出包含 `share_ok=true`、`share_remote=true`；第 10 步调用与 UI 按钮相同的 `DoShare` 流程（不打开浏览器），实际创建分享页并校验截图文件、下载链接与页面 URL 均存在。
-- 生成 9 张 1280×860 真实界面截图：主界面、语音筛选、Demo 详情、模型、知识、站点项目、设置、浅色主界面、浅色设置页；全部带 `v2.5` 胶囊与“一键传播”按钮，已同步至 `docs/screenshots/`。
-- 真实分享样例：`https://zpascal.net/share.html?id=d2efe4ef2b16ce0a`，API 返回 `title=Z-Chart Overview`、`hasImage=true`，图片接口 200 且 133,346 字节；无头浏览器 1360×1900 截图目检通过（深色主题、截图、按钮、实时运营列表均正常渲染）。
+## 发布与运营
+
+- GitHub：代码、安装器脚本、文档与截图提交并推送 `PassByYou888/Z-Studio`；Release 资产包含 `ZStudio-Setup-2.6.0.exe`（并可在 Gitee 同步发布）。
+- 官网：安装包同步部署到 `https://zpascal.net/download/ZStudio-Setup-2.6.0.exe`，`zstudio.html`、`share.html`、分享文案与 `/api/share/item` 的下载口径统一改为安装包；2.5 便携 exe 保留为历史版本直链。
+- 知识库：WorkLog、00_INDEX、相关 MAP 页面记录 2.6 改造事实与最终校验值。
 
 ## 边界与未自动化项
 
-- 未做移动端真机实拍，仅使用响应式 CSS；分享页微信 / QQ 内置浏览器未逐一实机测试。
-- 桌面端按钮点击打开系统默认浏览器属 GUI 交互，由 `DoShare(False, …)` 在冒烟中验证核心链路、浏览器打开使用既有 `OpenExternalUrl` 同源能力，未额外自动点击系统浏览器。
-- 分享记录目前无删除 / 举报后台界面；限流与上限保护已内置，后续可纳入运营后台。
+- 安装包没有自定义图标与简体中文安装向导语言包（Inno Setup 6 官方安装未附带简体中文 isl，使用默认英文向导 + 中文任务描述），核心安装/卸载流程已静默验证。
+- 未真机测试 Windows 7/8；目标为 Windows 10/11 x64。
 - 未在 macOS / Linux 实跑；只承诺 Windows x64 LCL 路径。
+- C++ 编译链（Visual Studio / CMake / MinGW）仍依赖用户本机安装；安装包不包含 MSVC 或 CMake。
+- 首次创建 ModelScope 托管环境需要联网安装 `modelscope` 包（内嵌 Python 已提供 venv 与 pip）。
+- 大仓库下载耗时取决于网络；程序支持取消并保留模型分片续传，仓库克隆中断后重新执行会自动清理残留并重试。
