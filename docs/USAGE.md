@@ -6,13 +6,12 @@ Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使
 
 ## 三套一键下载通道
 
-Demo、仓库与站点项目详情页在命中已配置下载包（当前为 Z-Chart 快速包）时，会在正文顶部显示三枚“一键下载”按钮，点击即由默认浏览器打开对应直链开始下载：
+Demo、仓库与站点项目详情页在命中已配置下载包时，会在正文顶部显示三枚“一键下载”按钮，点击即由默认浏览器打开对应直链开始下载。当前 `Z_DOWNLOAD_PACKAGES` 登记了两个已三处核验的包：
 
-- `zpascal.net 站内下载`：`https://zpascal.net/download/zchart-quickstart-win64-v1.0.0.zip`
-- `GitHub Releases 下载`：`https://github.com/PassByYou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`
-- `Gitee Releases 下载`：`https://gitee.com/passbyyou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`
+- Z-Chart 快速包：`https://zpascal.net/download/zchart-quickstart-win64-v1.0.0.zip`、`https://github.com/PassByYou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`、`https://gitee.com/passbyyou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`（11,672,201 字节，含 285 十一宫格）。
+- Z-Studio 安装器：`https://zpascal.net/download/ZStudio-Setup-2.6.0.exe`、`https://github.com/PassByYou888/Z-Studio/releases/download/v2.6.0/ZStudio-Setup-2.6.0.exe`、`https://gitee.com/passbyyou888/Z-Studio/releases/download/v2.6.0/ZStudio-Setup-2.6.0.exe`（47,687,440 字节）。
 
-规范要求：所有面向用户的直接下载入口必须同时给出三套一键直链；Gitee 不可用时至少保留 zpascal.net + GitHub 两套。当前快速包仅含 285 十一宫格；其他 Demo 仍可点“一键运行”自动下载仓库并定位/构建。
+规范要求：所有面向用户的二进制/SDK 直接下载入口必须同时给出三套一键直链；Gitee 不可用时至少保留 zpascal.net + GitHub 两套。新包须先把同一文件上传三处并核验大小/哈希一致，再在 `src/zstudio.online.pas` 的 `Z_DOWNLOAD_PACKAGES` 中登记；其他 Demo 仍可点“一键运行”自动下载仓库并定位/构建。`tools/audit_downloads.py` 可把全量仓库的源码/二进制 Release 缺口写入知识库的《Z系软件Release与下载渠道台账》。
 
 ## 构建
 
@@ -101,11 +100,13 @@ bin/ZStudio.exe
 - `ZSTUDIO_PMMAKE`
 - `ZSTUDIO_MODELSCOPE`
 - `ZSTUDIO_PYTHON`
+- `ZSTUDIO_PIP_MIRROR`（`auto|tsinghua|aliyun|tencent|ustc|huawei|pypi|https://...`）
 - `ZSTUDIO_TOOLS`（覆盖内嵌工具目录；也可用 `--tools-dir=<dir>`）
 
 环境准备机制：
 
 - Python 依赖：仅当仓库根目录或一层子目录出现 `requirements.txt`、`pyproject.toml` 或 `setup.py` 时，在项目内创建 `.venv` 并执行 `pip install`；成功后写 `.venv/.zstudio-ready` 指纹，未变化时再次运行自动跳过。
+- Python 依赖镜像：Python 解释器优先使用内嵌运行时；`pip` 安装与托管 `modelscope` 环境全部走镜像。`pip_mirror=auto`（默认）时用 curl 实测清华 TUNA、阿里云、腾讯云、中科大 USTC、华为云与 PyPI 官方 `/simple/pip/` 速度，国内健康镜像按速度降序优先，PyPI 只作最后兜底；每次安装写入所选镜像日志，失败自动切换到下一候选。设置面板右上角“pip 镜像”胶囊循环切换，或修改 `settings.ini` 的 `[python] pip_mirror`；命令行 `--probe-pip` 输出测速 JSON，`--pip-mirror=...` 为本次运行指定镜像。
 - C++ 构建：有 `CMakeLists.txt` 的仓库自动依次尝试 Visual Studio 生成器、MinGW Makefiles、Ninja，输出到 `build\zstudio-vs|zstudio-mingw|zstudio-ninja`；同时支持 MSBuild 与 Make。
 - 模型环境：优先使用已有 `modelscope` CLI；缺失时用内嵌 Python（或本机 Python）创建 `%LOCALAPPDATA%\ZStudio\tools\modelscope-venv` 并安装 `modelscope`，后续下载自动使用该环境。新机器首次准备约需 1–2 分钟，只需一次。
 
@@ -175,6 +176,8 @@ bin/ZStudio.exe --check --out=check.json
 bin/ZStudio.exe --check-env --python="<PythonDir>\python.exe" --out=env.json
 bin/ZStudio.exe --prepare-env --target="<RepoOrDir>" --python="<PythonDir>\python.exe" --out=prepare.json
 bin/ZStudio.exe --prepare-env --target=modelscope --out=modelscope-env.json
+bin/ZStudio.exe --probe-pip --pip-mirror=auto --out=pip-mirrors.json
+bin/ZStudio.exe --prepare-env --target="<RepoOrDir>" --pip-mirror=huawei --out=prepare.json
 bin/ZStudio.exe --list --kind=repo --limit=20 --out=repos.json
 bin/ZStudio.exe --search "语音" --out=search.json
 bin/ZStudio.exe --launch chart-overview --demo-root="<DemoRoot>" --out=launch.json
@@ -194,7 +197,8 @@ bin/ZStudio.exe --help
 
 - `--check`：检查数据库计数、Schema 版本、站点项目与更新动态数量、截图资产、本机工具（含 Python、CMake、C++ 编译器、MSBuild、托管 ModelScope）；`ok=true` 退出码 0，否则退出码 1。
 - `--check-env`：输出环境诊断 JSON，含 Python、git、cmake、C++ 编译器、MSBuild、Make、Ninja、`pmmake`、系统与托管 ModelScope。
-- `--prepare-env [--target=<repo-id|dir|modelscope>]`：为目标仓库/目录创建 `.venv` 并安装 Python 依赖，或构建 C++ 工程，或准备托管 ModelScope 虚拟环境；不指定目标时执行环境自检与 ModelScope 引导。
+- `--prepare-env [--target=<repo-id|dir|modelscope>]`：为目标仓库/目录创建 `.venv` 并安装 Python 依赖，或构建 C++ 工程，或准备托管 ModelScope 虚拟环境；不指定目标时执行环境自检与 ModelScope 引导。可用 `--pip-mirror` 覆盖本次镜像偏好。
+- `--probe-pip [--pip-mirror=auto|KEY|URL]`：实测各 PyPI 镜像 `/simple/pip/` 的 HTTP 状态与下载速度，输出 `ok`、`healthy_count`、`selected_key/name/url`、`mirrors` 与回退顺序 `order`；默认偏好来自 `--pip-mirror`、`ZSTUDIO_PIP_MIRROR` 或设置文件。
 - `--list`：列出数据库条目；支持 `--kind`、`--category`、`--limit`；`--kind` 可接受 demo、repo、model、knowledge、project、update。
 - `--search <query>`：统一检索；支持 `--kind`、`--category`、`--limit`；结果条目包含 `url` 字段。
 - `--launch <demo-id>`：启动本机已有 Demo 并返回 PID；Demo 不在数据库退出码 2；本机找不到可执行文件退出码 3。
@@ -210,6 +214,7 @@ bin/ZStudio.exe --help
 - `--demo-root=<dir>`、`--install-root=<dir>`、`--models-root=<dir>`、`--knowledge-root=<dir>`：临时覆盖本机目录。
 - `--pmmake=<file>`、`--modelscope=<file>`、`--python=<file>`：临时指定工具路径；`--tools-dir=<dir>`：临时指定内嵌工具根目录。
 - `--source=github|gitee`：指定仓库优先下载源；未指定时读取 `settings.ini` 的 `[download] source`。
+- `--pip-mirror=auto|tsinghua|aliyun|tencent|ustc|huawei|pypi|URL`：指定 Python 依赖镜像偏好；`auto` 为实测国内镜像速度后自动选择，显式镜像失败后仍自动切换其他候选。
 - `--include=PATTERN`：模型下载（含 `--download-bundle`）时只下载匹配文件。
 - `--target=<repo-id|dir|modelscope>`：`--prepare-env` 的目标。
 - `--site-base=<url>`：覆盖默认站点地址，用于 `--sync-site` 与桌面端同步。
@@ -254,6 +259,7 @@ bin/ZStudio.exe --help
 - 下载 / 构建看起来没反应：查看窗口底部任务中心抽屉，确认进度条、阶段与百分比；需要停止时点击“取消”，模型下载会保留已下载分片。
 - Demo 提示“需下载后才能运行”或“需下载项目和模型”：可设置 Demo 根目录指向已有可执行文件，或直接点击“一键运行”让后台下载仓库、定位或构建 exe，并在需要时补齐配套模型；也可用 `--check --demo-root=...` 定位。已有可执行文件时列表高亮、按钮旁显示“已就绪，可直接运行”。
 - 想切回深色/浅色：点击头部“深色 / 浅色”分段胶囊；选择会写入 settings.ini 并在下次启动时恢复。
+- 想切换 Python 依赖镜像：设置面板右上角点击“pip 镜像 · 自动测速”胶囊，在自动测速 / 清华 TUNA / 阿里云 / 腾讯云 / 中科大 USTC / 华为云 / PyPI 官方之间循环；默认自动测速并优先国内镜像。可用 `--probe-pip` 查看各镜像实测速度与首选镜像，日志写入 `%LOCALAPPDATA%\ZStudio\logs`。
 - 仓库下载慢或失败：详情右上角切换“下载源 · GitHub / Gitee”后重试；程序会优先 `git clone`，失败自动清理残留目录并切换另一源，最后走 ZIP 镜像回退。安装版已内嵌 Git 与 curl，无需本机另装；日志写入 `%LOCALAPPDATA%\ZStudio\logs`。
 - 仓库构建失败：先查看 `--check-env` 或设置层的环境诊断。Pascal 仓库确认 `pmmake` 可执行；C++ 仓库确认已安装 Visual Studio（含 C++ 工具集）或 CMake+MinGW；Python 依赖失败时确认设置中的 Python 带 pip 并检查 `%LOCALAPPDATA%\ZStudio\logs` 日志尾部。
 - 模型下载失败：确认网络与 ModelScope 登录态；安装版已内嵌 Python 3.12（含 venv、pip），缺少 `modelscope` 时会自动创建托管环境并安装（首次约 1–2 分钟），也可点击设置层“准备模型环境”或执行 `--prepare-env --target=modelscope`。私有模型仓需要相应访问权限。

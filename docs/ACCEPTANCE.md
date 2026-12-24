@@ -2,6 +2,19 @@
 
 日期：2026-12-24
 
+## 下载体系整改验收（2026-12-24 第二轮：三渠道与 Python 镜像）
+
+- **构建**：`pmmake pmmake.pms --build --mode=Release` 退出码 0，`warnings=0`、`failed=0`；产物 `bin/zstudio.exe`。
+- **Python 镜像测速**：`zstudio.exe --probe-pip --pip-mirror=auto --out=probe_pip_fix.json` 返回 `ok=true`、`healthy_count=6`、`selected_key=huawei`（约 1.10 MB/s）；清华 0.22、阿里 0.56、腾讯 0.25、中科大 0.31、PyPI 官方 0.16 MB/s。中科大镜像此前因 curl `--write-out` 报 exit 43，已增加无 `--write-out` 的回退测速（读取响应头 + 下载文件大小/耗时），现 6 个候选全部实测健康。
+- **镜像自动安装实测**：在隔离目录使用内嵌 Python 3.12.7 执行 `--prepare-env --python=... --pip-mirror=auto`，从华为云下载并安装 `six` 成功（`ok=true`、`python_env_success=true`，日志 `Looking in indexes: https://repo.huaweicloud.com/repository/pypi/simple/`）；显式 `--pip-mirror=ustc` 实测从 `https://mirrors.ustc.edu.cn/pypi/simple/` 成功安装 `six-1.16.0`。
+- **下载通道路由**：`TZDownloadPackageSpec` / `Z_DOWNLOAD_PACKAGES` 表驱动生成三渠道直链，当前登记 Z-Studio 安装器与 Z-Chart 快速包。HEAD 复核：zpascal.net 与 Gitee 两条 Z-Studio 安装器直链均 HTTP 200 且 `Content-Length: 47687440`；zpascal.net 与 Gitee 两条 Z-Chart 快速包直链均 HTTP 200 且 `Content-Length: 11672201`；GitHub 资产存在性及大小（47,687,440 / 11,672,201）由 Release API 审计确认（本机直连 GitHub 偶尔超时）。
+- **全量 Release 台账**：新增 `tools/audit_downloads.py`，审计 81 个仓库：有二进制 16、仅源码 27、无 Release 37、GitHub API 451 待重查 1；输出 `data/download_audit.json` 与知识库《Z系软件Release与下载渠道台账》。
+- **GUI 冒烟**：`zstudio.exe --smoke --pmmake=... --shot-dir=... --out=smoke.json` 退出码 0，`ok=true`、`errors=[]`、`settings_opened=true`、`theme_toggled=true`、`share_remote=true`、`integrate_ok=true`；14 张 1280×860 实机截图重新生成，设置页右上角“pip 镜像 · 自动测速”胶囊显示正常。
+- **知识库同步**：生产工艺 R 节 WS-60~66、运营 SOP 第十节、运营主心骨 §13 与全量 Release 台账已更新。
+- **边界**：全量 64 个源码/无 Release 仓库的二进制分发包尚未逐个补齐；Z-Studio 2.7 安装包尚未重新打包，公开安装包仍为 `ZStudio-Setup-2.6.0.exe`。
+
+---
+
 ## 2.7 用户项目接入验收
 
 本版在 2.6 安装版、内嵌工具与组合下载基础上，新增「用户项目接入（PascalMake）」并把种子库升级为 Schema 4。
