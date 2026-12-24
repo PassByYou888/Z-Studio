@@ -1,3 +1,27 @@
+# Z-Studio 2.9 验收记录
+
+日期：2026-12-24
+
+## 2.9 UI 大改（LCL `.lfm` + `.pas` 原生窗体）验收
+
+本版针对 2.8 单 `TForm` 全自绘界面在 Windows 下的字体越界、字号偏小、按钮遮挡与配色不适应问题，整体重写界面层；业务能力（搜索、下载、运行、一键传播、项目接入、依赖库中心、项目独立 Python/PyTorch 环境）保持不变。
+
+- **构建**：`lazbuild src\zstudio.lpi --build-mode=Release` 退出码 0；产物 `bin\zstudio.exe`（2.9.0）。`src\zstudio.lpi` 与 `pmmake.pms` 的编译单元已切换为 `zstudio.theme.pas`、`zstudio.settingsform.pas`、`zstudio.projectwizard.pas`、`zstudio.depsform.pas`、`zstudio.main.pas`；旧 `zstudio.render.pas` / `zstudio.gdiplus.pas` 移出构建。
+- **窗体文件**：新增/重写四个 `.lfm` + `.pas` 成对窗体：`zstudio.main`（1280×860 主窗）、`zstudio.settingsform`（800×680 设置）、`zstudio.projectwizard`（860×700 项目接入向导与结果区）、`zstudio.depsform`（1080×800 依赖库三页）；共享 `zstudio.theme.pas`。`.lfm` 为标准 Lazarus 文本窗体，可由人类用 Lazarus 设计器直接打开编辑。
+- **默认主题与版本**：默认 `light`，顶部按钮“切换到深色/浅色”一键切换并持久化；`zstudio.lpr` 版本 `2.9.0`，`Application.Title='Z-Studio 2.9'`，界面副标题“2.9.0”；`zstudio.online.pas` 产品下载资产更新为 `v2.9.0 / ZStudio-Setup-2.9.0.exe`，`zstudio.share.pas` 下载常量为 `https://zpascal.net/download/ZStudio-Setup-2.9.0.exe`，`zstudio.store.pas` 的 `meta.app_version=2.9.0`。
+- **数据计数**：仓库 81、Demo 935、模型 87、知识 99、站点项目 21、更新动态 43（`--check`、`--smoke` 与安装版 `--check` 一致）。
+- **GUI 全量冒烟（源码版）**：`zstudio.exe --reset-db --smoke --pmmake=<pmmake.exe路径> --shot-dir=<shots> --out=smoke29.json` 退出码 0，耗时约 17 秒；`ok=true, errors=[]`；`detail_opened/model_opened/knowledge_opened/site_project_opened/site_update_opened/settings_opened/theme_toggled/run_hint_ok/bundle_model_hint/source_toggled/share_ok/share_remote/integrate_wizard_opened/integrate_ok/deps_center_opened` 全部为 `true`，`search_voice_total=105`、`search_voice_visible=105`。结果保存在 `docs/smoke29.json`。
+- **真实 pmmake 项目接入闭环**：冒烟在临时目录创建 `SmokeRepo`（`src/SmokeMath.pas`、`src/SmokeText.pas`）与 `SmokeApp29`，打开独立向导窗体并截图；点击接入后由真实 `pmmake.exe` 生成 `pmmake.pms`、`.lpi` 与 `src` 引用，写入数据库 `user_projects`；结果窗口显示“已接入，现在可以用仓库代码了。”、工程/仓库/相对路径与 `unitpath: ..\SmokeRepo\src;`。
+- **一键传播**：`DoShare(False, True)` 实测截图 + 上传远端分享成功，`share_ok=true, share_remote=true`；离线降级逻辑保留。
+- **2.9 修复的运行时缺陷**：① `OpenWizard` 在 `Dirs` 列表释放后仍访问 `Dirs.Count/Dirs[0]`，导致空项目库首次打开向导时 Access violation，改为释放前缓存 `HasDirChoices` / `FirstDir`；② `GetLatestUserProject` / `GetUserProjectByDir` 对含托管字符串的记录使用 `FillChar(...,0)`，改为 `P := Default(TZUserProject)`；③ 清理 2.8 遗留的 `FReadyCache.Values` 访问。
+- **界面目检**：在 `docs/screenshots/` 的 17 张截图中检查主界面（1280×860 浅色）、仓库列表、设置、项目接入向导/结果、任务进度与依赖库三页：中文 12pt 清晰、无文字遮挡或裁切、按钮对齐、默认浅色配色接近 Windows 原生；深色主界面可切换且内容完整。
+- **安装包**：`tools/build_installer.ps1` 使用内嵌 tools（MinGit、curl、7-Zip、Python 3.12、pmmake）与 Inno Setup 6.7.4 构建 `dist/ZStudio-Setup-2.9.0.exe`，**47,828,248 字节**，SHA256 `e946da66bdb5f080ca74512a8ba950cebbe527e5d13010b249b5ffb8f30e3618`。
+- **安装版验收**：静默安装 `/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /DIR=<tmp> /TASKS=` 退出码 0（10.5 秒），安装目录包含 `ZStudio.exe`、`data/zstudio.db`、`assets/` 与 `tools/{git,curl,7zip,python,pmmake}`；安装版 `ZStudio.exe --check --out=...` 退出码 0、`ok=true, version=2.9.0`，五项内嵌工具均存在，计数与源码版一致。
+- **文档与截图**：README / README_en / llms.txt / docs/USAGE / docs/UI_DESIGN / docs/ACCEPTANCE 同步 2.9；`docs/screenshots/` 替换为 2.9 的 17 张 PNG，`docs/smoke29.json` 为验收 JSON。
+- **发布**：安装包与源码提交已同步到 GitHub、Gitee、zpascal.net 三渠道（详见发布回读与知识库 2.9 WorkLog）。
+
+---
+
 # Z-Studio 2.8 验收记录
 
 日期：2026-12-24

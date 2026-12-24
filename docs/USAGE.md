@@ -1,15 +1,15 @@
-# Z-Studio 2.8 使用说明
+# Z-Studio 2.9 使用说明
 
 ## 定位
 
-Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.6 起以安装版分发，安装包内嵌 Git、curl、7-Zip、Python 3.12（含 venv/pip）与 pmmake；支持 GitHub / Gitee 下载源切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载、多阶段任务进度卡；2.7 新增“项目接入”，通过 PascalMake 把本机已下载或克隆的 Pascal 仓库一键接入用户现有或新建的本地工程，并给出“已接入，现在可以用仓库代码了”的结果页。公开种子数据库是 `data/zstudio.db`（Schema 4），本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
+Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使用 Lazarus + FPC（LCL）实现。它把 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态收进 SQLite 数据库，提供统一检索、一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询与本机 Markdown 导入、站点数据在线同步。2.6 起以安装版分发，安装包内嵌 Git、curl、7-Zip、Python 3.12（含 venv/pip）与 pmmake；支持 GitHub / Gitee 下载源切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载、多阶段任务进度卡；2.7 新增“项目接入”，通过 PascalMake 把本机已下载或克隆的 Pascal 仓库一键接入用户现有或新建的本地工程，并给出“已接入，现在可以用仓库代码了”的结果页；2.9 把全部界面改为标准 Lazarus `.lfm` + `.pas` 成对窗体与原生 LCL 控件，默认浅色主题、正文不小于 12pt，修复文字遮挡与字号偏小问题。公开种子数据库是 `data/zstudio.db`（Schema 4），本机运行副本默认位于 `%LOCALAPPDATA%\ZStudio\zstudio.db`。
 
 ## 三套一键下载通道
 
 Demo、仓库与站点项目详情页在命中已配置下载包时，会在正文顶部显示三枚“一键下载”按钮，点击即由默认浏览器打开对应直链开始下载。当前 `Z_DOWNLOAD_PACKAGES` 登记了两个已三处核验的包：
 
 - Z-Chart 快速包：`https://zpascal.net/download/zchart-quickstart-win64-v1.0.0.zip`、`https://github.com/PassByYou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`、`https://gitee.com/passbyyou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`（11,672,201 字节，含 285 十一宫格）。
-- Z-Studio 安装器：`https://zpascal.net/download/ZStudio-Setup-2.8.0.exe`、`https://github.com/PassByYou888/Z-Studio/releases/download/v2.6.0/ZStudio-Setup-2.8.0.exe`、`https://gitee.com/passbyyou888/Z-Studio/releases/download/v2.6.0/ZStudio-Setup-2.8.0.exe`（47,687,440 字节）。
+- Z-Studio 安装器：`https://zpascal.net/download/ZStudio-Setup-2.9.0.exe`、`https://github.com/PassByYou888/Z-Studio/releases/download/v2.9.0/ZStudio-Setup-2.9.0.exe`、`https://gitee.com/passbyyou888/Z-Studio/releases/download/v2.9.0/ZStudio-Setup-2.9.0.exe`（47,828,248 字节，SHA256 `e946da66bdb5f080ca74512a8ba950cebbe527e5d13010b249b5ffb8f30e3618`）。
 
 规范要求：所有面向用户的二进制/SDK 直接下载入口必须同时给出三套一键直链；Gitee 不可用时至少保留 zpascal.net + GitHub 两套。新包须先把同一文件上传三处并核验大小/哈希一致，再在 `src/zstudio.online.pas` 的 `Z_DOWNLOAD_PACKAGES` 中登记；其他 Demo 仍可点“一键运行”自动下载仓库并定位/构建。`tools/audit_downloads.py` 可把全量仓库的源码/二进制 Release 缺口写入知识库的《Z系软件Release与下载渠道台账》。全仓库 Release 硬规范：除 Python 仓库外，所有公开仓库都必须有自己的 Release 并附带 demo/工具/依赖/SDK 分发包；仓库没有现成可执行物时，运行 `python tools/publish_release_bundles.py --out-dir <本地输出目录> --publish`（可先用 `--build-only` 检查、`--reuse-built` 复用已生成 zip）生成并上传 `<slug>-sdk-<tag>.zip`。Python 仓库豁免，依赖由 Z-Studio 走国内 PyPI 镜像自动安装。
 
@@ -23,10 +23,10 @@ pmmake pmmake.pms
 pmmake pmmake.pms --build --mode=Release
 ```
 
-- 需要 PascalMake、Lazarus 与 FPC。
+- 需要 PascalMake、Lazarus 与 FPC；Release 构建命令为 `lazbuild src\zstudio.lpi --build-mode=Release`（需 Lazarus 4.8 + FPC 3.2.2）。
 - `src/zstudio.lpi` 由 `pmmake.pms` 生成，不手工写盘符绝对路径。
 - 生成物在 `bin/ZStudio.exe`。
-- 界面全部由 `src/zstudio.render.pas` 自绘，没有 `.lfm` 窗体设计文件；修改界面代码后直接重新执行 Release 构建即可。
+- 界面由四个 `.lfm` + `.pas` 成对窗体实现（`zstudio.main`、`zstudio.settingsform`、`zstudio.projectwizard`、`zstudio.depsform`）；可在 Lazarus 设计器打开 `.lfm` 或文本修改后重新 Release 构建；旧 `zstudio.render.pas` / `zstudio.gdiplus.pas` 已移出编译列表。
 
 重建数据库（维护数据体系时使用）：
 
@@ -42,9 +42,9 @@ python tools/build_db.py --seed-dir data/seed --out data/zstudio.db
 - 日常使用不需要重新采集，直接随仓库分发 `data/zstudio.db`。
 - 只想刷新本机站点数据时，可直接用桌面端“同步站点数据”按钮或命令行 `--sync-site`；它只更新本机数据库副本，不修改公开种子。
 
-## 安装版（2.8）
+## 安装版（2.9）
 
-普通用户直接运行官方安装包 `ZStudio-Setup-2.8.0.exe`：
+普通用户直接运行官方安装包 `ZStudio-Setup-2.9.0.exe`：
 
 1. 双击安装包，按向导完成安装（默认安装到当前用户目录，不需要管理员权限；可选是否创建桌面快捷方式）。
 2. 安装向导完成后可勾选“立即启动 Z-Studio”，或从开始菜单 / 桌面快捷方式启动。

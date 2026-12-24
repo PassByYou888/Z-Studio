@@ -1,4 +1,4 @@
-# Z-Studio 2.8
+# Z-Studio 2.9
 
 > **Z 系开源项目导航**：本项目属于 Z 系开源生态。项目入口 [zpascal.net/zstudio.html](https://zpascal.net/zstudio.html) · 能力与下载总览 [zpascal.net](https://zpascal.net/) · 桌面工作台 [Z-Studio](https://zpascal.net/zstudio.html) · 开源主页 [GitHub @PassByYou888](https://github.com/PassByYou888) · 问题反馈 [Issues](https://github.com/PassByYou888/Z-Studio/issues)
 
@@ -7,31 +7,31 @@
 >
 > **官方入口**：正式网站与唯一主入口是 [https://zpascal.net](https://zpascal.net)；魔搭 `z-studio-lab` 为第二展示渠道的展示外壳，页面点击全部跳转官网。
 
-**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 新增“一键传播”；2.6 升级为安装版桌面体验启动器：安装包内嵌 Git、curl、7-Zip、Python（含 venv、pip）与 pmmake，用户安装后即可使用；支持 GitHub / Gitee 下载源一键切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载及多阶段任务进度卡；2.7 新增“项目接入”：把本机已下载或克隆的 Pascal 仓库通过 PascalMake 一键接入用户现有或新建的本地工程；2.8 新增“依赖库下载中心”：支持 LingoFuse 多平台/多环境动态库与 C/C++ 运行库按平台下载、任意 URL 多源回退下载，以及按项目隔离的 Python / PyTorch 独立环境一键部署。MIT 许可证。**
+**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 新增“一键传播”；2.6 升级为安装版桌面体验启动器：安装包内嵌 Git、curl、7-Zip、Python（含 venv、pip）与 pmmake，用户安装后即可使用；支持 GitHub / Gitee 下载源一键切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载及多阶段任务进度卡；2.7 新增“项目接入”：把本机已下载或克隆的 Pascal 仓库通过 PascalMake 一键接入用户现有或新建的本地工程；2.8 新增“依赖库下载中心”：支持 LingoFuse 多平台/多环境动态库与 C/C++ 运行库按平台下载、任意 URL 多源回退下载，以及按项目隔离的 Python / PyTorch 独立环境一键部署；2.9 完成界面大改：放弃单 TForm 自绘，主窗口、设置、项目接入向导与依赖库中心全部改为标准 Lazarus/FPC `.lfm` 窗体设计文件与 `.pas` 代码成对实现，使用原生 LCL 控件、Windows 原生字体与不小于 12pt 正文，浅色为默认主题并保留深色切换，人类可直接用 Lazarus 设计器打开编辑。MIT 许可证。**
 
 ## 这个工具解决什么问题
 
 - Z 系项目、Demo、模型、知识条目与站点动态数量多、入口分散；Z-Studio 用自有 SQLite 数据库把它们收进一个可搜索、可筛选、可执行的本机入口。
 - 条目不再写死在界面里：种子库 `data/zstudio.db` 与种子 JSON `data/seed/` 是数据源，程序本身以数据库驱动；以后扩展主要维护数据体系。
 - 每个条目都有明确的下一步动作：Demo 可一键运行（本机找不到可执行文件时自动下载仓库、定位或构建），仓库可一键下载或构建，模型可调用 ModelScope CLI 下载，知识可阅读与复制正文，站点项目可打开项目页或仓库，更新动态可打开原文。
-- 三套一键下载通道（2026-12-24）：Demo、仓库与站点项目详情对已在 `Z_DOWNLOAD_PACKAGES` 登记的包显示“一键下载”胶囊，由同一资产名生成 zpascal.net 站内镜像、GitHub Releases、Gitee Releases 三条直链，点击后由浏览器直接开始下载；当前已登记 Z-Studio 安装器（`ZStudio-Setup-2.8.0.exe`）与 Z-Chart 快速包（`zchart-quickstart-win64-v1.0.0.zip`）。规范要求所有二进制/SDK 都必须三渠道同文件，Gitee 不可用时至少保留 zpascal.net + GitHub 两套，不展示单渠道直链；新增包须先三处上传并复核后再登记。
+- 三套一键下载通道（2026-12-24）：Demo、仓库与站点项目详情对已在 `Z_DOWNLOAD_PACKAGES` 登记的包显示“一键下载”胶囊，由同一资产名生成 zpascal.net 站内镜像、GitHub Releases、Gitee Releases 三条直链，点击后由浏览器直接开始下载；当前已登记 Z-Studio 安装器（`ZStudio-Setup-2.9.0.exe`）与 Z-Chart 快速包（`zchart-quickstart-win64-v1.0.0.zip`）。规范要求所有二进制/SDK 都必须三渠道同文件，Gitee 不可用时至少保留 zpascal.net + GitHub 两套，不展示单渠道直链；新增包须先三处上传并复核后再登记。
 - 全仓库 Release 硬规范（2026-12-24）：除 Python 仓库外，每个公开仓库都必须有自己的 Release 并提供可下载入口（demo、工具、依赖/SDK 分发包）；仓库内没有现成可执行物时，由 `tools/publish_release_bundles.py` 打包 `<slug>-sdk-<tag>.zip`（源码、示例、文档、构建文件与仓库内的预编译依赖，自动排除 `.git`/缓存/临时目录与超大第三方目录）并上传到该仓库自己的 Release。**Python 仓库豁免**：Python 包由 Z-Studio 通过国内 PyPI 镜像自动安装，已有 Release 资产保留。归档仓库若阻止创建 Release，可临时取消归档发布后再恢复；被平台封锁（如 DMCA 451）的仓库须记录证据并走 Gitee/主站替代入口。
 - 站点最新项目与更新动态已进入同一数据库与搜索索引；桌面端可通过 WinHTTP 在线同步，也可由维护脚本抓取后重建种子库。
 - 公开种子库只保存公开安全内容与相对路径；本机路径、任务日志与导入内容写入用户目录 `%LOCALAPPDATA%\ZStudio\`。
 
-## 2.8 能力范围
+## 2.9 能力范围
 
 - 数据库：SQLite Schema 4，默认从种子库复制到 `%LOCALAPPDATA%\ZStudio\zstudio.db`；已有旧 Schema 本机库打开时原地迁移，保留本机状态与导入知识；Windows 使用系统自带的 `winsqlite3.dll`，缺失时回退 `sqlite3.dll`。
-- 公开数据规模：仓库 81 个、Demo 935 个、ModelScope 模型 77 个、公开知识 95 条、站点项目 21 个、更新动态 43 条；其中 6 个精选 Demo 附带来自真实运行界面的截图。
+- 公开数据规模：仓库 81 个、Demo 935 个、ModelScope 模型 87 个、公开知识 99 条、站点项目 21 个、更新动态 43 条；其中 6 个精选 Demo 附带来自真实运行界面的截图。
 - 数据表：`repos`、`demos`、`models`、`knowledge`、`site_projects`、`site_updates`、`search_index`、`local_state`、`jobs`、`user_projects`、`meta`；检索采用统一搜索索引加多词 AND 的子串匹配，对中文稳定；检索结果统一带 `url` 字段。
-- 用户项目接入（2.7）：工具栏“项目接入”打开向导，填写工程名、工程目录（已有工程或新建目录）与本机已下载仓库目录，点击“一键接入”后由后台任务调用 PascalMake（`pmmake`）：新建工程自动写入 `pmmake.pms` 并生成 `.lpi` / `.dproj`，已有工程备份 `pmmake.pms` 后追加相对 `unitpath` 引用并刷新工程文件；结果页明确提示“已接入，现在可以用仓库代码了”，列出工程、引用仓库、相对引用路径、生成文件与 `uses` 示例；移动工程或仓库后可重跑向导自动清理旧引用并刷新。接入记录保存在 `user_projects` 表。
-- 依赖库下载中心（2.8）：标题栏“依赖库”按钮打开窗口内自绘面板，分为 `LingoFuse 动态库`、`C/C++ 运行库`、`Python / Torch`、`任意 URL` 四页。在线资产目录收录 23 项依赖：LingoFuse Windows x64/x86、Linux x64/ARM64/ARM32/LoongArch64/RISC-V64、FreeBSD x64、macOS x64/arm64 预编译包与 Win64 DLL/CodeGen 工具包，以及 Z-Raster FFmpeg 9.0.2 的 10 个平台包与全平台合集；每项按 `zpascal.net 站内镜像 → GitHub Releases → Gitee Releases` 生成三通道并支持首选源失败自动回退。任意 URL 页支持粘贴任意安装包/压缩包/模型/DLL 链接，自动展开 GitHub/Gitee Release 三源或用 `|` 分隔多个备用直链，保存位置可选全局依赖目录或当前项目 `.zstudio/deps`。下载过程实时显示阶段、百分比、当前源与日志，支持取消。
+- 用户项目接入（2.7，2.9 改为独立 `.lfm` 向导窗口）：工具栏“项目接入”打开 860×700 的原生窗口 `TZProjectWizardForm`（`zstudio.projectwizard.lfm/.pas`），填写工程名、工程目录（已有工程或新建目录）与本机已下载仓库目录，也可从已下载仓库列表点选自动填入；点击“一键接入并生成配置”后由后台任务调用 PascalMake（`pmmake`）：新建工程自动写入 `pmmake.pms` 并生成 `.lpi` / `.dproj`，已有工程备份 `pmmake.pms` 后追加相对 `unitpath` 引用并刷新工程文件；结果页明确提示“已接入，现在可以用仓库代码了”，列出工程、引用仓库、相对引用路径、生成文件与 `uses` 示例；移动工程或仓库后可重跑向导自动清理旧引用并刷新。接入记录保存在 `user_projects` 表。2.9 修复了空项目库首次打开向导时的目录列表释放后访问崩溃，以及 `GetLatestUserProject` 清零托管记录的潜在访问冲突。
+- 依赖库下载中心（2.9 改为独立 `.lfm` 窗口 `TZDepsForm`，1080×800）：标题栏“依赖库”按钮打开原生窗口，分为预置依赖资产（`LingoFuse 动态库` 与 `C/C++ 运行库` 统一表格，按平台筛选展示）、`Python / Torch` 与 `任意 URL` 三页。在线资产目录收录 23 项依赖：LingoFuse Windows x64/x86、Linux x64/ARM64/ARM32/LoongArch64/RISC-V64、FreeBSD x64、macOS x64/arm64 预编译包与 Win64 DLL/CodeGen 工具包，以及 Z-Raster FFmpeg 9.0.2 的 10 个平台包与全平台合集；每项按 `zpascal.net 站内镜像 → GitHub Releases → Gitee Releases` 生成三通道并支持首选源失败自动回退。任意 URL 页支持粘贴任意安装包/压缩包/模型/DLL 链接，自动展开 GitHub/Gitee Release 三源或用 `|` 分隔多个备用直链，保存位置可选全局依赖目录或当前项目 `.zstudio/deps`。下载过程实时显示阶段、百分比、当前源与日志，支持取消。
 - 项目独立 Python / PyTorch 环境（2.8）：每个项目使用自己的 `.venv`、`.zstudio/env.json` 与 `.zstudio/deps`，互不污染；可为不同项目分别指定 Python 版本（优先 `py` 启动器与常见安装路径，找不到指定版本时明确报错而不偷换版本）、Torch 后端（自动 / CPU / cu118 / cu121 / cu124，自动模式识别 NVIDIA GPU）。PyTorch 大包通过实测可用的国内 PyTorch 镜像（SJTU，阿里云镜像作为次级候选）安装，CUDA 镜像不可用时自动回退 CPU；pip 依赖仍走 6 个国内 PyPI 镜像测速与失败切换。环境准备完成后生成 `run-project.cmd` 与 `run-project.sh`，自动激活 `.venv` 并把 `.zstudio/deps` 加入 `PATH`。命令行提供 `--deps`、`--download-dep`、`--download-url`、`--project-env`。
-- 主界面：深色 Aurora 与浅色双主题自绘界面，头部“深色 / 浅色”分段胶囊一键换肤并写入 `%LOCALAPPDATA%\ZStudio\settings.ini` 的 `[ui] theme`；标题“Z-Studio”旁为 `v2.8` 胶囊与加宽副标题，6 个 KPI 统计卡、搜索框、7 个类型筛选 chip、分类下拉、发现列表、结构化详情卡、底部状态栏、设置弹层与 Toast 均随主题切换；不使用标准 LCL 可视控件，详见 [docs/UI_DESIGN.md](docs/UI_DESIGN.md)。
-- 运行提示与列表分级：Demo 主按钮固定显示“一键运行”，按钮旁提示“已就绪，可直接运行”（绿色）或“需下载后才能运行”（琥珀色），点击后仍按既有闭环在后台下载、准备环境并启动；左侧列表中本机已有可执行文件、可直接运行的项高亮（青色浅底、亮色标题与绿色“可运行”徽章），需下载才能运行的 Demo 低亮（低对比灰底、暗色文字与琥珀“需下载”徽章）。
+- 主界面（2.9 LCL 重构）：`zstudio.main.lfm/.pas` 使用标准 LCL 控件成对实现——菜单栏（文件/工具/视图/帮助）、头部品牌与 5 个操作按钮（依赖库 / 项目接入 / 一键传播 / 设置 / 切换到深色）、搜索框 + 类型下拉（全部类型/演示 Demo/开源仓库/模型/知识/站点项目/更新动态）+ 分类下拉 + 同步站点 + 下载源、左侧 `TStringGrid` 结果列表（名称/类型/本机状态三列，自绘高亮选中与直接运行项）、右侧结构化详情与主次按钮（一键运行/一键下载仓库/项目+模型/下载配套模型/打开目录/打开链接）、可折叠任务进度条与状态栏；默认浅色主题，可一键切到深色并持久化到 `settings.ini [ui] theme`。正文与按钮使用 Windows 原生字体且不小于 12pt，不再自绘整套 UI，详见 [docs/UI_DESIGN.md](docs/UI_DESIGN.md)。
+- 运行提示与列表分级：Demo 主按钮显示“一键运行”，上方提示“已就绪，可直接运行 / 需下载后才能运行 / 需下载后才能运行：将自动下载项目和配套模型”；左侧结果表格的“本机状态”列直接显示“可运行 / 已下载 / 需下载 / 可查询 / 本地知识”，已就绪条目蓝色高亮，需下载条目灰色。
 - 一键传播（2.5）：工具栏右侧“一键传播”按钮在选中条目后一键完成：截取当前实机界面 PNG → 调用 `POST https://zpascal.net/api/share/create` 上传截图与条目元数据 → 复制含分享页、实时运营动态、Z-Studio 下载与项目地址的传播文案 → 自动打开官网分享页 `https://zpascal.net/share.html?id=…`；截图与文案同时保存在 `%LOCALAPPDATA%\ZStudio\share`。网络不可用时自动退化为本地截图 + 官网链接备用文案，不阻断使用。
 - 后台任务与进度：下载、构建、启动均在后台线程执行，界面不卡顿；任务中心显示阶段、详情、耗时、百分比与渐变进度条，支持安全取消（模型下载保留已下载分片以便续传）。
-- 安装版与内嵌工具（2.6）：官方发布 `ZStudio-Setup-2.8.0.exe` 安装程序，采用 Inno Setup 安装到当前用户目录并创建开始菜单与桌面快捷方式；安装包内嵌 Git（MinGit 2.47.1）、curl 8.24、7-Zip、Python 3.12（含 venv、pip）与 pmmake。程序启动时自动解析 exe 同目录 `tools`、上级目录 `tools` 或当前目录 `tools`（可用 `--tools-dir` 或 `ZSTUDIO_TOOLS` 覆盖），git / curl / 7z / python / pmmake 探测均优先使用内嵌版本，用户无需预装这些基础工具；首次下载模型时用内嵌 Python 自动创建托管 ModelScope 虚拟环境。
+- 安装版与内嵌工具（2.6）：官方发布 `ZStudio-Setup-2.9.0.exe` 安装程序，采用 Inno Setup 安装到当前用户目录并创建开始菜单与桌面快捷方式；安装包内嵌 Git（MinGit 2.47.1）、curl 8.24、7-Zip、Python 3.12（含 venv、pip）与 pmmake。程序启动时自动解析 exe 同目录 `tools`、上级目录 `tools` 或当前目录 `tools`（可用 `--tools-dir` 或 `ZSTUDIO_TOOLS` 覆盖），git / curl / 7z / python / pmmake 探测均优先使用内嵌版本，用户无需预装这些基础工具；首次下载模型时用内嵌 Python 自动创建托管 ModelScope 虚拟环境。
 - 下载源切换与“项目+模型”组合下载（2.6）：Demo / 仓库详情右上角新增“下载源 · GitHub / Gitee”胶囊，一键切换并持久化到 `settings.ini` 的 `[download] source`；仓库下载按当前源优先执行 `git clone --depth 1 --progress`，失败自动清理残留目录并切换到另一源，最后回退 GitHub / Gitee ZIP 镜像。语音等需要本地服务或模型依赖的项目会在详情显示“配套模型”与“模型状态”：Demo 主按钮仍为“一键运行”并提示需下载项目/模型，仓库主按钮变为“项目+模型”，次按钮为“下载配套模型”；`--download-bundle <repo-id>` 可一次完成项目与模型下载。
 - 多阶段任务卡（2.6）：后台任务卡按流程展示步骤节点（如 项目 → 模型 → 环境 → 启动，或 项目 → 模型 → 校验），当前步骤脉冲高亮、完成步骤打勾，并显示流光进度条、实时速率 `%/s`、预计剩余时间与已用时间；模型下载成功后写入模型目录 `.zstudio-ready` 标记，已就绪模型不会重复下载。
 - 站点同步：主界面“同步站点”按钮与命令行 `--sync-site` 通过 Windows 自带 `winhttp.dll` 拉取 `https://zpascal.net/api/site/projects.json` 与 `updates.json`，在一个事务内替换站点项目与更新动态并刷新搜索索引；`tools/sync_site.py` 可在维护时抓取到 `data/seed/`。
@@ -43,28 +43,29 @@
 - 开源仓库：一键下载或更新，按 GitHub / Gitee 下载源优先执行 `git clone --depth 1`，失败自动切换另一源，最后回退 ZIP 下载与 7-Zip 解压；构建前自动准备 Python 依赖；C++ 仓库按 CMake / MSBuild / Make 路径构建；有代表 Demo 时可运行代表 Demo。
 - ModelScope 模型：按 `owner/name` 一键下载到本机模型目录，支持 `--include` 过滤；私有仓提示需要本机 ModelScope 登录态；缺少 CLI 时自动引导托管环境。
 - 知识：内置 12 篇使用指南、每个有代码仓库的摘要页与模型任务清单；支持导入用户本地 Markdown 目录到本机数据库副本，不影响公开种子库。
-- 设置：点击右上角设置按钮打开窗口内自绘设置层，可配置 Demo 根目录、仓库下载目录、模型目录、本地知识目录、`pmmake`、`modelscope` 与 Python 可执行文件路径，内置 Python / C++ / ModelScope 三行环境诊断与“准备模型环境”按钮，右上角“pip 镜像”胶囊一键循环选择依赖镜像；保存到 `%LOCALAPPDATA%\ZStudio\settings.ini`。
+- 设置：点击右上角“设置”打开独立原生窗口 `TZSettingsForm`（`zstudio.settingsform.lfm/.pas`，800×680），7 组路径输入框各带“浏览...”按钮，可直接配置 Demo 根目录、仓库下载目录、模型目录、本地知识目录、`pmmake`、`modelscope` 与 Python 可执行文件；内置 `pip 镜像` 下拉（自动测速/清华/阿里/腾讯/中科大/华为/官方）、环境探测、准备模型环境、保存与取消；保存到 `%LOCALAPPDATA%\ZStudio\settings.ini`。
 - 命令行：`--check`、`--check-env`、`--prepare-env`、`--probe-pip`、`--list`、`--search`、`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--download-bundle`、`--integrate-project`、`--deps`、`--download-dep`、`--download-url`、`--project-env`、`--import-kb`、`--sync-site`、`--smoke`，全部输出机器可读 JSON（推荐 `--out=<file>`）；支持 `--tools-dir`、`--source=github|gitee`、`--pip-mirror=auto|KEY|URL`、`--torch-variant=auto|cpu|cu118|cu121|cu124`、`--python-version`、`--with-torch`。
 
 ## 仓库结构
 
-- `src/` — Lazarus/FPC 源码；界面全部由自绘渲染层绘制，不包含 `.lfm` 窗体设计文件；`zstudio.lpi` 由 `pmmake.pms` 生成。
+- `src/` — Lazarus/FPC 源码；2.9 界面由 `.lfm` + `.pas` 成对实现（`zstudio.main`、`zstudio.settingsform`、`zstudio.projectwizard`、`zstudio.depsform`）并共享 `zstudio.theme.pas`；`zstudio.lpi` 由 `pmmake.pms` 生成。旧 2.8 自绘 `zstudio.render.pas` / `zstudio.gdiplus.pas` 仅作历史备份保留，不再参与构建。
 - `src/zstudio.db.pas` — SQLite 动态加载与查询封装。
 - `src/zstudio.store.pas` — 数据库检索、详情读取、站点数据替换、本机状态、任务记录与知识导入。
 - `src/zstudio.online.pas` — 基于 WinHTTP 的 GET 抓取与 JSON POST 请求单元（站点同步、实时动态与分享创建）。
 - `src/zstudio.share.pas` — 一键传播核心单元：分享信息组装、JSON 转义、Base64 截图编码、实时运营标题读取、文案生成与分享接口调用。
 - `src/zstudio.env.pas` — Python、CMake、C++ 编译器、MSBuild、Make 与 ModelScope 环境探测单元。
 - `src/zstudio.engine.pas` — 仓库下载、Python venv / pip 准备、CMake / MSBuild / Make 构建、ModelScope 托管环境引导、模型下载、Demo 定位/启动与后台任务线程，含进度快照与取消控制。
-- `src/zstudio.gdiplus.pas` — GDI+ 扁平 API 声明（Graphics / Brush / Pen / Path / Font / StringFormat / Image）。
-- `src/zstudio.render.pas` — `TZSurface` 双缓冲抗锯齿矢量渲染层（渐变、圆角、文本排版、图片、滚动裁剪）。
-- `src/zstudio.main.pas` — 单 `TForm` 全自绘主界面：Header、检索、列表、详情、任务中心、设置层与 Toast。
-- `data/zstudio.db` — 可直接分发的 SQLite Schema 3 公开种子数据库。
+- `src/zstudio.theme.pas` — 2.9 浅色/深色语义调色板、字体与标准控件样式辅助（`SetZTheme` / `ApplyZFonts` / `StyleMemo` / `StyleEdit` / `StyleGrid` / `StyleStatusBar`）。
+- `src/zstudio.main.lfm` + `.pas` — 主窗口 `TZStudioMainForm`，LCL 标准控件 + 后台任务/搜索/详情/传播/设置/向导/依赖库逻辑。
+- `src/zstudio.settingsform.lfm` + `.pas`、`src/zstudio.projectwizard.lfm` + `.pas`、`src/zstudio.depsform.lfm` + `.pas` — 设置、项目接入向导与依赖库中心三个独立原生窗口。
+- `src/zstudio.gdiplus.pas` / `src/zstudio.render.pas` — 2.8 自绘遗留文件，已移出编译单元列表，仅作历史参考。
+- `data/zstudio.db` — 可直接分发的 SQLite Schema 4 公开种子数据库。
 - `data/seed/` — `repos.json`、`demos.json`、`models.json`、`knowledge.json`，以及站点同步种子 `site_projects.json`、`site_updates.json`、`site_meta.json`。
 - `tools/collect_assets.py` — 从知识库、本机仓库、Demo 目录与 ModelScope CLI 采集脱敏种子 JSON 的维护脚本。
 - `tools/sync_site.py` — 从 zpascal.net 站点 API 抓取站点项目与更新动态，写入 `data/seed/`。
 - `tools/build_db.py` — 把种子 JSON 编译为 `data/zstudio.db` 的构建脚本。
 - `assets/` — 6 张来自真实运行界面的 Demo 截图。
-- `docs/` — 使用说明、验收记录、界面设计说明（自绘例外理由）与 Z-Studio 自身 10 张界面截图（含深色 / 浅色主界面、浅色设置页与多阶段任务卡）。
+- `docs/` — 使用说明、验收记录、界面设计说明（2.9 LCL `.lfm` 体系）与 Z-Studio 2.9 实机截图（`docs/screenshots/` 17 张：主界面、搜索、Demo/仓库/模型/知识/站点项目/更新列表、浅色/深色、设置、向导打开/接入结果、任务进度、依赖库三页、独立向导窗口等）。
 - `installer/ZStudio.iss` — Inno Setup 6 安装器脚本；`tools/build_installer.ps1` — 一键组装 staging 并编译安装包。
 - `pmmake.pms` — PascalMake 工程定义，用于生成与矫正 Lazarus 工程并执行真实编译。
 - `LICENSE` — MIT 许可证；`.gitignore` 排除构建输出、临时单元、日志与本地配置。
@@ -79,7 +80,7 @@ pmmake pmmake.pms
 pmmake pmmake.pms --build --mode=Release
 ```
 
-生成物为 `bin/ZStudio.exe`。界面全部由 `zstudio.render` 自绘，没有 `.lfm` 窗体设计文件；修改界面代码后直接重新执行 Release 构建即可。
+生成物为 `bin/ZStudio.exe`（Release 构建命令：`lazbuild src\zstudio.lpi --build-mode=Release`）。界面由 `.lfm` 窗体设计文件与 `.pas` 代码成对实现：可直接在 Lazarus 设计器打开 `.lfm` 可视化编辑，也可文本修改后重新 Release 构建；修改界面后运行 `bin\zstudio.exe --smoke --pmmake=<pmmake.exe> --shot-dir=<dir> --out=<json>` 做界面回归与截图。
 
 构建 Windows 安装包（需要 Inno Setup 6 的 `ISCC.exe` 和一个含 `git/curl/7zip/python/pmmake` 的工具目录）：
 
@@ -87,7 +88,7 @@ pmmake pmmake.pms --build --mode=Release
 powershell -ExecutionPolicy Bypass -File tools/build_installer.ps1 -ToolsDir "<BundledToolsDir>" -InnoCompiler "<InnoSetupDir>\ISCC.exe"
 ```
 
-输出 `dist/ZStudio-Setup-2.8.0.exe`，脚本同时打印文件大小与 SHA256。第三方工具的许可证保留在安装目录 `tools/<name>/` 内。
+输出 `dist/ZStudio-Setup-2.9.0.exe`，脚本同时打印文件大小与 SHA256。第三方工具的许可证保留在安装目录 `tools/<name>/` 内。
 
 重建数据库（维护数据体系时使用）：
 
@@ -103,7 +104,7 @@ python tools/build_db.py --seed-dir data/seed --out data/zstudio.db
 
 ## 运行
 
-推荐使用安装版：运行 `ZStudio-Setup-2.8.0.exe`，按向导完成安装（默认安装到当前用户目录，不需要管理员权限），勾选“立即启动 Z-Studio”或从开始菜单 / 桌面快捷方式打开。安装完成后，程序与内嵌工具、种子数据库、截图资产位于同一安装目录，配置、仓库、模型与日志仍写入 `%LOCALAPPDATA%\ZStudio`。
+推荐使用安装版：运行 `ZStudio-Setup-2.9.0.exe`，按向导完成安装（默认安装到当前用户目录，不需要管理员权限），勾选“立即启动 Z-Studio”或从开始菜单 / 桌面快捷方式打开。安装完成后，程序与内嵌工具、种子数据库、截图资产位于同一安装目录，配置、仓库、模型与日志仍写入 `%LOCALAPPDATA%\ZStudio`。
 
 源码目录直接开发时可运行：
 
@@ -111,7 +112,7 @@ python tools/build_db.py --seed-dir data/seed --out data/zstudio.db
 bin/ZStudio.exe
 ```
 
-首次启动会把 `data/zstudio.db` 复制到 `%LOCALAPPDATA%\ZStudio\zstudio.db`；之后所有本机状态、导入知识与任务日志写入用户目录。清除该文件或传入 `--reset-db` 可重新从种子库初始化。已有 Schema 2 本机库打开时会原地迁移到 Schema 3，保留本机状态与导入知识。
+首次启动会把 `data/zstudio.db` 复制到 `%LOCALAPPDATA%\ZStudio\zstudio.db`；之后所有本机状态、导入知识与任务日志写入用户目录。清除该文件或传入 `--reset-db` 可重新从种子库初始化。已有旧 Schema 本机库打开时会原地迁移到 Schema 4，保留本机状态与导入知识。
 
 主界面操作：
 
