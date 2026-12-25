@@ -1,14 +1,15 @@
 # Z-Studio 2.11 界面设计说明（LCL `.lfm` + `.pas` 原生窗体体系）
 
-日期：2026-12-25
+日期：2026-12-26
 
 ## 2.11 界面与在线截图（最新）
 
 - 窗体结构、字号（`Font.Height=-13/-14/-17~-19/-23`）、按钮尺寸（头部 104×32、底部 148×34）、表格行高 30 与 `.lfm` + `.pas` 成对实现全部沿用 2.10 权威标准，未新增运行期堆控件代码。
 - 主窗口标题更新为「Z-Studio 2.11 · Z 系本地体验启动器」，副标题为「Z 系开源项目本地体验启动器 · 2.11.0 · 网站驱动运行数据 · 在线 Demo 预览图库」。
 - Demo 预览图墙（最多 6 张、3 列、末行居中）与 `TZImageViewerForm` 不再读取内嵌 BLOB：改为按 `remote_demo_images` 顺序取在线 URL，经 `RuntimeImageBytes` 下载并写入本机 `image-cache` 后绑定到 `TImage`；查看器空状态文案改为「当前项目暂无可用的在线预览图。」，保存按钮在未加载时先在线取图。
-- 实机截图见 `docs/screenshots/`（18 张 2.11 截图）：主界面与深色界面展示从 zpascal.net 在线加载的 3 张 TTS-LF 预览图，`zstudio_image_viewer.png` 展示在线加载的 Z-Chart Overview 放大图（`1 / 4`）。
+- 实机截图见 `docs/screenshots/`（19 张 2.11 截图，含 `zstudio_startup_sync.png` 启动后台读取提示层）：主界面与深色界面展示从 zpascal.net 在线加载的预览图，`zstudio_image_viewer.png` 展示在线加载的 Z-Chart Overview 放大图（`1 / 4`）。
 - 应用图标（2.11 安装包修订）：紫蓝渐变圆角方形徽章 + 白色粗体几何 Z + 青色节点网络。`assets/icons/zstudio.ico` 含 16/20/24/32/40/48/64/128/256 px 九种尺寸，均为 32bpp 未压缩 DIB（兼容 LCL `TIcon` 解析，避免 PNG 条目在非 256 尺寸触发 “unknown compression” 弹窗）；`src/zstudio.rc` 以 `MAINICON ICON "../assets/icons/zstudio.ico"` 编译成 `src/zstudio.res`，`src/zstudio.lpr` 通过 `{$R *.res}` 链接，LCL `Application.Initialize` 自动读取 `RT_GROUP_ICON` 作为 `Application.Icon`；安装器 `SetupIconFile` 与开始菜单/桌面快捷方式 `IconFilename` 均指向 `{app}\assets\icons\zstudio.ico`。
+- 结果列表与启动体验（2.11 修订）：`GridResults` 去除全部表格线，改用奇偶行阶梯底色（`Surface` / `SurfaceAlt`）；三列改为“名称 / 项目”“类型 / 仓库”“更新时间”，仓库短名并入类型列（如 `演示 Demo · ZAnalysis`），移除“本机状态”列；已就绪可运行 Demo 深色加粗，待下载 Demo 普通字色；表头支持点击排序并显示 ▲/▼。启动时主窗口立即显示，内容区先由 `PanelStartupSync` 覆盖并提示“正在从网站读取数据…”，`TZStartupSyncThread` 在后台完成 bootstrap 下载、解析与入库，完成后自动隐藏并刷新分类、统计与列表。
 
 ## 本版改动结论
 
@@ -32,7 +33,7 @@
 1. **菜单栏**：文件（打开设置、退出）、工具（依赖库、项目接入、一键传播、同步站点）、视图（切换深色/浅色）、帮助（打开产品页、关于）。
 2. **头部 `PanelHeader`（高 64）**：左侧品牌“Z-Studio”（-23px）与副标题（2.11 起）“Z 系开源项目本地体验启动器 · 2.11.0 · 网站驱动运行数据 · 在线 Demo 预览图库”；右侧 5 个等宽按钮（104×32）。
 3. **工具条（高 46）**：`EditSearch`、`ComboKind`、`ComboCategory`、`BtnSync`、`BtnSource`，统一高 28。
-4. **左侧结果列表（`GridResults`）**：三列（名称/项目、类型、本机状态），列宽 322/104/126，行高 30，最小 10pt；选中行蓝色高亮。
+4. **左侧结果列表（`GridResults`）**：三列（名称 / 项目、类型 / 仓库、更新时间），行高 32，最小 10pt；去除全部表格线，使用奇偶行阶梯底色区分层次；类型列显示“类型 · 仓库短名”（如 `演示 Demo · ZAnalysis`），更新时间显示条目 `updated_at` 或动态日期；已就绪可运行 Demo 深色加粗，待下载 Demo 普通字色；选中行以强调底色高亮；点击任意表头可切换升序/降序并显示 ▲/▼。
 5. **右侧详情（`PanelDetail`，宽 650）**：
    - 顶部 `LblDetailKind`、`LblDetailTitle`、`LblDetailSubtitle`。
    - **`PanelGallery`（高 256）**：标题“项目预览图”，右侧“共 N 张 · 点击任意图片放大查看”；内部 `GalleryImage0..5`，`Transparent=True` 消除深色主题白边。≤3 张单行大卡片；4–6 张三列两行，末行不足三张时按行居中；无图 Demo 隐藏图库，详情 Memo 上移到标题下方。
@@ -40,6 +41,7 @@
    - `LblRunNotice` 与底部 4 个等宽等距按钮（148×34）。
 6. **任务进度 `PanelTask`**：后台任务时出现，显示阶段、进度条、百分比、详情与取消。
 7. **状态栏（高 28）**：显示最近活动与数据计数（仓库 / Demo / 模型 / 知识 / 项目 / 动态）。
+8. **启动提示层（`PanelStartupSync`）**：主窗口显示后覆盖内容区显示“正在从网站读取数据…”与“正在下载最新目录、截图索引与下载规则，完成后自动进入。”；后台线程结束时自动隐藏并进入结果列表。
 
 ## 字体、尺寸与 Windows 适配
 
@@ -50,14 +52,14 @@
 
 ## 2.10 验收截图
 
-`docs/screenshots/` 保存 18 张真实客户区截图（`--smoke` 自动生成）：
+`docs/screenshots/` 保存 19 张真实客户区截图（`--smoke` 自动生成）：
 
-`zstudio_main.png`（默认浅色主界面 + TTS 预览图墙）、`zstudio_search.png`、`zstudio_demos.png`（Z-Chart Overview 4 图 3+1 居中预览）、`zstudio_image_viewer.png`（放大查看器 1/4）、`zstudio_repos.png`、`zstudio_models.png`、`zstudio_knowledge.png`、`zstudio_projects.png`、`zstudio_updates.png`、`zstudio_dark.png`（深色主题 + TTS 预览图墙）、`zstudio_settings.png`、`zstudio_wizard.png`、`zstudio_integrate_wizard.png`、`zstudio_task.png`、`zstudio_integrate_result.png`、`zstudio_deps_lingo.png`、`zstudio_deps_python.png`、`zstudio_deps_url.png`。
+`zstudio_startup_sync.png`（启动后台读取数据提示层）、`zstudio_main.png`（默认浅色主界面）、`zstudio_search.png`、`zstudio_demos.png`（Z-Chart Overview 4 图 3+1 居中预览）、`zstudio_image_viewer.png`（放大查看器 1/4）、`zstudio_repos.png`、`zstudio_models.png`、`zstudio_knowledge.png`、`zstudio_projects.png`、`zstudio_updates.png`、`zstudio_dark.png`（深色主题）、`zstudio_settings.png`、`zstudio_wizard.png`、`zstudio_integrate_wizard.png`、`zstudio_task.png`、`zstudio_integrate_result.png`、`zstudio_deps_lingo.png`、`zstudio_deps_python.png`、`zstudio_deps_url.png`。
 
 ## 冒烟覆盖
 
-`--smoke` 除 2.9 的列表、搜索、各类型详情、设置、主题、运行提示、组合模型提示、下载源、一键传播、项目接入向导/真实 pmmake 接入、依赖库中心外，新增：选中 4–6 张图的 Demo 检查 `PanelGallery.Visible` 与 `FImages.Count>=2`；非模态打开 `TZImageViewerForm` 截图；输出 `demo_gallery_ok`、`demo_gallery_count`、`image_viewer_ok`。最终结果见 `docs/smoke210.json`：`ok=true, errors=[]`，`demo_gallery_ok=true`、`demo_gallery_count=3`、`image_viewer_ok=true`。
+`--smoke` 除 2.9 的列表、搜索、各类型详情、设置、主题、运行提示、组合模型提示、下载源、一键传播、项目接入向导/真实 pmmake 接入、依赖库中心外，新增：选中 4–6 张图的 Demo 检查 `PanelGallery.Visible` 与 `FImages.Count>=2`；非模态打开 `TZImageViewerForm` 截图；输出 `demo_gallery_ok`、`demo_gallery_count`、`image_viewer_ok`。最终结果见 `docs/smoke211.json`：`ok=true, errors=[]`，`demo_gallery_ok=true`、`demo_gallery_count=3`、`image_viewer_ok=true`。
 
 ## 与运营口径的关系
 
-官方渠道使用同一份公开事实：仓库 81、Demo 935、模型 114、知识 110、站点项目 21、更新动态 43、Demo 预览图 1588 张/3808 条关联。2.10 下载渠道为 `zpascal.net/download/ZStudio-Setup-2.10.0.exe`、GitHub Release `v2.10.0`、Gitee Release `v2.10.0` 三处同文件（84,102,497 字节，SHA-256 `b8116e4e435e387665bf2386ca3c5db5b5c827cb7509e19a309cdd2da327f6a3`）。官网 HTML 大更新由网站侧智能体后续统一处理；主站下载目录镜像本版安装包。
+官方渠道使用同一份公开事实：仓库 81、Demo 935、模型 120、知识 110、站点项目 35、更新动态 60、Demo 预览图 1588 张/3808 条关联。2.11 下载渠道为 `zpascal.net/download/ZStudio-Setup-2.11.0.exe`、GitHub Release `v2.11.0`、Gitee Release `v2.11.0` 三处同文件（48,195,839 字节，SHA-256 `6166f9b7fb8980d155e36bb8a89d80e658f044bcb7ff85aeb732f8c5d3c8fbd2`）。官网 HTML 大更新由网站侧智能体后续统一处理；主站下载目录镜像本版安装包。
