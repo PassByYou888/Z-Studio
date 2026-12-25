@@ -34,6 +34,7 @@ OutputBaseFilename=ZStudio-Setup-{#MyAppVersion}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+SetupIconFile=..\assets\icons\zstudio.ico
 ArchitecturesAllowed=x64compatible
 ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0
@@ -62,9 +63,9 @@ Source: "{#StageDir}\README_en.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\llms.txt"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{group}\Z-Studio"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"
+Name: "{group}\Z-Studio"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icons\zstudio.ico"
 Name: "{group}\卸载 Z-Studio"; Filename: "{uninstallexe}"
-Name: "{autodesktop}\Z-Studio"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
+Name: "{autodesktop}\Z-Studio"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; IconFilename: "{app}\assets\icons\zstudio.ico"; Tasks: desktopicon
 
 [Run]
 Filename: "{app}\{#MyAppExeName}"; Description: "立即启动 Z-Studio"; Flags: nowait postinstall skipifsilent

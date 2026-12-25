@@ -38,6 +38,10 @@ Copy-Item -LiteralPath (Join-Path $Root "bin\ZStudio.exe") -Destination (Join-Pa
 # 2.11: no data\zstudio.db is staged — catalog, preview-image URLs and download
 # rules are downloaded from https://zpascal.net/api/zstudio/bootstrap.json on startup.
 Copy-Item -Path (Join-Path $Root "assets\*.png") -Destination (Join-Path $Stage "assets") -Force
+if (Test-Path -LiteralPath (Join-Path $Root "assets\icons")) {
+  New-Item -ItemType Directory -Force -Path (Join-Path $Stage "assets\icons") | Out-Null
+  Copy-Item -LiteralPath (Join-Path $Root "assets\icons\zstudio.ico") -Destination (Join-Path $Stage "assets\icons\zstudio.ico") -Force
+}
 foreach ($Doc in @("LICENSE", "README.md", "README_en.md", "llms.txt")) {
   Copy-Item -LiteralPath (Join-Path $Root $Doc) -Destination (Join-Path $Stage $Doc) -Force
 }

@@ -2,6 +2,8 @@ program zstudio;
 
 {$mode objfpc}{$H+}
 
+{$R *.res}
+
 uses
   Interfaces, Forms, SysUtils,
   ZStudio.Config, ZStudio.Cli, ZStudio.Main;
