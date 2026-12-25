@@ -292,3 +292,11 @@ Demo 详情：Z-Chart Overview 的真实截图、问题、场景、输入输出�
 - 正式网站（唯一主入口）：[https://zpascal.net](https://zpascal.net)
 - 初衷：把多而散的真实技术能力收进一个数据库驱动、可搜索、可执行、可扩展的统一入口；欢迎 Issue 与 Pull Request。
 - 采用前请自行在本机完成编译与 Demo 运行验证；项目从 2026 年开始维护。
+
+<!-- ZMODELS:START -->
+## 可用大模型（ModelScope PassByYou888）
+
+本项目的本地大模型由 [PassByYou888](https://www.modelscope.cn/organization/PassByYou888) 托管在 ModelScope，共 28 个适用模型；每个模型在本项目中的作用、原始发源地（上游）、许可与下载命令见 [MODELS.md](MODELS.md)，网站存档见 [zpascal.net/models.html](https://zpascal.net/models.html)。
+
+适用模型：`qwen3.5-9b-gguf`、`qwen3-vl-4b-instruct-gguf`、`qwen3-vl-8b-instruct-gguf`、`nomic-embed-text-v1.5-gguf`、`bge-m3-gguf`、`bge-reranker-v2-m3-gguf`、`bge-large-zh-v1.5-gguf`、`qwen3-embedding-0.6b-gguf`、`chinese-clip-vit-base-patch16`、`qwen3-0.6b-gguf`、`qwen2.5-vl-3b-instruct-gguf`、`pp-ocrv5-mobile-onnx`、`qwen2.5-coder-7b-instruct-gguf`、`qwen3-reranker-0.6b-gguf`、`moss-tts-nano-100m`、`vibevoice-1.5b`、`moss-ttsd-v0.5`、`dolphin-cn-dialect-base`、`dolphin-small`、`tele-speech-asr1.0-base`、`seaco-paraformer-large`、`belle-whisper-large-v3-turbo-zh-ct2`、`m2m100-418m-ct2-int8`、`m2m100-1.2b-ct2-int8`、`opus-mt-ja-zh-ct2-int8`、`opus-mt-zh-ja-ct2`、`opus-mt-zh-de-ct2`、`opus-mt-de-zh-ct2`
+<!-- ZMODELS:END -->

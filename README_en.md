@@ -278,3 +278,11 @@ Lao Zhang (QQ: 600585)
 - Official website (sole main entry): [https://zpascal.net](https://zpascal.net)
 - Goal: bring scattered, real technical capabilities into one database-driven, searchable, executable, extensible entry point. Issues and pull requests are welcome.
 - Please compile and verify demo behavior locally before adoption. The project has been maintained since 2026.
+
+<!-- ZMODELS:START -->
+## Available Models (ModelScope PassByYou888)
+
+The local models used by this project are hosted by [PassByYou888](https://www.modelscope.cn/organization/PassByYou888) on ModelScope (28 applicable models). See [MODELS.md](MODELS.md) for each model's role in this project, upstream origin, license and download command. Web archive: [zpascal.net/models.html](https://zpascal.net/models.html).
+
+Applicable models: `qwen3.5-9b-gguf`, `qwen3-vl-4b-instruct-gguf`, `qwen3-vl-8b-instruct-gguf`, `nomic-embed-text-v1.5-gguf`, `bge-m3-gguf`, `bge-reranker-v2-m3-gguf`, `bge-large-zh-v1.5-gguf`, `qwen3-embedding-0.6b-gguf`, `chinese-clip-vit-base-patch16`, `qwen3-0.6b-gguf`, `qwen2.5-vl-3b-instruct-gguf`, `pp-ocrv5-mobile-onnx`, `qwen2.5-coder-7b-instruct-gguf`, `qwen3-reranker-0.6b-gguf`, `moss-tts-nano-100m`, `vibevoice-1.5b`, `moss-ttsd-v0.5`, `dolphin-cn-dialect-base`, `dolphin-small`, `tele-speech-asr1.0-base`, `seaco-paraformer-large`, `belle-whisper-large-v3-turbo-zh-ct2`, `m2m100-418m-ct2-int8`, `m2m100-1.2b-ct2-int8`, `opus-mt-ja-zh-ct2-int8`, `opus-mt-zh-ja-ct2`, `opus-mt-zh-de-ct2`, `opus-mt-de-zh-ct2`
+<!-- ZMODELS:END -->
