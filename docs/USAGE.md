@@ -2,11 +2,11 @@
 
 ## 2.11 数据来源与启动流程
 
-- **启动**：Z-Studio 每次启动先从 `https://zpascal.net/api/zstudio/bootstrap.json` 下载运行数据（目录、在线截图索引、下载包与依赖资产规则），解析进 `%LOCALAPPDATA%\ZStudio\zstudio.db`（Schema 6）；断网时自动改用上次缓存 `runtime-cache.json`，界面状态栏与“同步站点”按钮会提示来源。
+- **启动**：Z-Studio 每次启动先从 `https://zpascal.net/api/zstudio/bootstrap.json` 下载运行数据（目录、在线截图索引、下载包与依赖资产规则），解析进 `%LOCALAPPDATA%\ZStudio\zstudio.db`（Schema 6）；断网时自动改用上次缓存 `runtime-cache.json`，界面状态栏与右上角 `菜单 ▾ → 同步站点数据`（或工具条“刷新”）会提示来源。
 - **截图**：Demo 预览图墙与放大查看器直接访问网站 `https://zpascal.net/assets/zstudio/demo/<id>.<ext>`，本机缓存位于 `%LOCALAPPDATA%\ZStudio\image-cache\`；客户端不再内嵌任何预览图。
 - **下载什么由网站决定**：依赖库下载中心 23 项资产、三渠道下载登记（Z-Studio / Z-Chart）全部来自网站下发的规则；仓库与 Demo 的源码地址、可执行文件名、配套模型同样来自网站目录。
 - **离线**：命令行加 `--offline` 只用缓存；全新机器首次启动需要联网。
-- **安装包**：`dist/ZStudio-Setup-2.11.0.exe`（48,195,839 字节，SHA-256 `6166f9b7fb8980d155e36bb8a89d80e658f044bcb7ff85aeb732f8c5d3c8fbd2`），安装后目录为 `ZStudio.exe`、`assets/` 与 `tools/`（Git / curl / 7-Zip / Python 3.12 / pmmake），**不含** `data/zstudio.db`。
+- **安装包**：`dist/ZStudio-Setup-2.11.0.exe`（48,196,196 字节，SHA-256 `d942059413583b454f797f7a21ec4d9ae7c9da1944634dbff6ac25d7b2b1048c`），安装后目录为 `ZStudio.exe`、`assets/` 与 `tools/`（Git / curl / 7-Zip / Python 3.12 / pmmake），**不含** `data/zstudio.db`。
 
 ## 定位
 
@@ -17,7 +17,7 @@ Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使
 Demo、仓库与站点项目详情页在命中已配置下载包时，会在正文顶部显示三枚“一键下载”按钮，点击即由默认浏览器打开对应直链开始下载。当前 `Z_DOWNLOAD_PACKAGES` 登记了两个已三处核验的包：
 
 - Z-Chart 快速包：`https://zpascal.net/download/zchart-quickstart-win64-v1.0.0.zip`、`https://github.com/PassByYou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`、`https://gitee.com/passbyyou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`（11,672,201 字节，含 285 十一宫格）。
-- Z-Studio 安装器 2.11.0：`https://zpascal.net/download/ZStudio-Setup-2.11.0.exe`、`https://github.com/PassByYou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`、`https://gitee.com/passbyyou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`（48,195,839 字节，SHA256 `6166f9b7fb8980d155e36bb8a89d80e658f044bcb7ff85aeb732f8c5d3c8fbd2`）。
+- Z-Studio 安装器 2.11.0：`https://zpascal.net/download/ZStudio-Setup-2.11.0.exe`、`https://github.com/PassByYou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`、`https://gitee.com/passbyyou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`（48,196,196 字节，SHA256 `d942059413583b454f797f7a21ec4d9ae7c9da1944634dbff6ac25d7b2b1048c`）。
 
 规范要求：所有面向用户的二进制/SDK 直接下载入口必须同时给出三套一键直链；Gitee 不可用时至少保留 zpascal.net + GitHub 两套。新包须先把同一文件上传三处并核验大小/哈希一致，再在 `src/zstudio.online.pas` 的 `Z_DOWNLOAD_PACKAGES` 中登记；其他 Demo 仍可点“一键运行”自动下载仓库并定位/构建。`tools/audit_downloads.py` 可把全量仓库的源码/二进制 Release 缺口写入知识库的《Z系软件Release与下载渠道台账》。全仓库 Release 硬规范：除 Python 仓库外，所有公开仓库都必须有自己的 Release 并附带 demo/工具/依赖/SDK 分发包；仓库没有现成可执行物时，运行 `python tools/publish_release_bundles.py --out-dir <本地输出目录> --publish`（可先用 `--build-only` 检查、`--reuse-built` 复用已生成 zip）生成并上传 `<slug>-sdk-<tag>.zip`。Python 仓库豁免，依赖由 Z-Studio 走国内 PyPI 镜像自动安装。
 
@@ -120,11 +120,11 @@ bin/ZStudio.exe
 
 ## 主界面操作
 
-- 顶部统计：显示数据库中的仓库、Demo、模型、知识、站点项目、更新动态数量；下方搜索框支持实时检索、多关键词 AND 组合与中文子串，Ctrl+F 聚焦、Esc 清空、Enter 应用。
-- 类型筛选：全部 / 演示 / 仓库 / 模型 / 知识 / 项目 / 动态共 7 个 chip；分类下拉根据当前类型动态填充；切换类型后回到“全部分类”。
-- 结果列表：`TStringGrid` 三列——名称 / 项目、类型 / 仓库（仓库短名并入类型列，如“演示 Demo · ZAnalysis”）、更新时间（条目 updated_at 或动态日期）；不画表格线，使用奇偶行阶梯底色，已就绪可运行 Demo 深色加粗，待下载 Demo 普通字色；默认按名称升序，点击任意表头可切换升序/降序并显示 ▲/▼；默认最多显示 300 条，列表顶部显示总命中数，支持选中、滚动条与鼠标滚轮。启动时窗口先显示“正在从网站读取数据…”提示层，后台线程完成网站数据下载与入库后自动进入结果列表。
+- 顶部统计：显示数据库中的仓库、Demo、模型、知识、站点项目、更新动态数量；工具条仅保留“刷新”按钮，点击重新同步网站数据并刷新列表。
+- 右上角单个 `菜单 ▾` 按钮弹出菜单：依赖库与项目环境中心…、项目接入向导…、一键传播、设置…、同步站点数据、下载源：GitHub / Gitee、切换到深色 / 切换到浅色。
+- 结果列表：`TStringGrid` 三列——名称 / 项目（“显示名（用途说明）”，过长尾部省略）、类型 / 仓库（如“演示 Demo · ZAnalysis ▾”，点击弹出菜单访问 GitHub 或 Gitee 对应仓库）、更新时间（`yyyy-mm-dd hh:nn`，仅日期数据补 ` 00:00`）；不画表格线，使用奇偶行阶梯底色，已就绪可运行 Demo 深色加粗，待下载 Demo 普通字色；点击任意表头可切换升序/降序并显示 ▲/▼；默认最多显示 300 条，列表顶部显示总命中数，支持选中、滚动条与鼠标滚轮。启动时窗口先显示“正在从网站读取数据…”提示层，后台线程完成网站数据下载与入库后自动进入结果列表。
 - 详情区：展示类型与状态胶囊、真实截图（如有）、标题、副标题、结构化分段正文、依赖、仓库或模型路径、本机状态；Demo / 仓库还会展示“配套模型”与“模型状态”。Demo / 仓库详情右上角提供“下载源 · GitHub / Gitee”胶囊，点击切换并写入 `settings.ini` 的 `[download] source`。无截图条目自动收紧头部，不留大块空白；正文可滚动。Demo 状态显示“本机就绪”“需下载后运行”或“需下载模型”。
-- 主题切换：头部标题右侧“深色 / 浅色”分段胶囊一键换肤，界面即时重绘并写入 `%LOCALAPPDATA%\ZStudio\settings.ini` 的 `[ui] theme`，重启后保持上次选择；深色保留 Aurora 视觉，浅色使用浅蓝白底、白色卡片与高对比深色文字。
+- 主题切换：右上角 `菜单 ▾ → 切换到深色 / 切换到浅色` 一键换肤，界面即时重绘并写入 `%LOCALAPPDATA%\ZStudio\settings.ini` 的 `[ui] theme`，重启后保持上次选择；深色保留 Aurora 视觉，浅色使用浅蓝白底、白色卡片与高对比深色文字。
 - 主按钮：随条目类型变化。
   - Demo：固定显示“一键运行”，按钮旁按本机状态显示“已就绪，可直接运行”（绿色）、“需下载后才能运行”或“需下载项目和模型”（琥珀色）。本机 Demo 根或已下载仓库找到可执行文件且模型就绪时直接启动；找不到 exe 时后台下载仓库、准备 Python 依赖、定位或构建 exe；存在推荐配套模型但未就绪时先下载模型再启动。
   - 仓库：有推荐配套模型时主按钮为“项目+模型”/“更新+模型”，次按钮为“下载配套模型”；无模型时为“一键下载仓库 / 更新仓库”。下载按当前源优先 `git clone --depth 1`，失败自动清理并切换另一源，最后回退 ZIP + 7-Zip 解压；构建时自动准备 Python 依赖与 C++ 工具链。
@@ -264,7 +264,7 @@ bin/ZStudio.exe --smoke --demo-root="<DemoRoot>" --shot-dir=shots --out=smoke.js
 - `theme_toggled`：调用浅色切换后主题状态是否生效。
 - `run_hint_ok`：选中 Demo 时主按钮是否为“一键运行”，且按钮旁提示非空、就绪类型有效。
 - `bundle_model_hint`：Demo / 仓库详情是否正确展示配套模型与模型状态。
-- `source_toggled`：下载源胶囊是否可在 Gitee 与 GitHub 之间切换且控件存在（冒烟不写用户设置）。
+- `source_toggled`：下载源菜单项是否可在 Gitee 与 GitHub 之间切换且控件存在（冒烟不写用户设置）。`name_description_ok`、`repo_link_menu_ok`、`updated_at_with_time`：名称带括号用途说明、类型/仓库链接菜单可用、更新时间含时分。
 - `errors`：断言或截图错误列表。
 
 ### `--check` 输出字段
