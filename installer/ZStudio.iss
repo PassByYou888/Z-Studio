@@ -1,4 +1,4 @@
-﻿; Z-Studio 安装器脚本（Inno Setup 6）
+; Z-Studio 安装器脚本（Inno Setup 6）
 ; 用法：ISCC.exe /DStageDir=<staging目录> /DOutputDir=<输出目录> installer\ZStudio.iss
 #ifndef StageDir
   #define StageDir "..\dist\stage"
@@ -8,7 +8,7 @@
 #endif
 
 #define MyAppName "Z-Studio"
-#define MyAppVersion "2.10.0"
+#define MyAppVersion "2.11.0"
 #define MyAppPublisher "PassByYou888"
 #define MyAppURL "https://zpascal.net/zstudio.html"
 #define MyAppExeName "ZStudio.exe"
@@ -52,8 +52,8 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "desktopicon"; Description: "创建桌面快捷方式"; GroupDescription: "附加任务："; Flags: checkedonce
 
 [Files]
+; 2.11: 不再安装 data\zstudio.db（运行数据由网站 /api/zstudio/bootstrap.json 启动时下发）
 Source: "{#StageDir}\ZStudio.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#StageDir}\data\*"; DestDir: "{app}\data"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
@@ -70,5 +70,4 @@ Name: "{autodesktop}\Z-Studio"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "
 Filename: "{app}\{#MyAppExeName}"; Description: "立即启动 Z-Studio"; Flags: nowait postinstall skipifsilent
 
 [UninstallDelete]
-Type: files; Name: "{app}\data\zstudio.db-wal"
-Type: files; Name: "{app}\data\zstudio.db-shm"
+Type: dirifempty; Name: "{app}\data"

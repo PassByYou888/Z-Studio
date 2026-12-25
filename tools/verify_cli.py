@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-EXPECTED_VERSION = "2.10.0"
+EXPECTED_VERSION = "2.11.0"
 
 
 def fail(message: str) -> None:
@@ -120,9 +120,9 @@ def check_project_files(root: Path) -> None:
 
 
 def json_from_command(
-    exe: Path, args: list[str], label: str, expected_exit: int = 0
+    exe: Path, args: list[str], label: str, expected_exit: int = 0, timeout: int = 90
 ) -> dict[str, Any]:
-    code, stdout, stderr = run_cli(exe, args)
+    code, stdout, stderr = run_cli(exe, args, timeout=timeout)
     if code != expected_exit:
         fail(f"{label}: expected exit {expected_exit}, got {code}; stdout={stdout[:300]!r} stderr={stderr[:300]!r}")
     return parse_json(stdout, label)
@@ -193,39 +193,58 @@ def main() -> int:
     temp_dir = Path(tempfile.mkdtemp(prefix="zstudio_cli_verify_"))
     try:
         db_path = temp_dir / "zstudio.db"
-        seed_db = ROOT / "data" / "zstudio.db"
-        if not seed_db.exists():
-            fail(f"seed database not found: {seed_db}")
 
-        # --check with isolated DB + --out verification.
+        # --check on a brand-new EMPTY database: the CLI must fetch the website
+        # runtime bundle (https://zpascal.net/api/zstudio/bootstrap.json),
+        # build the catalog + online preview-image index + download rules.
+        # No seed database ships with Z-Studio 2.11.
         out_check = temp_dir / "check.json"
         check = json_from_command(
             exe,
             [
                 "--check",
                 f"--db={db_path}",
-                f"--seed-db={seed_db}",
                 "--reset-db",
                 f"--out={out_check}",
             ],
             "--check",
+            timeout=180,
         )
         if check.get("ok") is not True:
             fail(f"--check returned ok={check.get('ok')}: {check}")
         if check.get("command") != "check" or check.get("version") != EXPECTED_VERSION:
             fail(f"--check identity fields wrong: {check}")
+        if check.get("data_source") != "network":
+            fail(f"--check data_source should be 'network' on first sync: {check}")
+        if not check.get("dataset_version"):
+            fail(f"--check missing dataset_version: {check}")
         if int(check.get("demo_count", 0)) <= 0 or int(check.get("repo_count", 0)) <= 0:
             fail(f"--check counts look wrong: {check}")
         for field in ("model_count", "knowledge_count", "project_count", "update_count"):
             if int(check.get(field, 0)) <= 0:
                 fail(f"--check {field} should be > 0: {check}")
-        if int(check.get("curated_image_count", 0)) < 6:
-            fail(f"--check curated_image_count < 6: {check}")
+        for field in ("image_count", "demo_image_rows", "curated_demo_count"):
+            if int(check.get(field, 0)) <= 0:
+                fail(f"--check {field} should be > 0: {check}")
+        if int(check.get("runtime_download_packages", 0)) <= 0 or int(check.get("runtime_dependency_assets", 0)) <= 0:
+            fail(f"--check website download rules not applied: {check}")
+        if check.get("schema_version") != "6":
+            fail(f"--check schema_version should be 6: {check}")
         if not out_check.exists():
             fail("--out file was not written")
         if json.loads(out_check.read_text(encoding="utf-8-sig")) != check:
             fail("--out JSON differs from stdout JSON")
-        print("OK  --check (isolated DB, --out matches stdout)")
+        print("OK  --check (empty DB synced from website, --out matches stdout)")
+
+        # --offline must reuse the cached runtime bundle without any network.
+        offline = json_from_command(
+            exe, ["--check", "--offline", f"--db={db_path}"], "--check --offline"
+        )
+        if offline.get("ok") is not True or offline.get("data_source") != "cache":
+            fail(f"--check --offline should use cache: {offline}")
+        if int(offline.get("repo_count", 0)) != int(check.get("repo_count", -1)):
+            fail(f"--offline counts differ from online sync: {offline}")
+        print("OK  --check --offline (cached bundle reuse)")
 
         # --check-env is environment-dependent but must return JSON with exit 0/1.
         code, stdout, _ = run_cli(exe, ["--check-env", f"--db={db_path}"])

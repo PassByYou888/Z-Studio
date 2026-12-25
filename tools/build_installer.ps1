@@ -1,4 +1,4 @@
-﻿param(
+param(
   [string]$ToolsDir = "",
   [string]$InnoCompiler = "ISCC.exe",
   [string]$OutDir = ""
@@ -31,12 +31,12 @@ if (-not (Test-Path -LiteralPath (Join-Path $Root "bin\ZStudio.exe"))) {
 $Stage = Join-Path $Root "dist\stage"
 if (Test-Path -LiteralPath $Stage) { Remove-Item -LiteralPath $Stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path $Stage | Out-Null
-New-Item -ItemType Directory -Force -Path (Join-Path $Stage "data") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $Stage "assets") | Out-Null
 New-Item -ItemType Directory -Force -Path (Join-Path $Stage "tools") | Out-Null
 
 Copy-Item -LiteralPath (Join-Path $Root "bin\ZStudio.exe") -Destination (Join-Path $Stage "ZStudio.exe") -Force
-Copy-Item -LiteralPath (Join-Path $Root "data\zstudio.db") -Destination (Join-Path $Stage "data\zstudio.db") -Force
+# 2.11: no data\zstudio.db is staged — catalog, preview-image URLs and download
+# rules are downloaded from https://zpascal.net/api/zstudio/bootstrap.json on startup.
 Copy-Item -Path (Join-Path $Root "assets\*.png") -Destination (Join-Path $Stage "assets") -Force
 foreach ($Doc in @("LICENSE", "README.md", "README_en.md", "llms.txt")) {
   Copy-Item -LiteralPath (Join-Path $Root $Doc) -Destination (Join-Path $Stage $Doc) -Force
@@ -48,7 +48,7 @@ $Iss = Join-Path $Root "installer\ZStudio.iss"
 & $InnoCompiler "/DStageDir=$Stage" "/DOutputDir=$OutDir" $Iss
 if ($LASTEXITCODE -ne 0) { throw "ISCC failed with exit code $LASTEXITCODE" }
 
-$Setup = Join-Path $OutDir "ZStudio-Setup-2.10.0.exe"
+$Setup = Join-Path $OutDir "ZStudio-Setup-2.11.0.exe"
 if (-not (Test-Path -LiteralPath $Setup)) { throw "Installer output not found: $Setup" }
 $Hash = (Get-FileHash -LiteralPath $Setup -Algorithm SHA256).Hash.ToLowerInvariant()
 $Size = (Get-Item -LiteralPath $Setup).Length
