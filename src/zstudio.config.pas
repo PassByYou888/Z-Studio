@@ -7,7 +7,7 @@ interface
 uses
   SysUtils, Classes, IniFiles, Process, ShellApi, FileUtil,
   {$IFDEF MSWINDOWS}Windows,{$ENDIF}
-  ZStudio.Util, ZStudio.Db;
+  ZStudio.Util, ZStudio.Db, ZStudio.Online, ZStudio.Store;
 
 const
   PIP_MIRROR_CHOICES = 7;
@@ -67,6 +67,8 @@ type
     Force: Boolean;
     WithTorch: Boolean;
     ResetDb: Boolean;
+    { 2.11: skip all runtime synchronisation (use local cache / existing DB only). }
+    Offline: Boolean;
   end;
 
   TZStudioPaths = record
@@ -94,6 +96,18 @@ function ManagedModelscopeVenvDir: string;
 function ManagedModelscopeExe: string;
 function FindSeedDb(const OverridePath: string): string;
 function EnsureDatabase(var Options: TZStudioOptions): string;
+function RuntimeCacheFile: string;
+function RuntimeImageCacheDir: string;
+{ 2.11 website-driven runtime data: downloads <site>/api/zstudio/bootstrap.json
+  (falling back to the local runtime cache when the network is unavailable),
+  imports repos/demos/models/knowledge/search index and the online preview
+  image catalog into the local SQLite database and applies the website
+  download rules (download_packages / dependency_assets). }
+function SyncRuntimeData(const Base, DbFile: string; AOffline: Boolean;
+  out Counts: TZStudioCounts; out DatasetVersion, SourceKind, Err: string): Boolean;
+{ Fetches one preview image (relative or absolute URL) through the local disk
+  cache in LocalAppDir\image-cache. Returns '' when unavailable. }
+function RuntimeImageBytes(const Url: string; ATimeoutMs: Integer = 20000): RawByteString;
 function BaseDirForDb(const DbFile: string): string;
 function AssetPathFor(const DbFile, RelImage: string): string;
 function LoadSettings: TZStudioPaths;
@@ -463,40 +477,189 @@ end;
 
 function EnsureDatabase(var Options: TZStudioOptions): string;
 var
-  Seed, TargetDir: string;
-  Imported: Integer;
+  TargetDir: string;
 begin
+  { 2.11: Z-Studio no longer ships a seed database. The local database starts
+    empty and is filled from the website bootstrap payload by SyncRuntimeData. }
   if Trim(Options.DbOverride) <> '' then
     Result := ExpandFileName(Trim(Options.DbOverride))
   else
     Result := LocalAppDir + 'zstudio.db';
-  Seed := FindSeedDb(Options.SeedDbOverride);
-  if (not FileExists(Result)) or Options.ResetDb or (FileUtil.FileSize(Result) = 0) then
+  TargetDir := ExtractFileDir(Result);
+  if TargetDir <> '' then
+    ForceDirectories(TargetDir);
+  if Options.ResetDb then
   begin
-    if (not FileExists(Seed)) then
-      raise Exception.Create('Seed database not found: ' + Seed);
-    if SameText(ExpandFileName(Seed), ExpandFileName(Result)) then
-    begin
-      Options.ResetDb := False;
-      Exit;
-    end;
-    TargetDir := ExtractFileDir(Result);
-    if TargetDir <> '' then
-      ForceDirectories(TargetDir);
     if FileExists(Result) then
       SysUtils.DeleteFile(Result);
-    if not FileUtil.CopyFile(Seed, Result) then
-      raise Exception.Create('Cannot copy seed database to: ' + Result);
     Options.ResetDb := False;
   end;
-  { 2.10+: keep an existing per-user database, but import the newer shipped
-    Demo preview image catalog (images + demo_images BLOBs) when needed. }
-  if FileExists(Seed) and (not SameText(ExpandFileName(Seed), ExpandFileName(Result))) then
+end;
+
+function RuntimeCacheFile: string;
+begin
+  Result := IncludeTrailingPathDelimiter(LocalAppDir) + 'runtime-cache.json';
+end;
+
+function RuntimeImageCacheDir: string;
+begin
+  Result := IncludeTrailingPathDelimiter(LocalAppDir) + 'image-cache';
+end;
+
+function ReadRawBytesFile(const FileName: string): RawByteString;
+var
+  FS: TFileStream;
+begin
+  Result := '';
+  if not FileExists(FileName) then
+    Exit;
+  FS := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+  try
+    SetLength(Result, FS.Size);
+    if FS.Size > 0 then
+      FS.ReadBuffer(Result[1], FS.Size);
+  finally
+    FS.Free;
+  end;
+end;
+
+procedure WriteRawBytesFile(const FileName: string; const Data: RawByteString);
+var
+  FS: TFileStream;
+  Dir: string;
+begin
+  Dir := ExtractFileDir(FileName);
+  if Dir <> '' then
+    ForceDirectories(Dir);
+  FS := TFileStream.Create(FileName, fmCreate);
+  try
+    if Length(Data) > 0 then
+      FS.WriteBuffer(Data[1], Length(Data));
+  finally
+    FS.Free;
+  end;
+end;
+
+function SyncRuntimeData(const Base, DbFile: string; AOffline: Boolean;
+  out Counts: TZStudioCounts; out DatasetVersion, SourceKind, Err: string): Boolean;
+var
+  Bundle, ErrNet, SiteBase: string;
+  Store: TZStudioStore;
+  Tries: Integer;
+begin
+  Result := False;
+  Err := '';
+  ErrNet := '';
+  DatasetVersion := '';
+  SourceKind := '';
+  FillChar(Counts, SizeOf(Counts), 0);
+  SiteBase := Trim(Base);
+  if SiteBase = '' then
+    SiteBase := DefaultSiteBase;
+  Bundle := '';
+
+  if AOffline then
+  begin
+    if FileExists(RuntimeCacheFile) then
+    begin
+      try
+        Bundle := ReadRawTextFile(RuntimeCacheFile);
+        SourceKind := 'cache';
+      except
+        Bundle := '';
+      end;
+    end;
+    if Trim(Bundle) = '' then
+    begin
+      Err := '离线模式：未找到本地运行数据缓存 ' + RuntimeCacheFile;
+      Exit;
+    end;
+  end
+  else
+  begin
+    for Tries := 1 to 2 do
+    begin
+      if FetchTextUrl(JoinEndpoint(SiteBase, RuntimeBootstrapPath), 30000, Bundle, ErrNet) and
+        (Pos('"dataset_version"', Bundle) > 0) and (Pos('"repos"', Bundle) > 0) then
+      begin
+        SourceKind := 'network';
+        Break;
+      end;
+      Bundle := '';
+      SourceKind := '';
+    end;
+    if SourceKind = '' then
+    begin
+      Err := ErrNet;
+      if FileExists(RuntimeCacheFile) then
+      begin
+        try
+          Bundle := ReadRawTextFile(RuntimeCacheFile);
+          if (Pos('"dataset_version"', Bundle) > 0) and (Pos('"repos"', Bundle) > 0) then
+            SourceKind := 'cache'
+          else
+            Bundle := '';
+        except
+          Bundle := '';
+        end;
+      end;
+      if SourceKind = '' then
+      begin
+        if Err = '' then
+          Err := '无法从 ' + SiteBase + ' 获取运行数据，且本机没有可用缓存';
+        Exit;
+      end;
+    end
+    else
+    begin
+      { Remember the last good bundle so the next offline start still works. }
+      try
+        WriteRawTextFile(RuntimeCacheFile, Bundle);
+      except
+      end;
+    end;
+  end;
+
+  Store := TZStudioStore.Create(DbFile);
+  try
+    Result := Store.ReplaceRuntimeBundle(SiteBase, Bundle, Counts, DatasetVersion, Err);
+  finally
+    Store.Free;
+  end;
+  if Result then
+    Result := True
+  else
+    SourceKind := '';
+end;
+
+function RuntimeImageBytes(const Url: string; ATimeoutMs: Integer): RawByteString;
+var
+  Full, CacheFile, Err: string;
+  Data: RawByteString;
+begin
+  Result := '';
+  if Trim(Url) = '' then
+    Exit;
+  Full := JoinEndpoint(GOptions.SiteBase, Trim(Url));
+  CacheFile := IncludeTrailingPathDelimiter(RuntimeImageCacheDir) + Fnv1aHex(Full) + '.img';
+  if FileExists(CacheFile) then
   begin
     try
-      SyncSeedDatabaseImages(Result, Seed, Imported);
+      Data := ReadRawBytesFile(CacheFile);
+      if Length(Data) > 0 then
+        Exit(Data);
     except
     end;
+  end;
+  if GOptions.Offline then
+    Exit;
+  if FetchBinaryUrl(Full, ATimeoutMs, Data, Err) and (Length(Data) > 0) then
+  begin
+    try
+      WriteRawBytesFile(CacheFile, Data);
+    except
+    end;
+    Result := Data;
   end;
 end;
 

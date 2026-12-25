@@ -1,11 +1,17 @@
-﻿unit ZStudio.Main;
+unit ZStudio.Main;
 
-{ Z-Studio 2.10 main window — standard LCL controls defined in zstudio.main.lfm.
+{ Z-Studio 2.11 main window — standard LCL controls defined in zstudio.main.lfm.
 
   All visible widgets live in the .lfm form (panels, labels, edits, grid,
   buttons, status bar). The .pas unit contains only event handlers, data
   binding and background job orchestration. There is no Z.DrawEngine or
-  custom GDI+ self-drawn interface in this unit. }
+  custom GDI+ self-drawn interface in this unit.
+
+  2.11 website-driven runtime data: on startup the window calls
+  Config.SyncRuntimeData to fetch <site>/api/zstudio/bootstrap.json, which
+  replaces repos/demos/models/knowledge/search index, the online preview
+  image catalog and the download rules. Preview images are fetched on demand
+  from zpascal.net and cached in LocalAppDir\image-cache. }
 
 {$mode objfpc}{$H+}
 
@@ -177,6 +183,8 @@ type
     FViewer: TZImageViewerForm;
 
     { smoke state }
+    FSmokeSyncOk: Boolean;
+    FSmokeRuntimeSource, FSmokeDatasetVersion: string;
     FSmokeMode: Boolean;
     FSmokeFinished: Boolean;
     FSmokeExitCode: Integer;
@@ -194,6 +202,7 @@ type
     FSmokeTaskShotTaken: Boolean;
 
     procedure ApplyTheme;
+    function SyncRuntimeNow(Quiet: Boolean): Boolean;
     procedure UpdateStatusText;
     function GalleryTile(Index: Integer): TImage;
     procedure ClearGallery;
@@ -279,7 +288,7 @@ implementation
 {$R *.lfm}
 
 const
-  ZSTUDIO_UI_VERSION = '2.10.0';
+  ZSTUDIO_UI_VERSION = '2.11.0';
 
 function KindCodeForIndexImpl(Idx: Integer): string;
 begin
@@ -461,6 +470,45 @@ begin
   UpdateButtons;
 end;
 
+function TZStudioMainForm.SyncRuntimeNow(Quiet: Boolean): Boolean;
+var
+  Base, Ver, Src, Err: string;
+  C: TZStudioCounts;
+begin
+  Result := False;
+  Base := Trim(GOptions.SiteBase);
+  if Base = '' then
+    Base := DefaultSiteBase;
+  if FStore = nil then
+    Exit;
+  Result := SyncRuntimeData(Base, FDbFile, GOptions.Offline, C, Ver, Src, Err);
+  if Result then
+  begin
+    FSmokeSyncOk := True;
+    FSmokeRuntimeSource := Src;
+    FSmokeDatasetVersion := Ver;
+    if Src = 'cache' then
+      FLastActivity := '已载入网站运行数据 ' + Ver + '（离线缓存）'
+    else
+      FLastActivity := '已从网站同步运行数据 ' + Ver;
+  end
+  else
+  begin
+    FSmokeSyncOk := False;
+    FSmokeRuntimeSource := '';
+    FLastActivity := '网站运行数据同步失败：' + Err;
+    try
+      FStore.LoadCounts(C);
+    except
+      FillChar(C, SizeOf(C), 0);
+    end;
+    if C.Repos > 0 then
+      FLastActivity := '网站同步失败，沿用本机已有运行数据：' + Err
+    else if FSmokeMode then
+      FSmokeErrors.Add('runtime sync failed: ' + Err);
+  end;
+end;
+
 procedure TZStudioMainForm.UpdateStatusText;
 var
   S: string;
@@ -545,6 +593,9 @@ begin
   FSmokeProjDir := '';
   FSmokeShareChecked := '';
   FSmokeTaskShotTaken := False;
+  FSmokeSyncOk := False;
+  FSmokeRuntimeSource := '';
+  FSmokeDatasetVersion := '';
 
   FDownloadSource := LoadDownloadSource;
   if FDownloadSource = '' then
@@ -578,6 +629,7 @@ begin
     FDbFile := EnsureDatabase(GOptions);
     FStore := TZStudioStore.Create(FDbFile);
     FPaths := ResolvePaths(GOptions);
+    SyncRuntimeNow(True);
     if Trim(FPaths.KnowledgeRoot) <> '' then
       FStore.ImportKnowledgeDir(FPaths.KnowledgeRoot, Imported, Skipped, Err);
   except
@@ -927,7 +979,11 @@ begin
   if Count > 6 then
     Count := 6;
   for I := 0 to Count - 1 do
+  begin
+    if (Length(TZDemoImage(FImages[I]).Data) = 0) and (Trim(TZDemoImage(FImages[I]).Url) <> '') then
+      TZDemoImage(FImages[I]).Data := RuntimeImageBytes(TZDemoImage(FImages[I]).Url);
     LoadImageInto(GalleryTile(I), TZDemoImage(FImages[I]).Data);
+  end;
   PanelGallery.Visible := True;
   if FImages.Count > 6 then
     LblGalleryHint.Caption := Format('共 %d 张 · 当前显示前 6 张，点击任意图片查看全部', [FImages.Count])
@@ -1928,36 +1984,29 @@ end;
 
 procedure TZStudioMainForm.DoSync;
 var
-  ProjectsJson, UpdatesJson, Err, Base: string;
-  PC, UC: Integer;
-  Ok: Boolean;
+  C: TZStudioCounts;
   KeepKind, KeepId: string;
-  Found: Boolean;
+  Found, Ok: Boolean;
 begin
   if FBusy then
   begin
-    Notify('后台任务运行中，完成后再同步站点数据。', 0);
+    Notify('后台任务运行中，完成后再同步网站数据。', 0);
     Exit;
   end;
-  Base := Trim(GOptions.SiteBase);
-  if Base = '' then
-    Base := DefaultSiteBase;
+  KeepKind := '';
+  KeepId := '';
+  if FSelected <> nil then
+  begin
+    KeepKind := FSelected.Kind;
+    KeepId := FSelected.Id;
+  end;
   Screen.Cursor := crHourGlass;
   try
-    SetActivity('正在从 ' + Base + ' 同步站点项目与更新动态…');
+    SetActivity('正在从网站同步运行数据（目录、截图索引、下载规则）…');
     Application.ProcessMessages;
-    Ok := FetchSitePayloads(Base, 12000, ProjectsJson, UpdatesJson, Err);
-    if Ok then
-      Ok := FStore.ReplaceSiteContent(Base, ProjectsJson, UpdatesJson, PC, UC, Err);
+    Ok := SyncRuntimeNow(True);
     if Ok then
     begin
-      KeepKind := '';
-      KeepId := '';
-      if FSelected <> nil then
-      begin
-        KeepKind := FSelected.Kind;
-        KeepId := FSelected.Id;
-      end;
       RefreshStats;
       ApplySearch;
       if (KeepKind <> '') and (KeepId <> '') then
@@ -1966,10 +2015,17 @@ begin
         if Found then
           ShowSelected;
       end;
-      Notify(Format('站点数据同步完成：项目 %d 条，动态 %d 条', [PC, UC]), 1);
+      FStore.LoadCounts(C);
+      if FSmokeRuntimeSource = 'cache' then
+        Notify(Format('运行数据同步未联网，已使用本机缓存：仓库 %d / Demo %d / 模型 %d / 截图 %d / 项目 %d / 动态 %d',
+          [C.Repos, C.Demos, C.Models, C.Images, C.Projects, C.Updates]), 0)
+      else
+        Notify(Format('网站运行数据同步完成：仓库 %d / Demo %d / 模型 %d / 知识 %d / 截图 %d / 项目 %d / 动态 %d',
+          [C.Repos, C.Demos, C.Models, C.Knowledge, C.Images, C.Projects, C.Updates]), 1);
+      UpdateStatusText;
     end
     else
-      Notify('站点同步失败：' + Err, 2);
+      Notify('网站运行数据同步失败：' + FLastActivity, 2);
   finally
     Screen.Cursor := crDefault;
   end;
@@ -3259,19 +3315,20 @@ begin
             GridResults.Row := BestIdx + 1;
             ShowSelected;
           end;
-          FSmokeGalleryOk := PanelGallery.Visible and (FImages <> nil) and (FImages.Count >= 2);
+          FSmokeGalleryOk := PanelGallery.Visible and (FImages <> nil) and (FImages.Count >= 2) and
+            (GalleryImage0.Picture.Graphic <> nil) and (GalleryImage1.Picture.Graphic <> nil);
           if not FSmokeGalleryOk then
-            SmokeFail('demo preview gallery not displayed');
+            SmokeFail('demo preview gallery not displayed (online images)');
           Shot('zstudio_demos.png');
           if FSmokeGalleryOk then
           begin
             OpenViewer(0, False);
             SettleUI(320);
-            FSmokeViewerOk := (FViewer <> nil) and FViewer.Visible;
+            FSmokeViewerOk := (FViewer <> nil) and FViewer.Visible and FViewer.HasPicture;
             if FSmokeViewerOk then
               ShotWindow(FViewer.Handle, 'zstudio_image_viewer.png')
             else
-              SmokeFail('demo image viewer not displayed');
+              SmokeFail('demo image viewer not displayed (online image)');
             if FViewer <> nil then
             begin
               FViewer.Close;
@@ -3555,6 +3612,16 @@ begin
     Obj.Add('knowledge_count', FSmokeKnowledge);
     Obj.Add('project_count', FSmokeProjects);
     Obj.Add('update_count', FSmokeUpdates);
+    Obj.Add('data_source', 'website-bootstrap');
+    Obj.Add('runtime_sync_ok', FSmokeSyncOk);
+    Obj.Add('runtime_source', StrToU8(FSmokeRuntimeSource));
+    Obj.Add('dataset_version', StrToU8(FSmokeDatasetVersion));
+    Obj.Add('download_packages', RuntimePackagesCount);
+    Obj.Add('dependency_assets', RuntimeDependencyAssetsCount);
+    if FStore <> nil then
+      Obj.Add('remote_image_count', StrToU8(FStore.GetMeta('image_count')))
+    else
+      Obj.Add('remote_image_count', '');
     Obj.Add('default_visible', FSmokeDefaultVisible);
     Obj.Add('search_voice_total', FSmokeSearchTotal);
     Obj.Add('search_voice_visible', FSmokeSearchVisible);

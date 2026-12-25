@@ -1,4 +1,4 @@
-﻿unit ZStudio.Share;
+unit ZStudio.Share;
 
 {$mode objfpc}{$H+}
 
@@ -9,7 +9,7 @@ uses
 
 const
   ZSTUDIO_PRODUCT_URL = 'https://zpascal.net/zstudio.html';
-  ZSTUDIO_DOWNLOAD_URL = 'https://zpascal.net/download/ZStudio-Setup-2.10.0.exe';
+  ZSTUDIO_DOWNLOAD_URL = 'https://zpascal.net/download/ZStudio-Setup-2.11.0.exe';
   ZSTUDIO_UPDATES_URL = 'https://zpascal.net/updates.html';
 
 type

@@ -10,8 +10,8 @@ unit ZStudio.Cli;
 interface
 
 const
-  ZSTUDIO_VERSION = '2.10.0';
-  ZSTUDIO_BUILD = '2026-12-25';
+  ZSTUDIO_VERSION = '2.11.0';
+  ZSTUDIO_BUILD = '2026-12-26';
 
 var
   ParseErrorText: string;
@@ -27,16 +27,21 @@ implementation
 uses
   SysUtils, Classes, FileUtil,
   fpjson,
-  ZStudio.Config, ZStudio.Util, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Online,
+  ZStudio.Config, ZStudio.Util, ZStudio.Db, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Online,
   ZStudio.Projects;
 
 var
   CliProductName: string = 'Z-Studio';
   CliProgName: string = 'ZStudio.exe';
+  GStoreSynced: Boolean = False;
+  GStoreSyncOk: Boolean = False;
+  GStoreSource: string = '';
+  GStoreVersion: string = '';
+  GStoreSyncError: string = '';
 
 procedure PrintUsage;
 begin
-  WriteLn(CliProductName + ' ' + ZSTUDIO_VERSION + ' - 数据库驱动的 Z 系本地体验启动器');
+  WriteLn(CliProductName + ' ' + ZSTUDIO_VERSION + ' - 网站数据驱动的 Z 系本地体验启动器');
   WriteLn('  纯命令行版 zstudio-cli.exe 不加载 LCL/窗体，只输出 JSON；ZStudio.exe 额外提供桌面界面与 --smoke。');
   WriteLn('');
   WriteLn('Usage:');
@@ -68,7 +73,7 @@ begin
   WriteLn('  ' + CliProgName + ' --import-kb[=<dir>] [--out=FILE]');
   WriteLn('                                           把本机 Markdown 知识目录导入本机数据库');
   WriteLn('  ' + CliProgName + ' --sync-site [--site-base=URL] [--out=FILE]');
-  WriteLn('                                           从 zpascal.net 同步站点项目与更新动态');
+  WriteLn('                                           从网站重新下载运行数据（目录、在线截图索引、下载规则）并导入本机数据库');
   WriteLn('  ' + CliProgName + ' --integrate-project <repo-dir-or-id> --project-name NAME --project-dir DIR [--repo-name NAME] [--out=FILE]');
   WriteLn('                                           用 PascalMake 一键把本地仓库接入 Pascal 工程并生成 .lpi/.dproj');
   WriteLn('  ' + CliProgName + ' --smoke [--shot-dir=DIR] [--out=FILE]');
@@ -76,8 +81,9 @@ begin
   WriteLn('');
   WriteLn('Common options:');
   WriteLn('  --db=<file>           本机数据库路径（默认 %LOCALAPPDATA%\ZStudio\zstudio.db）');
-  WriteLn('  --seed-db=<file>      种子数据库路径');
-  WriteLn('  --reset-db            用种子库重置本机数据库');
+  WriteLn('  --seed-db=<file>      已废弃（2.11 起不再随客户端分发种子数据库，保留参数仅为兼容旧脚本）');
+  WriteLn('  --reset-db            清空本机数据库后重新从网站同步运行数据');
+  WriteLn('  --offline             离线模式：不访问网络，只使用上次缓存的运行数据（%LOCALAPPDATA%\ZStudio\runtime-cache.json）');
   WriteLn('  --demo-root=<dir>     本机 Demo 根目录');
   WriteLn('  --install-root=<dir>  仓库下载目录');
   WriteLn('  --models-root=<dir>   模型下载目录');
@@ -215,6 +221,11 @@ begin
   Result := False;
   ParseErrorText := '';
   ResetOptions(GOptions);
+  GStoreSynced := False;
+  GStoreSyncOk := False;
+  GStoreSource := '';
+  GStoreVersion := '';
+  GStoreSyncError := '';
   Modes := 0;
   I := 1;
   while I <= ParamCount do
@@ -393,6 +404,8 @@ begin
       GOptions.Force := True
     else if Arg = '--reset-db' then
       GOptions.ResetDb := True
+    else if Arg = '--offline' then
+      GOptions.Offline := True
     else if Arg = '--kind' then
       GOptions.Kind := NextValue
     else if Arg = '--category' then
@@ -574,12 +587,29 @@ end;
 
 function OpenStore(out Store: TZStudioStore; const Command: string): Boolean;
 var
-  DbFile: string;
+  DbFile, Base, Err, Src, Ver: string;
+  C: TZStudioCounts;
+  Ok: Boolean;
 begin
   Result := False;
   Store := nil;
   try
     DbFile := EnsureDatabase(GOptions);
+    { 2.11: every command that needs the catalog first synchronises the
+      website runtime bundle (bootstrap.json -> local SQLite + download rules).
+      One sync per process; --offline uses the cached bundle instead. }
+    if not GStoreSynced then
+    begin
+      Base := Trim(GOptions.SiteBase);
+      if Base = '' then
+        Base := DefaultSiteBase;
+      Ok := SyncRuntimeData(Base, DbFile, GOptions.Offline, C, Ver, Src, Err);
+      GStoreSynced := True;
+      GStoreSyncOk := Ok;
+      GStoreSource := Src;
+      GStoreVersion := Ver;
+      GStoreSyncError := Err;
+    end;
     Store := TZStudioStore.Create(DbFile);
     Result := True;
   except
@@ -591,16 +621,39 @@ begin
   end;
 end;
 
+procedure EnsureRuntimeRules;
+var
+  DbFile, Base, Err, Src, Ver: string;
+  C: TZStudioCounts;
+  Ok: Boolean;
+begin
+  if GStoreSynced or RuntimeRulesActive then
+    Exit;
+  try
+    DbFile := EnsureDatabase(GOptions);
+    Base := Trim(GOptions.SiteBase);
+    if Base = '' then
+      Base := DefaultSiteBase;
+    Ok := SyncRuntimeData(Base, DbFile, GOptions.Offline, C, Ver, Src, Err);
+    GStoreSynced := True;
+    GStoreSyncOk := Ok;
+    GStoreSource := Src;
+    GStoreVersion := Ver;
+    GStoreSyncError := Err;
+  except
+    GStoreSynced := True;
+    GStoreSyncOk := False;
+  end;
+end;
+
 function RunCheck: Integer;
 var
   Store: TZStudioStore;
   Paths: TZStudioPaths;
   C: TZStudioCounts;
-  Obj, DemoObj: TJSONObject;
-  Curated: TList;
-  I, ImageCount, CuratedCount: Integer;
-  It: TSearchItem;
-  ImgPath: string;
+  Obj, DemoObj, DataObj: TJSONObject;
+  Q: TZStudioQuery;
+  ImageCount, CuratedCount: Integer;
   Ok: Boolean;
   EnvInfo: TZStudioEnvInfo;
   ToolsObj: TJSONObject;
@@ -615,33 +668,33 @@ begin
     try
       ImageCount := 0;
       CuratedCount := 0;
-      Curated := Store.Search('', 'demo', '', 1000, I);
+      Q := Store.Db.Query('SELECT COUNT(*) FROM remote_images WHERE COALESCE(url,'''')<>''''');
       try
-        for I := 0 to Curated.Count - 1 do
-        begin
-          It := TSearchItem(Curated[I]);
-          if (It.Featured > 0) and (Trim(It.Image) <> '') then
-          begin
-            Inc(CuratedCount);
-            ImgPath := AssetPathFor(EnsureDatabase(GOptions), It.Image);
-            if (ImgPath <> '') and FileExists(ImgPath) then
-              Inc(ImageCount);
-          end;
-        end;
+        if Q.Step then
+          ImageCount := Q.ColInt(0);
       finally
-        while Curated.Count > 0 do
-        begin
-          TObject(Curated[0]).Free;
-          Curated.Delete(0);
-        end;
-        Curated.Free;
+        Q.Free;
+      end;
+      Q := Store.Db.Query('SELECT COUNT(*) FROM demos d WHERE d.featured>0 AND EXISTS(' +
+        'SELECT 1 FROM remote_demo_images di WHERE di.demo_id=d.id)');
+      try
+        if Q.Step then
+          CuratedCount := Q.ColInt(0);
+      finally
+        Q.Free;
       end;
       Ok := (C.Repos > 0) and (C.Demos > 0) and (C.Models > 0) and (C.Knowledge > 0) and
-        (C.Projects > 0) and (C.Updates > 0) and
-        (CuratedCount > 0) and (ImageCount >= 6);
+        (C.Projects > 0) and (C.Updates > 0) and (ImageCount > 0) and (C.DemoImages > 0) and
+        (CuratedCount > 0) and GStoreSyncOk and (RuntimePackagesCount > 0) and
+        (RuntimeDependencyAssetsCount > 0);
       Obj.Add('ok', Ok);
       Obj.Add('command', 'check');
       Obj.Add('version', StrToU8(ZSTUDIO_VERSION));
+      Obj.Add('data_source', StrToU8(GStoreSource));
+      Obj.Add('dataset_version', StrToU8(Store.GetMeta('dataset_version')));
+      Obj.Add('data_synced_at', StrToU8(Store.GetMeta('dataset_synced_at')));
+      if not GStoreSyncOk then
+        Obj.Add('sync_error', StrToU8(GStoreSyncError));
       Obj.Add('schema_version', StrToU8(Store.GetMeta('schema_version')));
       Obj.Add('seed_updated_at', StrToU8(Store.GetMeta('updated_at')));
       Obj.Add('repo_count', C.Repos);
@@ -650,8 +703,19 @@ begin
       Obj.Add('knowledge_count', C.Knowledge);
       Obj.Add('project_count', C.Projects);
       Obj.Add('update_count', C.Updates);
+      Obj.Add('image_count', C.Images);
+      Obj.Add('demo_image_rows', C.DemoImages);
       Obj.Add('curated_demo_count', CuratedCount);
       Obj.Add('curated_image_count', ImageCount);
+      Obj.Add('runtime_download_packages', RuntimePackagesCount);
+      Obj.Add('runtime_dependency_assets', RuntimeDependencyAssetsCount);
+      DataObj := TJSONObject.Create;
+      DataObj.Add('mode', 'website-bootstrap');
+      DataObj.Add('offline', GOptions.Offline);
+      DataObj.Add('source', StrToU8(GStoreSource));
+      DataObj.Add('site_base', StrToU8(GOptions.SiteBase));
+      DataObj.Add('image_base', '/assets/zstudio/demo/');
+      Obj.Add('runtime_data', DataObj);
       DemoObj := TJSONObject.Create;
       DemoObj.Add('demo_root_configured', Trim(Paths.DemoRoot) <> '');
       DemoObj.Add('install_root_configured', Trim(Paths.InstallRoot) <> '');
@@ -1375,28 +1439,49 @@ end;
 function RunSyncSite: Integer;
 var
   Store: TZStudioStore;
-  ProjectsJson, UpdatesJson, Err, Base: string;
-  ProjectCount, UpdateCount: Integer;
+  DbFile, Base, Err, Src, Ver: string;
+  C: TZStudioCounts;
   Ok: Boolean;
   Obj: TJSONObject;
 begin
   Result := 1;
-  if not OpenStore(Store, 'sync-site') then
-    Exit;
+  Base := Trim(GOptions.SiteBase);
+  if Base = '' then
+    Base := DefaultSiteBase;
   try
-    Base := Trim(GOptions.SiteBase);
-    if Base = '' then
-      Base := DefaultSiteBase;
-    Ok := FetchSitePayloads(Base, 12000, ProjectsJson, UpdatesJson, Err);
-    if Ok then
-      Ok := Store.ReplaceSiteContent(Base, ProjectsJson, UpdatesJson, ProjectCount, UpdateCount, Err);
+    DbFile := EnsureDatabase(GOptions);
+    Store := TZStudioStore.Create(DbFile);
+  except
+    on E: Exception do
+    begin
+      EmitError('sync-site', 'db_open_failed', E.Message, GOptions.OutFile);
+      Exit;
+    end;
+  end;
+  try
+    Ok := SyncRuntimeData(Base, DbFile, GOptions.Offline, C, Ver, Src, Err);
+    GStoreSynced := True;
+    GStoreSyncOk := Ok;
+    GStoreSource := Src;
+    GStoreVersion := Ver;
+    GStoreSyncError := Err;
     Obj := TJSONObject.Create;
     try
       Obj.Add('ok', Ok);
       Obj.Add('command', 'sync-site');
       Obj.Add('site_base', StrToU8(Base));
-      Obj.Add('project_count', ProjectCount);
-      Obj.Add('update_count', UpdateCount);
+      Obj.Add('data_source', StrToU8(Src));
+      Obj.Add('dataset_version', StrToU8(Ver));
+      Obj.Add('repo_count', C.Repos);
+      Obj.Add('demo_count', C.Demos);
+      Obj.Add('model_count', C.Models);
+      Obj.Add('knowledge_count', C.Knowledge);
+      Obj.Add('image_count', C.Images);
+      Obj.Add('demo_image_rows', C.DemoImages);
+      Obj.Add('project_count', C.Projects);
+      Obj.Add('update_count', C.Updates);
+      Obj.Add('runtime_download_packages', RuntimePackagesCount);
+      Obj.Add('runtime_dependency_assets', RuntimeDependencyAssetsCount);
       if Ok then
       begin
         Obj.Add('total_project_count', Store.CountByKind('project'));
@@ -1510,10 +1595,13 @@ var
   I, C: Integer;
 begin
   Result := 1;
+  EnsureRuntimeRules;
   Obj := TJSONObject.Create;
   try
     Obj.Add('ok', True);
     Obj.Add('command', 'deps');
+    Obj.Add('data_source', StrToU8(GStoreSource));
+    Obj.Add('rules_from_website', RuntimeRulesActive);
     Arr := TJSONArray.Create;
     for I := 0 to DependencyAssetCount - 1 do
     begin
@@ -1554,6 +1642,7 @@ var
   I: Integer;
 begin
   Result := 1;
+  EnsureRuntimeRules;
   if not FindDependencyAsset(GOptions.Target, Spec) then
   begin
     EmitError('download-dep', 'unknown_dependency', 'Unknown dependency asset: ' + GOptions.Target, GOptions.OutFile);

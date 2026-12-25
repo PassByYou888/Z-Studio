@@ -77,6 +77,10 @@ type
     Width: Integer;
     Height: Integer;
     Bytes: Integer;
+    Kind: string;
+    Url: string;
+    { 2.11: preview images are no longer shipped inside the client database.
+      Data stays empty unless a caller fills it from the online image cache. }
     Data: RawByteString;
   end;
 
@@ -87,6 +91,8 @@ type
     Knowledge: Integer;
     Projects: Integer;
     Updates: Integer;
+    Images: Integer;
+    DemoImages: Integer;
   end;
 
   TZStudioStore = class
@@ -107,6 +113,11 @@ type
     function ImportKnowledgeDir(const Dir: string; out Imported, Skipped: Integer; out Error: string): Boolean;
     function ReplaceSiteContent(const SiteBase, ProjectsJson, UpdatesJson: string;
       out ProjectCount, UpdateCount: Integer; out Error: string): Boolean;
+    { 2.11 runtime bootstrap: replaces repos/demos/models/knowledge/search_index
+      plus the remote preview-image catalog and download rules in one call.
+      The bundle is the JSON served by <site>/api/zstudio/bootstrap.json. }
+    function ReplaceRuntimeBundle(const SiteBase, BundleJson: string;
+      out Counts: TZStudioCounts; out DatasetVersion: string; out Error: string): Boolean;
     procedure SetLocalState(const Kind, Id, Status, LocalPath, Detail: string);
     function GetLocalState(const Kind, Id: string): string;
     function AddJob(const Kind, EntityId: string): Int64;
@@ -116,6 +127,9 @@ type
   end;
 
 implementation
+
+uses
+  ZStudio.Online;
 
 function NowText: string;
 begin
@@ -183,16 +197,75 @@ begin
     'demo_id TEXT NOT NULL, image_id TEXT NOT NULL, sort_order INTEGER DEFAULT 0, ' +
     'caption TEXT DEFAULT '''', PRIMARY KEY (demo_id, image_id))');
   FDb.Exec('CREATE INDEX IF NOT EXISTS idx_demo_images_demo ON demo_images(demo_id, sort_order)');
-  FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT url FROM repos WHERE repos.id=search_index.entity_id),'''') ' +
-    'WHERE kind=''repo'' AND COALESCE(url,'''')=''''');
-  FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT url FROM repos WHERE repos.id=search_index.repo_id),'''') ' +
-    'WHERE kind=''demo'' AND COALESCE(url,'''')=''''');
-  FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT url FROM models WHERE models.id=search_index.entity_id),'''') ' +
-    'WHERE kind=''model'' AND COALESCE(url,'''')=''''');
-  FDb.Exec('UPDATE search_index SET url=COALESCE((SELECT source FROM knowledge WHERE knowledge.slug=search_index.entity_id),'''') ' +
-    'WHERE kind=''knowledge'' AND COALESCE(url,'''')=''''');
-  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''5'')');
-  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.10.0'')');
+  { 2.11: online preview image catalog (URLs only, no BLOBs inside the client). }
+  FDb.Exec('CREATE TABLE IF NOT EXISTS remote_images (' +
+    'id TEXT PRIMARY KEY, repo_id TEXT DEFAULT '''', caption TEXT DEFAULT '''', ' +
+    'mime TEXT DEFAULT ''image/jpeg'', width INTEGER DEFAULT 0, height INTEGER DEFAULT 0, ' +
+    'bytes INTEGER DEFAULT 0, kind TEXT DEFAULT '''', url TEXT DEFAULT '''')');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS remote_demo_images (' +
+    'demo_id TEXT NOT NULL, image_id TEXT NOT NULL, sort_order INTEGER DEFAULT 0, ' +
+    'caption TEXT DEFAULT '''', PRIMARY KEY (demo_id, image_id))');
+  FDb.Exec('CREATE INDEX IF NOT EXISTS idx_remote_demo_images_demo ON remote_demo_images(demo_id, sort_order)');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS runtime_rules (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS search_index (' +
+    'kind TEXT NOT NULL, entity_id TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT DEFAULT '''', ' +
+    'category TEXT DEFAULT '''', repo_id TEXT DEFAULT '''', image TEXT DEFAULT '''', featured INTEGER DEFAULT 0, ' +
+    'search_text TEXT DEFAULT '''', url TEXT DEFAULT '''', PRIMARY KEY (kind, entity_id))');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS local_state (' +
+    'entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, status TEXT DEFAULT '''', local_path TEXT DEFAULT '''', ' +
+    'detail TEXT DEFAULT '''', updated_at TEXT DEFAULT '''', PRIMARY KEY (entity_type, entity_id))');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS jobs (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, entity_id TEXT NOT NULL DEFAULT '''', ' +
+    'status TEXT NOT NULL, message TEXT DEFAULT '''', log TEXT DEFAULT '''', created_at TEXT DEFAULT '''', ' +
+    'finished_at TEXT DEFAULT '''')');
+  { 2.10 legacy: search_index url backfill for old seed databases was removed
+    in 2.11 — search_index is rebuilt with urls by ReplaceRuntimeBundle. }
+  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''6'')');
+  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.11.0'')');
+  { 2.11: the catalog columns repos/demos/models/knowledge/search_index are
+    filled by ReplaceRuntimeBundle from the website bootstrap payload. Make
+    sure every table exists on a brand-new empty database. }
+  FDb.Exec('CREATE TABLE IF NOT EXISTS repos (' +
+    'id TEXT PRIMARY KEY, name TEXT NOT NULL, owner TEXT NOT NULL DEFAULT ''PassByYou888'', ' +
+    'url TEXT NOT NULL, gitee_url TEXT DEFAULT '''', category TEXT DEFAULT '''', language TEXT DEFAULT '''', ' +
+    'summary TEXT DEFAULT '''', license TEXT DEFAULT '''', size_mb REAL DEFAULT 0, updated_at TEXT DEFAULT '''', ' +
+    'has_code INTEGER DEFAULT 1, code_lines INTEGER DEFAULT 0, code_files INTEGER DEFAULT 0, ' +
+    'archived INTEGER DEFAULT 0, featured INTEGER DEFAULT 0, primary_demo_id TEXT DEFAULT '''', ' +
+    'build_hint TEXT DEFAULT '''', keywords TEXT DEFAULT '''', search_text TEXT DEFAULT '''')');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS demos (' +
+    'id TEXT PRIMARY KEY, repo_id TEXT NOT NULL DEFAULT '''', name TEXT NOT NULL, product TEXT DEFAULT '''', ' +
+    'category TEXT DEFAULT '''', summary TEXT DEFAULT '''', problem TEXT DEFAULT '''', scenarios TEXT DEFAULT '''', ' +
+    'input_output TEXT DEFAULT '''', dependencies TEXT DEFAULT '''', requires_local_service INTEGER DEFAULT 0, ' +
+    'exe_name TEXT DEFAULT '''', exe_rel TEXT DEFAULT '''', local_dir_hint TEXT DEFAULT '''', image TEXT DEFAULT '''', ' +
+    'keywords TEXT DEFAULT '''', status TEXT DEFAULT '''', click_path TEXT DEFAULT '''', build_hint TEXT DEFAULT '''', ' +
+    'featured INTEGER DEFAULT 0, updated_at TEXT DEFAULT '''', search_text TEXT DEFAULT '''')');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS models (' +
+    'id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL, url TEXT NOT NULL, ' +
+    'visibility TEXT DEFAULT ''public'', task TEXT DEFAULT '''', project_id TEXT DEFAULT '''', ' +
+    'downloads INTEGER DEFAULT 0, likes INTEGER DEFAULT 0, license TEXT DEFAULT '''', ' +
+    'summary TEXT DEFAULT '''', keywords TEXT DEFAULT '''', updated_at TEXT DEFAULT '''', search_text TEXT DEFAULT '''')');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS knowledge (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, slug TEXT UNIQUE NOT NULL, title TEXT NOT NULL, ' +
+    'kind TEXT DEFAULT ''guide'', category TEXT DEFAULT '''', source TEXT DEFAULT '''', summary TEXT DEFAULT '''', ' +
+    'body TEXT DEFAULT '''', keywords TEXT DEFAULT '''', featured INTEGER DEFAULT 0, ' +
+    'updated_at TEXT DEFAULT '''', search_text TEXT DEFAULT '''')');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS search_index (' +
+    'kind TEXT NOT NULL, entity_id TEXT NOT NULL, title TEXT NOT NULL, subtitle TEXT DEFAULT '''', ' +
+    'category TEXT DEFAULT '''', repo_id TEXT DEFAULT '''', image TEXT DEFAULT '''', featured INTEGER DEFAULT 0, ' +
+    'search_text TEXT DEFAULT '''', url TEXT DEFAULT '''', PRIMARY KEY (kind, entity_id))');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS local_state (' +
+    'entity_type TEXT NOT NULL, entity_id TEXT NOT NULL, status TEXT DEFAULT '''', local_path TEXT DEFAULT '''', ' +
+    'detail TEXT DEFAULT '''', updated_at TEXT DEFAULT '''', PRIMARY KEY (entity_type, entity_id))');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS jobs (' +
+    'id INTEGER PRIMARY KEY AUTOINCREMENT, kind TEXT NOT NULL, entity_id TEXT NOT NULL DEFAULT '''', ' +
+    'status TEXT NOT NULL, message TEXT DEFAULT '''', log TEXT DEFAULT '''', created_at TEXT DEFAULT '''', ' +
+    'finished_at TEXT DEFAULT '''')');
+  FDb.Exec('CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)');
+  FDb.Exec('CREATE INDEX IF NOT EXISTS idx_search_kind ON search_index(kind)');
+  FDb.Exec('CREATE INDEX IF NOT EXISTS idx_search_category ON search_index(category)');
+  FDb.Exec('CREATE INDEX IF NOT EXISTS idx_demos_repo ON demos(repo_id)');
+  FDb.Exec('CREATE INDEX IF NOT EXISTS idx_models_project ON models(project_id)');
 end;
 
 destructor TZStudioStore.Destroy;
@@ -211,9 +284,12 @@ begin
   Counts.Knowledge := 0;
   Counts.Projects := 0;
   Counts.Updates := 0;
+  Counts.Images := 0;
+  Counts.DemoImages := 0;
   Q := FDb.Query('SELECT (SELECT COUNT(*) FROM repos),(SELECT COUNT(*) FROM demos),' +
     '(SELECT COUNT(*) FROM models),(SELECT COUNT(*) FROM knowledge),' +
-    '(SELECT COUNT(*) FROM site_projects),(SELECT COUNT(*) FROM site_updates)');
+    '(SELECT COUNT(*) FROM site_projects),(SELECT COUNT(*) FROM site_updates),' +
+    '(SELECT COUNT(*) FROM remote_images),(SELECT COUNT(*) FROM remote_demo_images)');
   try
     if Q.Step then
     begin
@@ -223,6 +299,8 @@ begin
       Counts.Knowledge := Q.ColInt(3);
       Counts.Projects := Q.ColInt(4);
       Counts.Updates := Q.ColInt(5);
+      Counts.Images := Q.ColInt(6);
+      Counts.DemoImages := Q.ColInt(7);
     end;
   finally
     Q.Free;
@@ -684,9 +762,11 @@ begin
   if (Trim(DemoId) = '') or (FDb = nil) then
     Exit;
   try
+    { 2.11: online preview images first (URLs resolved by the client on demand). }
     Q := FDb.Query(
-      'SELECT i.id,COALESCE(NULLIF(di.caption,''''),i.caption),i.mime,i.width,i.height,i.bytes,i.data ' +
-      'FROM demo_images di JOIN images i ON i.id=di.image_id ' +
+      'SELECT i.id,COALESCE(NULLIF(di.caption,''''),i.caption),COALESCE(i.mime,''image/jpeg''),' +
+      'i.width,i.height,i.bytes,i.url,COALESCE(i.kind,'''') ' +
+      'FROM remote_demo_images di JOIN remote_images i ON i.id=di.image_id ' +
       'WHERE di.demo_id=? ORDER BY di.sort_order,i.id');
     try
       Q.BindText(DemoId);
@@ -699,12 +779,41 @@ begin
         Img.Width := Q.ColInt(3);
         Img.Height := Q.ColInt(4);
         Img.Bytes := Q.ColInt(5);
-        Img.Data := Q.ColBlob(6);
+        Img.Url := Q.ColText(6);
+        Img.Kind := Q.ColText(7);
+        Img.Data := '';
         Result.Add(Img);
       end;
     finally
       Q.Free;
     end;
+    { Legacy 2.10 databases that still carry embedded BLOBs. }
+    if Result.Count = 0 then
+      try
+        Q := FDb.Query(
+          'SELECT i.id,COALESCE(NULLIF(di.caption,''''),i.caption),i.mime,i.width,i.height,i.bytes,i.data ' +
+          'FROM demo_images di JOIN images i ON i.id=di.image_id ' +
+          'WHERE di.demo_id=? ORDER BY di.sort_order,i.id');
+        try
+          Q.BindText(DemoId);
+          while Q.Step do
+          begin
+            Img := TZDemoImage.Create;
+            Img.Id := Q.ColText(0);
+            Img.Caption := Q.ColText(1);
+            Img.Mime := Q.ColText(2);
+            Img.Width := Q.ColInt(3);
+            Img.Height := Q.ColInt(4);
+            Img.Bytes := Q.ColInt(5);
+            Img.Data := Q.ColBlob(6);
+            Img.Url := '';
+            Result.Add(Img);
+          end;
+        finally
+          Q.Free;
+        end;
+      except
+      end;
   except
     while Result.Count > 0 do
     begin
@@ -1411,6 +1520,496 @@ begin
   finally
     PData.Free;
     UData.Free;
+  end;
+end;
+
+function TZStudioStore.ReplaceRuntimeBundle(const SiteBase, BundleJson: string;
+  out Counts: TZStudioCounts; out DatasetVersion: string; out Error: string): Boolean;
+const
+  Q1 = #39;
+  Q2 = #39#39;
+  DOT = #39' · '#39;
+  SP1 = #39' '#39;
+var
+  Root: TJSONData;
+  RootObj, ProjectsObj, UpdatesObj, Obj: TJSONObject;
+  Arr: TJSONArray;
+  I, PC, UC: Integer;
+  PkgsTxt, AssetsTxt, ProjectsTxt, UpdatesTxt, Version, NowIso: string;
+  PkgStmt, AssetStmt: Psqlite3_stmt;
+  Q: TZStudioQuery;
+  Rid, NameV, OwnerV, UrlV, GiteeV, CatV, LangV, SumV, LicV, UpdV: string;
+  HintV, PrimV, KeyV, SearchV, MId, MOwner, MName, MUrl, VisV, TaskV, ProjV: string;
+  KSlug, KTitle, KKind, KCat, KSource, KSum, KBody, KKeyV, KUpdV, KSearch: string;
+  ImgId, ImgRepo, ImgCap, ImgMime, ImgKind, ImgUrl: string;
+  DemoIdV, ImgRefV, CapV: string;
+  Dummy: Integer;
+
+  function SqlLit(const S: string): string;
+  begin
+    Result := StringReplace(S, '''', '''''', [rfReplaceAll]);
+  end;
+
+  function JNum(O: TJSONObject; const Key: string): Double;
+  var
+    D: TJSONData;
+  begin
+    Result := 0;
+    if O = nil then
+      Exit;
+    D := O.Find(Key);
+    if D = nil then
+      Exit;
+    try
+      if D.JSONType = jtNumber then
+        Result := D.AsFloat
+      else if D.JSONType = jtString then
+        Result := StrToFloatDef(Trim(D.AsString), 0);
+    except
+      Result := 0;
+    end;
+  end;
+
+begin
+  Result := False;
+  Error := '';
+  DatasetVersion := '';
+  FillChar(Counts, SizeOf(Counts), 0);
+  Root := nil;
+  PkgStmt := nil;
+  AssetStmt := nil;
+  try
+    try
+      Root := GetJSON(BundleJson);
+      if not (Root is TJSONObject) then
+      begin
+        Error := 'bootstrap JSON is not an object';
+        Exit;
+      end;
+      RootObj := TJSONObject(Root);
+      Version := Trim(JsonText(RootObj, 'dataset_version'));
+      DatasetVersion := Version;
+      if Trim(SiteBase) = '' then
+        Error := '';
+      PkgsTxt := '';
+      Arr := JsonArrField(RootObj, 'download_packages');
+      if Arr <> nil then
+        PkgsTxt := Arr.AsJSON;
+      AssetsTxt := '';
+      Arr := JsonArrField(RootObj, 'dependency_assets');
+      if Arr <> nil then
+        AssetsTxt := Arr.AsJSON;
+      ProjectsTxt := '';
+      UpdatesTxt := '';
+      ProjectsObj := JsonObjField(RootObj, 'projects');
+      UpdatesObj := JsonObjField(RootObj, 'updates');
+      if ProjectsObj <> nil then
+        ProjectsTxt := ProjectsObj.AsJSON;
+      if UpdatesObj <> nil then
+        UpdatesTxt := UpdatesObj.AsJSON;
+      NowIso := FormatDateTime('yyyy-mm-dd"T"hh:nn:ss', Now);
+
+      FDb.Exec('BEGIN IMMEDIATE');
+      try
+        FDb.Exec('DELETE FROM repos');
+        FDb.Exec('DELETE FROM demos');
+        FDb.Exec('DELETE FROM models');
+        FDb.Exec('DELETE FROM knowledge WHERE slug NOT LIKE ''local-%''');
+        FDb.Exec('DELETE FROM search_index WHERE kind IN (''repo'',''demo'',''model'',''knowledge'')');
+        FDb.Exec('DELETE FROM remote_images');
+        FDb.Exec('DELETE FROM remote_demo_images');
+
+        { ---------- repos ---------- }
+        Arr := JsonArrField(RootObj, 'repos');
+        if Arr <> nil then
+        begin
+          PkgStmt := FDb.Prepare('INSERT OR REPLACE INTO repos(id,name,owner,url,gitee_url,category,language,summary,' +
+            'license,size_mb,updated_at,has_code,code_lines,code_files,archived,featured,primary_demo_id,build_hint,' +
+            'keywords,search_text) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+          try
+            for I := 0 to Arr.Count - 1 do
+            begin
+              if not (Arr.Items[I] is TJSONObject) then
+                Continue;
+              Obj := TJSONObject(Arr.Items[I]);
+              Rid := Trim(JsonText(Obj, 'id'));
+              if Rid = '' then
+                Continue;
+              NameV := Trim(JsonText(Obj, 'name'));
+              if NameV = '' then
+                NameV := Rid;
+              OwnerV := Trim(JsonText(Obj, 'owner'));
+              if OwnerV = '' then
+                OwnerV := 'PassByYou888';
+              UrlV := Trim(JsonText(Obj, 'url'));
+              if UrlV = '' then
+                UrlV := 'https://github.com/PassByYou888/' + Rid;
+              GiteeV := Trim(JsonText(Obj, 'gitee_url'));
+              CatV := Trim(JsonText(Obj, 'category'));
+              LangV := Trim(JsonText(Obj, 'language'));
+              SumV := Trim(JsonText(Obj, 'summary'));
+              LicV := Trim(JsonText(Obj, 'license'));
+              UpdV := Trim(JsonText(Obj, 'updated_at'));
+              HintV := Trim(JsonText(Obj, 'build_hint'));
+              PrimV := Trim(JsonText(Obj, 'primary_demo_id'));
+              KeyV := Trim(JsonText(Obj, 'keywords'));
+              SearchV := Trim(JsonText(Obj, 'search_text'));
+              if SearchV = '' then
+                SearchV := Trim(NameV + ' ' + CatV + ' ' + SumV + ' ' + KeyV);
+              FDb.BindText(PkgStmt, 1, Rid);
+              FDb.BindText(PkgStmt, 2, NameV);
+              FDb.BindText(PkgStmt, 3, OwnerV);
+              FDb.BindText(PkgStmt, 4, UrlV);
+              FDb.BindText(PkgStmt, 5, GiteeV);
+              FDb.BindText(PkgStmt, 6, CatV);
+              FDb.BindText(PkgStmt, 7, LangV);
+              FDb.BindText(PkgStmt, 8, SumV);
+              FDb.BindText(PkgStmt, 9, LicV);
+              FDb.BindText(PkgStmt, 10, StringReplace(FloatToStrF(JNum(Obj, 'size_mb'), ffFixed, 18, 3), ',', '.', [rfReplaceAll]));
+              FDb.BindText(PkgStmt, 11, UpdV);
+              FDb.BindInt(PkgStmt, 12, JsonInt(Obj, 'has_code', 1));
+              FDb.BindInt(PkgStmt, 13, JsonInt(Obj, 'code_lines', 0));
+              FDb.BindInt(PkgStmt, 14, JsonInt(Obj, 'code_files', 0));
+              FDb.BindInt(PkgStmt, 15, JsonInt(Obj, 'archived', 0));
+              FDb.BindInt(PkgStmt, 16, JsonInt(Obj, 'featured', 0));
+              FDb.BindText(PkgStmt, 17, PrimV);
+              FDb.BindText(PkgStmt, 18, HintV);
+              FDb.BindText(PkgStmt, 19, KeyV);
+              FDb.BindText(PkgStmt, 20, SearchV);
+              if FDb.Step(PkgStmt) <> SQLITE_DONE then
+                raise Exception.Create('repo insert failed: ' + FDb.LastError);
+              sqlite3_reset(PkgStmt);
+            end;
+          finally
+            FDb.Finalize(PkgStmt);
+            PkgStmt := nil;
+          end;
+        end;
+
+        { ---------- demos ---------- }
+        Arr := JsonArrField(RootObj, 'demos');
+        if Arr <> nil then
+        begin
+          PkgStmt := FDb.Prepare('INSERT OR REPLACE INTO demos(id,repo_id,name,product,category,summary,problem,' +
+            'scenarios,input_output,dependencies,requires_local_service,exe_name,exe_rel,local_dir_hint,image,' +
+            'keywords,status,click_path,build_hint,featured,updated_at,search_text) ' +
+            'VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+          try
+            for I := 0 to Arr.Count - 1 do
+            begin
+              if not (Arr.Items[I] is TJSONObject) then
+                Continue;
+              Obj := TJSONObject(Arr.Items[I]);
+              Rid := Trim(JsonText(Obj, 'id'));
+              if Rid = '' then
+                Continue;
+              NameV := Trim(JsonText(Obj, 'name'));
+              if NameV = '' then
+                NameV := Rid;
+              SearchV := Trim(JsonText(Obj, 'search_text'));
+              if SearchV = '' then
+                SearchV := Trim(Rid + ' ' + NameV + ' ' + JsonText(Obj, 'category') + ' ' + JsonText(Obj, 'summary'));
+              FDb.BindText(PkgStmt, 1, Rid);
+              FDb.BindText(PkgStmt, 2, Trim(JsonText(Obj, 'repo_id')));
+              FDb.BindText(PkgStmt, 3, NameV);
+              FDb.BindText(PkgStmt, 4, Trim(JsonText(Obj, 'product')));
+              FDb.BindText(PkgStmt, 5, Trim(JsonText(Obj, 'category')));
+              FDb.BindText(PkgStmt, 6, Trim(JsonText(Obj, 'summary')));
+              FDb.BindText(PkgStmt, 7, Trim(JsonText(Obj, 'problem')));
+              FDb.BindText(PkgStmt, 8, Trim(JsonText(Obj, 'scenarios')));
+              FDb.BindText(PkgStmt, 9, Trim(JsonText(Obj, 'input_output')));
+              FDb.BindText(PkgStmt, 10, Trim(JsonText(Obj, 'dependencies')));
+              FDb.BindInt(PkgStmt, 11, JsonInt(Obj, 'requires_local_service', 0));
+              FDb.BindText(PkgStmt, 12, Trim(JsonText(Obj, 'exe_name')));
+              FDb.BindText(PkgStmt, 13, Trim(JsonText(Obj, 'exe_rel')));
+              FDb.BindText(PkgStmt, 14, Trim(JsonText(Obj, 'local_dir_hint')));
+              FDb.BindText(PkgStmt, 15, Trim(JsonText(Obj, 'image')));
+              FDb.BindText(PkgStmt, 16, Trim(JsonText(Obj, 'keywords')));
+              FDb.BindText(PkgStmt, 17, Trim(JsonText(Obj, 'status')));
+              FDb.BindText(PkgStmt, 18, Trim(JsonText(Obj, 'click_path')));
+              FDb.BindText(PkgStmt, 19, Trim(JsonText(Obj, 'build_hint')));
+              FDb.BindInt(PkgStmt, 20, JsonInt(Obj, 'featured', 0));
+              FDb.BindText(PkgStmt, 21, Trim(JsonText(Obj, 'updated_at')));
+              FDb.BindText(PkgStmt, 22, SearchV);
+              if FDb.Step(PkgStmt) <> SQLITE_DONE then
+                raise Exception.Create('demo insert failed: ' + FDb.LastError);
+              sqlite3_reset(PkgStmt);
+            end;
+          finally
+            FDb.Finalize(PkgStmt);
+            PkgStmt := nil;
+          end;
+        end;
+
+        { ---------- models ---------- }
+        Arr := JsonArrField(RootObj, 'models');
+        if Arr <> nil then
+        begin
+          PkgStmt := FDb.Prepare('INSERT OR REPLACE INTO models(id,owner,name,url,visibility,task,project_id,' +
+            'downloads,likes,license,summary,keywords,updated_at,search_text) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)');
+          try
+            for I := 0 to Arr.Count - 1 do
+            begin
+              if not (Arr.Items[I] is TJSONObject) then
+                Continue;
+              Obj := TJSONObject(Arr.Items[I]);
+              MId := Trim(JsonText(Obj, 'id'));
+              if MId = '' then
+                Continue;
+              MOwner := Trim(JsonText(Obj, 'owner'));
+              MName := Trim(JsonText(Obj, 'name'));
+              MUrl := Trim(JsonText(Obj, 'url'));
+              if MUrl = '' then
+                MUrl := 'https://www.modelscope.cn/models/' + MId;
+              VisV := Trim(JsonText(Obj, 'visibility'));
+              if VisV = '' then
+                VisV := 'public';
+              TaskV := Trim(JsonText(Obj, 'task'));
+              ProjV := Trim(JsonText(Obj, 'project_id'));
+              SearchV := Trim(JsonText(Obj, 'search_text'));
+              if SearchV = '' then
+                SearchV := Trim(MId + ' ' + TaskV + ' ' + ProjV + ' ' + JsonText(Obj, 'summary'));
+              FDb.BindText(PkgStmt, 1, MId);
+              FDb.BindText(PkgStmt, 2, MOwner);
+              FDb.BindText(PkgStmt, 3, MName);
+              FDb.BindText(PkgStmt, 4, MUrl);
+              FDb.BindText(PkgStmt, 5, VisV);
+              FDb.BindText(PkgStmt, 6, TaskV);
+              FDb.BindText(PkgStmt, 7, ProjV);
+              FDb.BindInt(PkgStmt, 8, JsonInt(Obj, 'downloads', 0));
+              FDb.BindInt(PkgStmt, 9, JsonInt(Obj, 'likes', 0));
+              FDb.BindText(PkgStmt, 10, Trim(JsonText(Obj, 'license')));
+              FDb.BindText(PkgStmt, 11, Trim(JsonText(Obj, 'summary')));
+              FDb.BindText(PkgStmt, 12, Trim(JsonText(Obj, 'keywords')));
+              FDb.BindText(PkgStmt, 13, Trim(JsonText(Obj, 'updated_at')));
+              FDb.BindText(PkgStmt, 14, SearchV);
+              if FDb.Step(PkgStmt) <> SQLITE_DONE then
+                raise Exception.Create('model insert failed: ' + FDb.LastError);
+              sqlite3_reset(PkgStmt);
+            end;
+          finally
+            FDb.Finalize(PkgStmt);
+            PkgStmt := nil;
+          end;
+        end;
+
+        { ---------- knowledge ---------- }
+        Arr := JsonArrField(RootObj, 'knowledge');
+        if Arr <> nil then
+        begin
+          PkgStmt := FDb.Prepare('INSERT OR REPLACE INTO knowledge(slug,title,kind,category,source,summary,body,' +
+            'keywords,featured,updated_at,search_text) VALUES(?,?,?,?,?,?,?,?,?,?,?)');
+          try
+            for I := 0 to Arr.Count - 1 do
+            begin
+              if not (Arr.Items[I] is TJSONObject) then
+                Continue;
+              Obj := TJSONObject(Arr.Items[I]);
+              KSlug := Trim(JsonText(Obj, 'slug'));
+              if KSlug = '' then
+                Continue;
+              KTitle := Trim(JsonText(Obj, 'title'));
+              if KTitle = '' then
+                KTitle := KSlug;
+              KKind := Trim(JsonText(Obj, 'kind'));
+              if KKind = '' then
+                KKind := 'guide';
+              KCat := Trim(JsonText(Obj, 'category'));
+              KSource := Trim(JsonText(Obj, 'source'));
+              KSum := Trim(JsonText(Obj, 'summary'));
+              KBody := JsonText(Obj, 'body');
+              KKeyV := Trim(JsonText(Obj, 'keywords'));
+              KUpdV := Trim(JsonText(Obj, 'updated_at'));
+              KSearch := Trim(JsonText(Obj, 'search_text'));
+              if KSearch = '' then
+                KSearch := Trim(KTitle + ' ' + KSum + ' ' + KBody + ' ' + KKeyV);
+              FDb.BindText(PkgStmt, 1, KSlug);
+              FDb.BindText(PkgStmt, 2, KTitle);
+              FDb.BindText(PkgStmt, 3, KKind);
+              FDb.BindText(PkgStmt, 4, KCat);
+              FDb.BindText(PkgStmt, 5, KSource);
+              FDb.BindText(PkgStmt, 6, KSum);
+              FDb.BindText(PkgStmt, 7, KBody);
+              FDb.BindText(PkgStmt, 8, KKeyV);
+              FDb.BindInt(PkgStmt, 9, JsonInt(Obj, 'featured', 0));
+              FDb.BindText(PkgStmt, 10, KUpdV);
+              FDb.BindText(PkgStmt, 11, KSearch);
+              if FDb.Step(PkgStmt) <> SQLITE_DONE then
+                raise Exception.Create('knowledge insert failed: ' + FDb.LastError);
+              sqlite3_reset(PkgStmt);
+            end;
+          finally
+            FDb.Finalize(PkgStmt);
+            PkgStmt := nil;
+          end;
+        end;
+
+        { ---------- remote preview image catalog ---------- }
+        Arr := JsonArrField(RootObj, 'images');
+        if Arr <> nil then
+        begin
+          PkgStmt := FDb.Prepare('INSERT OR REPLACE INTO remote_images(id,repo_id,caption,mime,width,height,bytes,kind,url) ' +
+            'VALUES(?,?,?,?,?,?,?,?,?)');
+          try
+            for I := 0 to Arr.Count - 1 do
+            begin
+              if not (Arr.Items[I] is TJSONObject) then
+                Continue;
+              Obj := TJSONObject(Arr.Items[I]);
+              ImgId := Trim(JsonText(Obj, 'id'));
+              if ImgId = '' then
+                Continue;
+              ImgRepo := Trim(JsonText(Obj, 'repo_id'));
+              ImgCap := JsonText(Obj, 'caption');
+              ImgMime := Trim(JsonText(Obj, 'mime'));
+              if ImgMime = '' then
+                ImgMime := 'image/jpeg';
+              ImgKind := Trim(JsonText(Obj, 'kind'));
+              ImgUrl := Trim(JsonText(Obj, 'url'));
+              FDb.BindText(PkgStmt, 1, ImgId);
+              FDb.BindText(PkgStmt, 2, ImgRepo);
+              FDb.BindText(PkgStmt, 3, ImgCap);
+              FDb.BindText(PkgStmt, 4, ImgMime);
+              FDb.BindInt(PkgStmt, 5, JsonInt(Obj, 'width', 0));
+              FDb.BindInt(PkgStmt, 6, JsonInt(Obj, 'height', 0));
+              FDb.BindInt(PkgStmt, 7, JsonInt(Obj, 'bytes', 0));
+              FDb.BindText(PkgStmt, 8, ImgKind);
+              FDb.BindText(PkgStmt, 9, ImgUrl);
+              if FDb.Step(PkgStmt) <> SQLITE_DONE then
+                raise Exception.Create('remote image insert failed: ' + FDb.LastError);
+              sqlite3_reset(PkgStmt);
+            end;
+          finally
+            FDb.Finalize(PkgStmt);
+            PkgStmt := nil;
+          end;
+        end;
+
+        Arr := JsonArrField(RootObj, 'demo_images');
+        if Arr <> nil then
+        begin
+          PkgStmt := FDb.Prepare('INSERT OR REPLACE INTO remote_demo_images(demo_id,image_id,sort_order,caption) VALUES(?,?,?,?)');
+          try
+            for I := 0 to Arr.Count - 1 do
+            begin
+              if not (Arr.Items[I] is TJSONObject) then
+                Continue;
+              Obj := TJSONObject(Arr.Items[I]);
+              DemoIdV := Trim(JsonText(Obj, 'demo_id'));
+              ImgRefV := Trim(JsonText(Obj, 'image_id'));
+              if (DemoIdV = '') or (ImgRefV = '') then
+                Continue;
+              CapV := JsonText(Obj, 'caption');
+              FDb.BindText(PkgStmt, 1, DemoIdV);
+              FDb.BindText(PkgStmt, 2, ImgRefV);
+              FDb.BindInt(PkgStmt, 3, JsonInt(Obj, 'sort_order', 0));
+              FDb.BindText(PkgStmt, 4, CapV);
+              if FDb.Step(PkgStmt) <> SQLITE_DONE then
+                raise Exception.Create('remote demo_image insert failed: ' + FDb.LastError);
+              sqlite3_reset(PkgStmt);
+            end;
+          finally
+            FDb.Finalize(PkgStmt);
+            PkgStmt := nil;
+          end;
+        end;
+
+        { ---------- search index derived from catalog tables ---------- }
+        FDb.Exec('INSERT OR REPLACE INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) ' +
+          'SELECT ' + Q1 + 'repo' + Q1 + ',id,name,summary,category,id,' + Q2 + ',featured,' +
+          'TRIM(COALESCE(search_text,' + Q2 + ')||' + SP1 + '||COALESCE(keywords,' + Q2 + ')),url FROM repos');
+        FDb.Exec('INSERT OR REPLACE INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) ' +
+          'SELECT ' + Q1 + 'demo' + Q1 + ',d.id,d.name,d.repo_id||' + DOT + '||COALESCE(d.exe_name,' + Q2 + '),d.category,d.repo_id,' + Q2 + ',d.featured,' +
+          'TRIM(COALESCE(d.search_text,' + Q2 + ')||' + SP1 + '||COALESCE(d.keywords,' + Q2 + ')),' +
+          'COALESCE((SELECT r.url FROM repos r WHERE r.id=d.repo_id),' + Q2 + ') FROM demos d');
+        FDb.Exec('INSERT OR REPLACE INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) ' +
+          'SELECT ' + Q1 + 'model' + Q1 + ',id,id,TRIM(COALESCE(task,' + Q2 + ')||' + DOT + '||COALESCE(visibility,' + Q1 + 'public' + Q1 + ')||' + DOT + '||COALESCE(license,' + Q2 + ')),' +
+          'task,project_id,' + Q2 + ',0,TRIM(COALESCE(search_text,' + Q2 + ')||' + SP1 + '||COALESCE(keywords,' + Q2 + ')),url FROM models');
+        FDb.Exec('INSERT OR REPLACE INTO search_index(kind,entity_id,title,subtitle,category,repo_id,image,featured,search_text,url) ' +
+          'SELECT ' + Q1 + 'knowledge' + Q1 + ',slug,title,summary,category,' + Q2 + ',' + Q2 + ',featured,' +
+          'TRIM(COALESCE(search_text,' + Q2 + ')||' + SP1 + '||COALESCE(keywords,' + Q2 + ')),source FROM knowledge WHERE slug NOT LIKE ' + Q1 + 'local-%' + Q1);
+
+        { ---------- runtime download rules ---------- }
+        FDb.Exec('DELETE FROM runtime_rules');
+        PkgStmt := FDb.Prepare('INSERT OR REPLACE INTO runtime_rules(key,value) VALUES(?,?)');
+        try
+          FDb.BindText(PkgStmt, 1, 'download_packages');
+          FDb.BindText(PkgStmt, 2, PkgsTxt);
+          if FDb.Step(PkgStmt) <> SQLITE_DONE then
+            raise Exception.Create('runtime_rules write failed: ' + FDb.LastError);
+          FDb.Finalize(PkgStmt);
+          PkgStmt := FDb.Prepare('INSERT OR REPLACE INTO runtime_rules(key,value) VALUES(?,?)');
+          FDb.BindText(PkgStmt, 1, 'dependency_assets');
+          FDb.BindText(PkgStmt, 2, AssetsTxt);
+          if FDb.Step(PkgStmt) <> SQLITE_DONE then
+            raise Exception.Create('runtime_rules write failed: ' + FDb.LastError);
+        finally
+          FDb.Finalize(PkgStmt);
+          PkgStmt := nil;
+        end;
+
+        { ---------- meta ---------- }
+        LoadCounts(Counts);
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''dataset_version'',''' + SqlLit(Version) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''updated_at'',''' + SqlLit(Version) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''dataset_synced_at'',''' + SqlLit(NowIso) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''site_url'',''' + SqlLit(Trim(SiteBase)) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''repo_count'',''' + IntToStr(Counts.Repos) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''demo_count'',''' + IntToStr(Counts.Demos) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''model_count'',''' + IntToStr(Counts.Models) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''knowledge_count'',''' + IntToStr(Counts.Knowledge) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''image_count'',''' + IntToStr(Counts.Images) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''demo_image_rows'',''' + IntToStr(Counts.DemoImages) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''6'')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.11.0'')');
+        Q := FDb.Query('SELECT COUNT(DISTINCT demo_id) FROM remote_demo_images');
+        try
+          if Q.Step then
+            Dummy := Q.ColInt(0)
+          else
+            Dummy := 0;
+        finally
+          Q.Free;
+        end;
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''demos_with_images'',''' + IntToStr(Dummy) + ''')');
+        FDb.Exec('COMMIT');
+      except
+        on E: Exception do
+        begin
+          try
+            FDb.Exec('ROLLBACK');
+          except
+          end;
+          Error := E.Message;
+          Exit;
+        end;
+      end;
+
+      { Rules take effect immediately for download channels / dependency center. }
+      ApplyRuntimeRulesJson(PkgsTxt, AssetsTxt);
+
+      { Projects / updates live payload (same shape as /api/site/projects.json). }
+      if (ProjectsTxt <> '') and (UpdatesTxt <> '') then
+      begin
+        if not ReplaceSiteContent(SiteBase, ProjectsTxt, UpdatesTxt, PC, UC, Error) then
+          Exit;
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''project_count'',''' + IntToStr(PC) + ''')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''update_count'',''' + IntToStr(UC) + ''')');
+        Counts.Projects := PC;
+        Counts.Updates := UC;
+      end;
+      Result := True;
+    except
+      on E: Exception do
+      begin
+        Error := E.Message;
+        Result := False;
+      end;
+    end;
+  finally
+    if PkgStmt <> nil then
+      FDb.Finalize(PkgStmt);
+    Root.Free;
   end;
 end;
 

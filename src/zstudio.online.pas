@@ -1,4 +1,4 @@
-﻿unit ZStudio.Online;
+unit ZStudio.Online;
 
 {$mode objfpc}{$H+}
 
@@ -9,10 +9,13 @@ uses
   {$IFDEF MSWINDOWS}, Windows{$ENDIF};
 
 function FetchTextUrl(const Url: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
+function FetchBinaryUrl(const Url: string; TimeoutMs: Integer; out Data: RawByteString; out Err: string): Boolean;
 function PostJsonUrl(const Url, JsonBody: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
 function FetchSitePayloads(const Base: string; TimeoutMs: Integer;
   out ProjectsJson, UpdatesJson, Err: string): Boolean;
 function DefaultSiteBase: string;
+function JoinEndpoint(const Base, Rel: string): string;
+function RuntimeBootstrapPath: string;
 
 type
   TZDownloadChannel = record
@@ -30,15 +33,17 @@ TZDownloadPackageSpec = record
     IdMatch, RepoMatch, ProductMatch: string;
     RepoSlug, Tag, Asset: string;
   end;
+  TZDownloadPackages = array of TZDownloadPackageSpec;
 
-{ Every downloadable binary/SDK shown in the client must come from this table.
-  The three URLs are generated from one verified asset name, so the site mirror
-  and both release assets can never drift apart. Add a new verified package
-  here only after the same file has been uploaded to all three channels. }
+{ 2.11: the authoritative download package table and dependency catalog are
+  delivered at startup by the website bootstrap payload
+  (/api/zstudio/bootstrap.json -> download_packages / dependency_assets).
+  The arrays below are only an offline fallback when no runtime rules have
+  been applied yet. }
 const
   Z_DOWNLOAD_PACKAGES: array[0..1] of TZDownloadPackageSpec = (
     (IdMatch: 'zstudio-desktop'; RepoMatch: 'z-studio'; ProductMatch: 'z-studio';
-     RepoSlug: 'Z-Studio'; Tag: 'v2.10.0'; Asset: 'ZStudio-Setup-2.10.0.exe'),
+     RepoSlug: 'Z-Studio'; Tag: 'v2.11.0'; Asset: 'ZStudio-Setup-2.11.0.exe'),
     (IdMatch: 'z-chart'; RepoMatch: 'z-chart'; ProductMatch: 'z-chart';
      RepoSlug: 'Z-Chart'; Tag: 'v1.0.0'; Asset: 'zchart-quickstart-win64-v1.0.0.zip')
   );
@@ -53,11 +58,11 @@ type
   end;
   TZDependencyAssets = array of TZDependencyAsset;
 
-{ Z-Studio 2.10 dependency center catalog. Every item is a real, verified
-  release asset. LingoFuse supplies per-platform prebuilt dynamic libraries;
-  Z-Raster supplies per-platform C/C++ FFmpeg runtimes. Each item resolves to
-  up to three direct channels (zpascal.net mirror, GitHub Releases, Gitee
-  Releases) and the engine falls back source by source while downloading. }
+{ Offline fallback catalog. On startup Z-Studio 2.11 replaces it with the
+  dependency_assets array from the website bootstrap payload via
+  ApplyRuntimeRulesJson; every entry resolves to up to three direct channels
+  (zpascal.net mirror, GitHub Releases, Gitee Releases) and the engine falls
+  back source by source while downloading. }
 const
   Z_DEPENDENCY_ASSETS: array[0..22] of TZDependencyAsset = (
     (Id: 'lingo-windows-x64'; Title: 'LingoFuse 动态库 · Windows x64'; Category: 'LingoFuse 动态库'; Platform: 'Windows x64'; Detail: 'Lingo 范式预编译动态库与接口，适用于 Win64 Pascal/C++ 工程';
@@ -116,7 +121,135 @@ function ReorderChannels(const Channels: TZDownloadChannels; const PreferredKey:
 function ResolveCustomDownloadChannels(const Url, SiteBase: string): TZDownloadChannels;
 function GuessFileNameFromUrl(const Url: string): string;
 
+{ Runtime rules (2.11): parsed from the website bootstrap payload. }
+procedure ResetRuntimeRules;
+procedure ApplyRuntimeRulesJson(const PackagesJson, AssetsJson: string);
+function RuntimeRulesActive: Boolean;
+function RuntimePackagesCount: Integer;
+function RuntimeDependencyAssetsCount: Integer;
+
 implementation
+
+uses
+  fpjson, jsonparser;
+
+var
+  GRuntimePackages: TZDownloadPackages = nil;
+  GRuntimeAssets: TZDependencyAssets = nil;
+
+procedure ResetRuntimeRules;
+begin
+  GRuntimePackages := nil;
+  GRuntimeAssets := nil;
+end;
+
+function RuntimeRulesActive: Boolean;
+begin
+  Result := (Length(GRuntimePackages) > 0) or (Length(GRuntimeAssets) > 0);
+end;
+
+function RuntimePackagesCount: Integer;
+begin
+  Result := Length(GRuntimePackages);
+end;
+
+function RuntimeDependencyAssetsCount: Integer;
+begin
+  Result := Length(GRuntimeAssets);
+end;
+
+function JStr(Obj: TJSONObject; const Key: string): string;
+var
+  D: TJSONData;
+begin
+  Result := '';
+  if Obj = nil then
+    Exit;
+  D := Obj.Find(Key);
+  if D = nil then
+    Exit;
+  try
+    if D.JSONType = jtString then
+      Result := D.AsString;
+  except
+    Result := '';
+  end;
+end;
+
+procedure ApplyRuntimeRulesJson(const PackagesJson, AssetsJson: string);
+var
+  D: TJSONData;
+  Arr: TJSONArray;
+  Obj: TJSONObject;
+  I: Integer;
+  P: TZDownloadPackageSpec;
+  A: TZDependencyAsset;
+begin
+  GRuntimePackages := nil;
+  GRuntimeAssets := nil;
+  D := nil;
+  try
+    if Trim(PackagesJson) <> '' then
+      try
+        D := GetJSON(PackagesJson);
+        if D is TJSONArray then
+        begin
+          Arr := TJSONArray(D);
+          SetLength(GRuntimePackages, Arr.Count);
+          for I := 0 to Arr.Count - 1 do
+          begin
+            FillChar(P, SizeOf(P), 0);
+            if Arr.Items[I] is TJSONObject then
+            begin
+              Obj := TJSONObject(Arr.Items[I]);
+              P.IdMatch := JStr(Obj, 'id');
+              P.RepoMatch := JStr(Obj, 'repo_match');
+              P.ProductMatch := JStr(Obj, 'product_match');
+              P.RepoSlug := JStr(Obj, 'repo_slug');
+              P.Tag := JStr(Obj, 'tag');
+              P.Asset := JStr(Obj, 'asset');
+            end;
+            GRuntimePackages[I] := P;
+          end;
+        end;
+      except
+        GRuntimePackages := nil;
+      end;
+    D.Free;
+    D := nil;
+    if Trim(AssetsJson) <> '' then
+      try
+        D := GetJSON(AssetsJson);
+        if D is TJSONArray then
+        begin
+          Arr := TJSONArray(D);
+          SetLength(GRuntimeAssets, Arr.Count);
+          for I := 0 to Arr.Count - 1 do
+          begin
+            FillChar(A, SizeOf(A), 0);
+            if Arr.Items[I] is TJSONObject then
+            begin
+              Obj := TJSONObject(Arr.Items[I]);
+              A.Id := JStr(Obj, 'id');
+              A.Title := JStr(Obj, 'title');
+              A.Category := JStr(Obj, 'category');
+              A.Platform := JStr(Obj, 'platform');
+              A.Detail := JStr(Obj, 'detail');
+              A.RepoSlug := JStr(Obj, 'repo_slug');
+              A.Tag := JStr(Obj, 'tag');
+              A.Asset := JStr(Obj, 'asset');
+              A.GiteeTag := JStr(Obj, 'gitee_tag');
+            end;
+            GRuntimeAssets[I] := A;
+          end;
+        end;
+      except
+        GRuntimeAssets := nil;
+      end;
+  finally
+    D.Free;
+  end;
+end;
 
 procedure AddDownloadChannel(var A: TZDownloadChannels; const Key, Caption, Url: string);
 begin
@@ -187,6 +320,17 @@ begin
     Base := DefaultSiteBase;
   while (Length(Base) > 0) and (Base[Length(Base)] = '/') do
     Delete(Base, Length(Base), 1);
+  if Length(GRuntimePackages) > 0 then
+  begin
+    for I := 0 to High(GRuntimePackages) do
+      if (Trim(GRuntimePackages[I].Asset) <> '') and
+        PackageMatches(GRuntimePackages[I], Id, RepoId, Product, RepoUrl, GiteeUrl) then
+      begin
+        AddThreeChannelPackage(Result, Base, GRuntimePackages[I]);
+        Exit;
+      end;
+    Exit;
+  end;
   for I := Low(Z_DOWNLOAD_PACKAGES) to High(Z_DOWNLOAD_PACKAGES) do
     if PackageMatches(Z_DOWNLOAD_PACKAGES[I], Id, RepoId, Product, RepoUrl, GiteeUrl) then
     begin
@@ -197,11 +341,22 @@ end;
 
 function DependencyAssetCount: Integer;
 begin
-  Result := Length(Z_DEPENDENCY_ASSETS);
+  if Length(GRuntimeAssets) > 0 then
+    Result := Length(GRuntimeAssets)
+  else
+    Result := Length(Z_DEPENDENCY_ASSETS);
 end;
 
 function DependencyAssetAt(Index: Integer): TZDependencyAsset;
 begin
+  if Length(GRuntimeAssets) > 0 then
+  begin
+    if (Index >= 0) and (Index < Length(GRuntimeAssets)) then
+      Result := GRuntimeAssets[Index]
+    else
+      FillChar(Result, SizeOf(Result), 0);
+    Exit;
+  end;
   if (Index >= Low(Z_DEPENDENCY_ASSETS)) and (Index <= High(Z_DEPENDENCY_ASSETS)) then
     Result := Z_DEPENDENCY_ASSETS[Index]
   else
@@ -213,12 +368,13 @@ var
   I: Integer;
 begin
   Result := False;
-  for I := Low(Z_DEPENDENCY_ASSETS) to High(Z_DEPENDENCY_ASSETS) do
-    if SameText(Z_DEPENDENCY_ASSETS[I].Id, Trim(Id)) then
-    begin
-      Spec := Z_DEPENDENCY_ASSETS[I];
+  for I := 0 to DependencyAssetCount - 1 do
+  begin
+    Spec := DependencyAssetAt(I);
+    if SameText(Spec.Id, Trim(Id)) then
       Exit(True);
-    end;
+  end;
+  FillChar(Spec, SizeOf(Spec), 0);
 end;
 
 function ResolveDependencyChannels(const Spec: TZDependencyAsset; const SiteBase: string): TZDownloadChannels;
@@ -503,8 +659,8 @@ begin
     Result := 0;
 end;
 
-function RequestText(const Verb, Url, JsonBody: string; TimeoutMs: Integer;
-  out Body, Err: string): Boolean;
+function RequestRaw(const Verb, Url, JsonBody: string; TimeoutMs: Integer;
+  out Body: RawByteString; out Err: string): Boolean;
 var
   Scheme, Host, Path, Tmp: string;
   Port: Word;
@@ -607,7 +763,8 @@ begin
         end;
         if Got = 0 then
           Break;
-        SetString(Tmp, PAnsiChar(@Buf[0]), Got);
+        SetLength(Tmp, Got);
+        Move(Buf[0], Tmp[1], Got);
         Body := Body + Tmp;
       until Got < SizeOf(Buf);
     until False;
@@ -623,13 +780,24 @@ begin
 end;
 
 function FetchTextUrl(const Url: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
+var
+  Raw: RawByteString;
 begin
-  Result := RequestText('GET', Url, '', TimeoutMs, Body, Err);
+  Result := RequestRaw('GET', Url, '', TimeoutMs, Raw, Err);
+  Body := string(Raw);
+end;
+
+function FetchBinaryUrl(const Url: string; TimeoutMs: Integer; out Data: RawByteString; out Err: string): Boolean;
+begin
+  Result := RequestRaw('GET', Url, '', TimeoutMs, Data, Err);
 end;
 
 function PostJsonUrl(const Url, JsonBody: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
+var
+  Raw: RawByteString;
 begin
-  Result := RequestText('POST', Url, JsonBody, TimeoutMs, Body, Err);
+  Result := RequestRaw('POST', Url, JsonBody, TimeoutMs, Raw, Err);
+  Body := string(Raw);
 end;
 
 {$ELSE}
@@ -637,6 +805,13 @@ end;
 function FetchTextUrl(const Url: string; TimeoutMs: Integer; out Body, Err: string): Boolean;
 begin
   Body := '';
+  Err := 'WinHTTP runtime sync is only available on Windows';
+  Result := False;
+end;
+
+function FetchBinaryUrl(const Url: string; TimeoutMs: Integer; out Data: RawByteString; out Err: string): Boolean;
+begin
+  Data := '';
   Err := 'WinHTTP runtime sync is only available on Windows';
   Result := False;
 end;
@@ -649,6 +824,11 @@ begin
 end;
 
 {$ENDIF}
+
+function RuntimeBootstrapPath: string;
+begin
+  Result := '/api/zstudio/bootstrap.json';
+end;
 
 function JoinEndpoint(const Base, Rel: string): string;
 var

@@ -1,8 +1,11 @@
 unit ZStudio.ImageViewer;
 
-{ Z-Studio 2.10 demo preview image viewer.
-  All visible controls are defined in zstudio.imageviewer.lfm; this unit only
-  binds the TImage/Picture data and navigation. }
+{ Z-Studio 2.11 demo preview image viewer.
+  Preview images are no longer embedded in the client: each TZDemoImage
+  carries an online URL (served by zpascal.net), which is fetched on demand
+  and cached on disk by ZStudio.Config.RuntimeImageBytes. All visible
+  controls are defined in zstudio.imageviewer.lfm; this unit only binds the
+  TImage/Picture data and navigation. }
 
 {$mode objfpc}{$H+}
 
@@ -10,7 +13,7 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, StdCtrls,
-  LCLType, ZStudio.Store, ZStudio.Theme;
+  LCLType, ZStudio.Store, ZStudio.Theme, ZStudio.Config;
 
 type
   TZImageViewerForm = class(TForm)
@@ -44,6 +47,7 @@ type
     procedure UpdateControls;
   public
     procedure ShowFor(const ATitle: string; AImages: TList; AIndex: Integer; AModal: Boolean = True);
+    function HasPicture: Boolean;
   end;
 
 implementation
@@ -92,7 +96,7 @@ begin
   if N <= 0 then
   begin
     LblViewerCounter.Caption := '0 / 0';
-    LblViewerCaption.Caption := '当前项目没有内置预览图。';
+    LblViewerCaption.Caption := '当前项目暂无可用的在线预览图。';
     BtnPrev.Enabled := False;
     BtnNext.Enabled := False;
     BtnSave.Enabled := False;
@@ -122,6 +126,8 @@ begin
   FIndex := AIndex;
   Img := TZDemoImage(FImages[FIndex]);
   ImagePreview.Picture.Graphic := nil;
+  if (Img <> nil) and (Length(Img.Data) = 0) and (Trim(Img.Url) <> '') then
+    Img.Data := RuntimeImageBytes(Img.Url);
   if (Img <> nil) and (Length(Img.Data) > 0) then
   begin
     MS := TMemoryStream.Create;
@@ -142,6 +148,12 @@ begin
   else
     LblViewerCaption.Caption := FTitle;
   UpdateControls;
+end;
+
+function TZImageViewerForm.HasPicture: Boolean;
+begin
+  Result := (ImagePreview <> nil) and (ImagePreview.Picture.Graphic <> nil) and
+    (not ImagePreview.Picture.Graphic.Empty);
 end;
 
 procedure TZImageViewerForm.ShowFor(const ATitle: string; AImages: TList; AIndex: Integer; AModal: Boolean);
@@ -208,8 +220,13 @@ begin
   if (FImages = nil) or (FIndex < 0) or (FIndex >= FImages.Count) then
     Exit;
   Img := TZDemoImage(FImages[FIndex]);
+  if (Img <> nil) and (Length(Img.Data) = 0) and (Trim(Img.Url) <> '') then
+    Img.Data := RuntimeImageBytes(Img.Url);
   if (Img = nil) or (Length(Img.Data) = 0) then
+  begin
+    MessageDlg('预览图尚未从网站加载成功，请检查网络后重试。', mtInformation, [mbOK], 0);
     Exit;
+  end;
   Dlg := TSaveDialog.Create(Self);
   try
     Dlg.Title := '保存预览图';
