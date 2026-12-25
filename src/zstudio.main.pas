@@ -355,6 +355,8 @@ begin
 end;
 
 function KindLabelImpl(const Kind: string): string; forward;
+function PickText(const A, B: string): string; forward;
+function CleanOneLine(const Value: string): string; forward;
 
 function ShortRepoName(const Value: string): string;
 var
@@ -396,7 +398,7 @@ begin
     Exit('');
   Result := KindLabelImpl(Item.Kind);
   R := SearchItemRepoName(Item);
-  if R <> '' then
+  if (R <> '') and (not SameText(R, CleanOneLine(Item.Title))) then
     Result := Result + ' · ' + R;
 end;
 
@@ -418,26 +420,110 @@ begin
   Result := Trim(Result);
 end;
 
+function EarliestPausePos(const S: string; IncludeList: Boolean): Integer;
+var
+  Best, Q: Integer;
+
+  procedure Consider(const D: string);
+  begin
+    Q := Pos(D, S);
+    if (Q > 0) and ((Best = 0) or (Q < Best)) then
+      Best := Q;
+  end;
+
+begin
+  Best := 0;
+  Consider('。');
+  Consider('：');
+  Consider('，');
+  Consider('；');
+  Consider('（');
+  Consider(';');
+  Consider(',');
+  Consider('(');
+  if IncludeList then
+    Consider('、');
+  Result := Best;
+end;
+
+function ShortenPurpose(const Raw, Title: string; MaxChars: Integer; CutFirst: Boolean): string;
+var
+  S, Head: string;
+  P: Integer;
+begin
+  Result := '';
+  S := CleanOneLine(Raw);
+  if S = '' then
+    Exit;
+  if CutFirst then
+  begin
+    P := EarliestPausePos(S, True);
+    if P > 1 then
+      S := Trim(Copy(S, 1, P - 1));
+  end
+  else if UTF8Length(S) > MaxChars then
+  begin
+    P := EarliestPausePos(S, True);
+    if P > 1 then
+      S := Trim(Copy(S, 1, P - 1));
+  end;
+  if UTF8Length(S) > MaxChars then
+  begin
+    Head := UTF8Copy(S, 1, MaxChars);
+    P := EarliestPausePos(Head, True);
+    if P > 6 then
+      S := Trim(Copy(Head, 1, P - 1))
+    else
+      S := Head + '…';
+  end;
+  if (Length(S) >= 3) and (Copy(S, Length(S) - 2, 3) = '。') then
+    Delete(S, Length(S) - 2, 3);
+  if SameText(S, CleanOneLine(Title)) then
+    S := '';
+  Result := S;
+end;
+
 function DisplayItemName(Item: TSearchItem): string;
 var
-  Sum: string;
+  P: Integer;
 begin
   Result := '';
   if Item = nil then
     Exit;
   Result := CleanOneLine(Item.Title);
-  Sum := CleanOneLine(Item.Summary);
-  if Sum <> '' then
+  if (Item.Kind = 'model') and (Result <> '') then
   begin
-    if UTF8Length(Sum) > 48 then
-      Sum := UTF8Copy(Sum, 1, 48) + '…';
-    if not SameText(Sum, Result) then
-    begin
-      if Result <> '' then
-        Result := Result + '（' + Sum + '）'
-      else
-        Result := Sum;
-    end;
+    P := Pos('/', Result);
+    if P > 0 then
+      Result := Copy(Result, P + 1, MaxInt);
+  end;
+end;
+
+function DisplayItemPurpose(Item: TSearchItem): string;
+var
+  S: string;
+begin
+  Result := '';
+  if Item = nil then
+    Exit;
+  if Item.Kind = 'demo' then
+    Exit
+  else if Item.Kind = 'repo' then
+    Result := ShortenPurpose(PickText(Item.Summary, Item.Subtitle), Item.Title, 30, True)
+  else if Item.Kind = 'model' then
+    Result := CleanOneLine(Item.Category)
+  else if Item.Kind = 'project' then
+    Result := ShortenPurpose(PickText(Item.Subtitle, Item.Summary), Item.Title, 30, False)
+  else if Item.Kind = 'knowledge' then
+  begin
+    S := ShortenPurpose(PickText(Item.Subtitle, Item.Summary), Item.Title, 30, False);
+    if (S <> '') and (Pos(S, CleanOneLine(Item.Title)) = 0) then
+      Result := S;
+  end
+  else if Item.Kind = 'update' then
+  begin
+    if Pos('发布', Item.Title) = 0 then
+      Result := ShortenPurpose(PickText(Item.Summary, Item.Subtitle), Item.Title, 30, True);
   end;
 end;
 
@@ -483,12 +569,12 @@ end;
 
 function KindLabelImpl(const Kind: string): string;
 begin
-  if Kind = 'demo' then Result := '演示 Demo'
-  else if Kind = 'repo' then Result := '开源仓库'
+  if Kind = 'demo' then Result := 'Demo'
+  else if Kind = 'repo' then Result := '仓库'
   else if Kind = 'model' then Result := '模型'
   else if Kind = 'knowledge' then Result := '知识'
-  else if Kind = 'project' then Result := '站点项目'
-  else if Kind = 'update' then Result := '运营动态'
+  else if Kind = 'project' then Result := '项目'
+  else if Kind = 'update' then Result := '动态'
   else Result := '条目';
 end;
 
@@ -731,7 +817,7 @@ begin
   FBusy := False;
   if PanelStartupSync <> nil then
     PanelStartupSync.Visible := False;
-  LblListHint.Caption := '深色加粗 = 已就绪；点“类型 / 仓库”打开 GitHub / Gitee；点击表头排序';
+  LblListHint.Caption := '深色加粗 = 已就绪 · 灰字 = 用途 · 点“类型 / 仓库”打开 GitHub / Gitee · 点表头排序';
   if Ok then
   begin
     FSmokeSyncOk := True;
@@ -843,7 +929,7 @@ end;
 function TZStudioMainForm.GridHeaderText(ACol: Integer): string;
 begin
   case ACol of
-    0: Result := '名称 / 项目';
+    0: Result := '名称 / 用途';
     1: Result := '类型 / 仓库';
     2: Result := '更新时间';
   else
@@ -972,13 +1058,14 @@ begin
 
   GridResults.ColCount := 3;
   GridResults.RowCount := 1;
-  GridResults.Cells[0, 0] := '名称 / 项目';
+  GridResults.Cells[0, 0] := '名称 / 用途';
   GridResults.Cells[1, 0] := '类型 / 仓库';
   GridResults.Cells[2, 0] := '更新时间';
-  GridResults.DefaultRowHeight := 32;
-  GridResults.ColWidths[0] := 318;
-  GridResults.ColWidths[1] := 182;
-  GridResults.ColWidths[2] := 140;
+  GridResults.DefaultRowHeight := 40;
+  GridResults.RowHeights[0] := 32;
+  GridResults.ColWidths[0] := 338;
+  GridResults.ColWidths[1] := 164;
+  GridResults.ColWidths[2] := 138;
   if MiMenuSource <> nil then
     MiMenuSource.Caption := '下载源：' + IfThen(FDownloadSource = 'gitee', 'Gitee', 'GitHub');
   if MiRepoGithub <> nil then
@@ -3273,10 +3360,10 @@ procedure TZStudioMainForm.GridResultsDrawCell(Sender: TObject; ACol, ARow: Inte
   Rect: TRect; State: TGridDrawState);
 var
   It: TSearchItem;
-  S: string;
+  S, Purpose: string;
   Ready, Selected: Boolean;
   Bg, Fg: TColor;
-  R2: TRect;
+  R2, RLine: TRect;
   W: UnicodeString;
   Flags: Cardinal;
 begin
@@ -3317,8 +3404,48 @@ begin
     Fg := GZPalette.Text;
   GridResults.Canvas.Brush.Color := Bg;
   GridResults.Canvas.FillRect(Rect);
+  GridResults.Canvas.Font.Color := Fg;
+  GridResults.Canvas.Font.Name := 'Microsoft YaHei UI';
+  if GridResults.Canvas.Font.Size < 10 then
+    GridResults.Canvas.Font.Size := 10;
+  if (Ready or Selected) then
+    GridResults.Canvas.Font.Style := [fsBold]
+  else
+    GridResults.Canvas.Font.Style := [];
+  if ACol = 0 then
+  begin
+    Purpose := DisplayItemPurpose(It);
+    W := UTF8Decode(DisplayItemName(It));
+    if Purpose <> '' then
+    begin
+      RLine := Rect;
+      InflateRect(RLine, -10, 0);
+      RLine.Top := Rect.Top + 3;
+      RLine.Bottom := Rect.Top + 22;
+      DrawTextW(GridResults.Canvas.Handle, PWideChar(W), Length(W), RLine,
+        DT_SINGLELINE or DT_VCENTER or DT_END_ELLIPSIS or DT_NOPREFIX or DT_LEFT);
+      GridResults.Canvas.Font.Size := 8;
+      GridResults.Canvas.Font.Style := [];
+      if not Selected then
+        GridResults.Canvas.Font.Color := GZPalette.Muted;
+      W := UTF8Decode(Purpose);
+      RLine := Rect;
+      InflateRect(RLine, -10, 0);
+      RLine.Top := Rect.Top + 21;
+      RLine.Bottom := Rect.Bottom - 2;
+      DrawTextW(GridResults.Canvas.Handle, PWideChar(W), Length(W), RLine,
+        DT_SINGLELINE or DT_VCENTER or DT_END_ELLIPSIS or DT_NOPREFIX or DT_LEFT);
+    end
+    else
+    begin
+      RLine := Rect;
+      InflateRect(RLine, -10, 0);
+      DrawTextW(GridResults.Canvas.Handle, PWideChar(W), Length(W), RLine,
+        DT_SINGLELINE or DT_VCENTER or DT_END_ELLIPSIS or DT_NOPREFIX or DT_LEFT);
+    end;
+    Exit;
+  end;
   case ACol of
-    0: S := DisplayItemName(It);
     1:
       begin
         S := SearchItemTypeRepoText(It);
@@ -3328,14 +3455,6 @@ begin
   else
     S := DisplayUpdatedAt(It.UpdatedAt);
   end;
-  GridResults.Canvas.Font.Color := Fg;
-  GridResults.Canvas.Font.Name := 'Microsoft YaHei UI';
-  if GridResults.Canvas.Font.Size < 10 then
-    GridResults.Canvas.Font.Size := 10;
-  if (Ready or Selected) then
-    GridResults.Canvas.Font.Style := [fsBold]
-  else
-    GridResults.Canvas.Font.Style := [];
   R2 := Rect;
   InflateRect(R2, -10, 0);
   W := UTF8Decode(S);
@@ -3799,7 +3918,11 @@ begin
               ItTmp := TSearchItem(FResults[FIdx]);
               if (not FSmokeRepoMenuOk) and FillRepoLinkMenu(ItTmp) then
                 FSmokeRepoMenuOk := MiRepoGithub.Enabled or MiRepoGitee.Enabled;
-              if (not FSmokeNameDescOk) and (Pos('（', DisplayItemName(ItTmp)) > 0) then
+              if (not FSmokeNameDescOk) and (DisplayItemPurpose(ItTmp) <> '') and
+                 (UTF8Length(DisplayItemPurpose(ItTmp)) <= 32) and
+                 (Pos('（', DisplayItemName(ItTmp)) = 0) and
+                 (Pos('演示', SearchItemTypeRepoText(ItTmp)) = 0) and
+                 (Pos('开源仓库', SearchItemTypeRepoText(ItTmp)) = 0) then
                 FSmokeNameDescOk := True;
               if not FSmokeUpdatedAtOk then
                 FSmokeUpdatedAtOk := Length(DisplayUpdatedAt(ItTmp.UpdatedAt)) >= 16;
@@ -3818,7 +3941,7 @@ begin
           if not FSmokeRepoMenuOk then
             SmokeFail('repository link popup menu has no link');
           if not FSmokeNameDescOk then
-            SmokeFail('name column does not show description');
+            SmokeFail('list text is not compact or purpose line missing');
           if not FSmokeUpdatedAtOk then
             SmokeFail('updated time does not include date and time');
           SmokeGo(3);
