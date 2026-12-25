@@ -1,6 +1,8 @@
 # Z-Studio CLI 命令体系（zstudio-cli）
 
-> 版本：2.10.0（构建日期 2026-12-25）
+> 版本：2.11.0（构建日期 2026-12-26）
+>
+> 2.11 起 CLI 不再依赖种子数据库：每个需要目录的命令先同步网站 bootstrap（`--offline` 用缓存），`--check` 的 `data_source` 说明本次来源，`curated_image_count` 表示在线截图索引条数。
 > 适用可执行文件：`bin/zstudio-cli.exe`
 > 对应源码：`src/zstudio-cli.lpr`（纯控制台入口）+ `src/zstudio.cli.pas`（与桌面版共享的命令实现）
 > 验收脚本：`python tools/verify_cli.py`
@@ -63,7 +65,7 @@ python tools/verify_cli.py
 
 ### 3.1 一次调用一个动作
 
-每次调用 `zstudio-cli.exe` 只指定一个主命令开关（例如 `--check`、`--list`、`--search`），其他都是公共或命令修饰选项。无参数运行会打印帮助并退出 0；`--help` / `-h` 打印同一份帮助；`--version` 打印 `Z-Studio CLI 2.10.0 (2026-12-25)`。
+每次调用 `zstudio-cli.exe` 只指定一个主命令开关（例如 `--check`、`--list`、`--search`），其他都是公共或命令修饰选项。无参数运行会打印帮助并退出 0；`--help` / `-h` 打印同一份帮助；`--version` 打印 `Z-Studio CLI 2.11.0 (2026-12-26)`。
 
 ### 3.2 输出为 JSON
 
@@ -110,7 +112,8 @@ python tools/verify_cli.py
 选项值既支持 `--key value`，也支持 `--key=value`（表格里用 `=` 展示）。未指定的路径/工具优先读 `%LOCALAPPDATA%\ZStudio\settings.ini`，再回退到自动探测。
 
 - `--db=<file>`：指定本机数据库路径；省略时用默认 `%LOCALAPPDATA%\ZStudio\zstudio.db`
-- `--seed-db=<file>`：指定种子库；默认随程序目录定位 `data/zstudio.db`
+- `--seed-db=<file>`：已废弃（2.11 起不再分发种子库，保留参数仅为兼容旧脚本）
+- `--offline`：离线模式，只用 `%LOCALAPPDATA%\ZStudio\runtime-cache.json` 缓存，不访问网络
 - `--reset-db`：用种子库重置本机数据库（配合 `--db` 可安全做隔离验收）
 - `--demo-root=<dir>`：覆盖本机 Demo 根目录
 - `--install-root=<dir>`：覆盖本机仓库下载/构建根目录
@@ -163,7 +166,7 @@ bin/zstudio-cli.exe --check --out=check.json
 
 检查数据库计数、Schema 版本（当前 Schema 5）、种子更新时间、站点项目/更新动态、Demo 内置预览图统计、本机工具发现情况（Python、CMake、C++ 编译器、MSBuild、Make、Ninja、pmmake、ModelScope、内嵌工具）。`ok:true` 退出 0，否则退出 1。
 
-主要输出字段：`ok`、`command`、`version`、`schema_version`、`seed_updated_at`、`repo_count`、`demo_count`、`model_count`、`knowledge_count`、`project_count`、`update_count`、`curated_demo_count`、`curated_image_count`、`environment`（`python_found`/`python_exe`/`pmmake_found`/`cmake_found`/`cpp_compiler_found`/`msbuild_found`/`managed_modelscope_found` 等）、`tools`（`tools_dir`/`git_bundled`/`curl_bundled`/`sevenzip_bundled`/`python_bundled`/`pmmake_bundled`/`download_source`/`bundle_model_example`）。
+主要输出字段：`ok`、`command`、`version`、`data_source`（network/cache）、`dataset_version`、`data_synced_at`、`schema_version`（6）、`seed_updated_at`、`image_count`、`demo_image_rows`、`runtime_download_packages`、`runtime_dependency_assets`、`runtime_data`、`repo_count`、`demo_count`、`model_count`、`knowledge_count`、`project_count`、`update_count`、`curated_demo_count`、`curated_image_count`、`environment`（`python_found`/`python_exe`/`pmmake_found`/`cmake_found`/`cpp_compiler_found`/`msbuild_found`/`managed_modelscope_found` 等）、`tools`（`tools_dir`/`git_bundled`/`curl_bundled`/`sevenzip_bundled`/`python_bundled`/`pmmake_bundled`/`download_source`/`bundle_model_example`）。
 
 #### `--check-env`
 
@@ -349,7 +352,7 @@ exe = Path("bin/zstudio-cli.exe")
 tmp = Path(tempfile.mkdtemp())
 p = subprocess.run(
     [str(exe), "--check", f"--db={tmp/'zstudio.db'}",
-     "--seed-db=data/zstudio.db", "--reset-db", f"--out={tmp/'check.json'}"],
+     "--reset-db", f"--out={tmp/'check.json'}"],
     capture_output=True, text=True, check=False,
 )
 data = json.loads(p.stdout)
@@ -377,7 +380,7 @@ bin/zstudio-cli.exe --integrate-project "<ReposDir>\Z-Opus" --project-name "MyAp
 - 本机默认目录：`%LOCALAPPDATA%\ZStudio\`，包含 `zstudio.db`、`settings.ini`、`tools\`、`deps\`、`models\`、`logs\`、`share\` 等。
 - 命令行显式覆盖（`--db`、`--demo-root`、`--install-root`、`--models-root`、`--knowledge-root`、`--tools-dir` 等）优先级最高；未指定时读取 `settings.ini`，再按程序目录/父目录探测。
 - 环境变量：`ZSTUDIO_PIP_MIRROR` 覆盖 PyPI 镜像偏好；`ZSTUDIO_PYTHON` 可指定 Python 解释器；`ZSTUDIO_TOOLS` 可覆盖内嵌工具目录（细节见 `src/zstudio.config.pas` 的路径解析）。
-- 公开种子库 `data/zstudio.db`（SQLite Schema 5，不提交 Git）随安装包/Release 分发；`--reset-db` 从种子重置本机库；`--seed-db` 用于指定种子来源。
+- 2.11 起不再分发种子库：所有命令首次打开数据库时都会从 `https://zpascal.net/api/zstudio/bootstrap.json` 同步运行数据（目录、在线截图 URL 索引、下载规则），并把整份 bundle 缓存为 `%LOCALAPPDATA%\ZStudio\runtime-cache.json`；`--reset-db` 删除本机库后重新联网同步；`--offline` 只用缓存。
 - 失败回退：仓库下载按 `--source` → 另一源 → ZIP 镜像；依赖下载按 `zpascal` → `github` → `gitee`；PyPI 镜像按测速顺序和失败自动切换。
 
 ## 8. 与桌面 GUI 的对应关系

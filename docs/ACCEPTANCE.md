@@ -1,6 +1,17 @@
-# Z-Studio 2.10 验收记录
+# Z-Studio 2.11 验收记录
 
 日期：2026-12-25
+
+## 2.11 网站数据驱动改造验收（2026-12-26）
+
+- **网站侧**：`zpascal.net/api/zstudio/bootstrap.json` 动态组装 schema=1 运行数据（每次请求现读 dataset/rules 并实时拼入站点 projects/updates），`/api/zstudio/status` 公网回读 repos=81, demos=935, models=120, knowledge=110, images=1588, demo_images=3808, download_packages=2, dependency_assets=23, projects=35, updates=60；全部 1588 张预览图已由网站 `/assets/zstudio/demo/<id>.<ext>` 提供（抽样 HEAD 全 200）；运维侧 `POST /forum/api/ops/zstudio` 支持 dataset / rules / image_batch 推送，仓库内 `tools/push_runtime_data.py` 可一键重推，`data/runtime_rules.json` 维护当前下载规则版本。
+- **构建**：`pmmake pmmake.pms --build --mode=Release --rebuild` 退出码 0；`bin/zstudio.exe` 3,862,528 字节、`bin/zstudio-cli.exe` 896,512 字节，版本 2.11.0（2026-12-26）。
+- **全新空库同步**：`zstudio-cli --check --db=<tmp> --reset-db` 首次运行即联网同步并返回 `ok=true, data_source=network, dataset_version=2026-12-26, schema_version=6, repo_count=81, demo_count=935, model_count=120, knowledge_count=110, image_count=1588, demo_image_rows=3808, curated_demo_count=6, project_count=35, update_count=60, runtime_download_packages=2, runtime_dependency_assets=23`；`--offline` 复用 `runtime-cache.json` 返回 `ok=true, data_source=cache`；`--sync-site` 全量重同步成功。
+- **CLI 验收**：`python tools/verify_cli.py` → `ALL PASS: zstudio-cli pure console acceptance`（含空库网站同步、离线缓存、`--deps` 23 项多渠道路由来自网站规则）。
+- **GUI 冒烟**：`zstudio.exe --smoke --db=<tmp> --reset-db --shot-dir=<tmp> --out=<tmp>`（PATH 含 pmmake）→ `ok=true, errors=[], data_source=website-bootstrap, runtime_sync_ok=true, runtime_source=network, dataset_version=2026-12-26, download_packages=2, dependency_assets=23, remote_image_count=1588, demo_gallery_ok=true, demo_gallery_count=3, image_viewer_ok=true, integrate_ok=true`；`docs/smoke211.json` 存档，`docs/screenshots/` 更新为 18 张 2.11 实机截图（主界面/深色界面预览图墙由在线 URL 加载，放大查看器实测 `Z-Chart Overview 1 / 4`）。
+- **安装包**：`tools/build_installer.ps1`（Inno Setup 6）产出 `dist/ZStudio-Setup-2.11.0.exe`，**47,669,581 字节**，SHA-256 `61601dc1de1d933497066b77b5b5e207a61070fe765139b0ba5d26b66fc6430b`（2.10 为 84,102,497 字节；移除 48 MB 种子库后显著缩小）；stage 与安装目录均无 `data/`；静默安装 `/VERYSILENT /DIR=<tmp> /TASKS=""` 退出码 0，五项内嵌工具 git/curl/7zip/python/pmmake 均为 true；安装版 `ZStudio.exe --check` 返回 `ok=true, version=2.11.0, data_source=network` 并同步得 81/935/120/110、1588 张在线截图。
+- **数据表变化**：Schema 6，新增 `remote_images(id, repo_id, caption, mime, width, height, bytes, kind, url)`、`remote_demo_images(demo_id, image_id, sort_order, caption)`、`runtime_rules(key, value)`；`TZDemoImage` 新增 `Url / Kind`；`TZStudioStore.ReplaceRuntimeBundle` 单事务替换目录与在线截图索引并重建 search_index，随后复用 `ReplaceSiteContent` 写入 bootstrap 实时下发的 projects/updates；`ZStudio.Online` 新增 `FetchBinaryUrl`、运行期规则表与 `ApplyRuntimeRulesJson`。
+- **说明**：`data/seed/*.json`、`tools/build_db.py`、`tools/build_demo_images.py` 保留为维护侧数据生成/上传输入（`tools/push_runtime_data.py` 读取），不再进入安装包；`assets/*.png` 仍随包作为界面图标与兜底素材。
 
 ## 2.10 Demo 内置预览图库与界面美化验收
 

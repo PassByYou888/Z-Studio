@@ -1,4 +1,4 @@
-# Z-Studio 2.10
+# Z-Studio 2.11
 
 > **Z 系开源项目导航**：本项目属于 Z 系开源生态。项目入口 [zpascal.net/zstudio.html](https://zpascal.net/zstudio.html) · 能力与下载总览 [zpascal.net](https://zpascal.net/) · 桌面工作台 [Z-Studio](https://zpascal.net/zstudio.html) · 开源主页 [GitHub @PassByYou888](https://github.com/PassByYou888) · 问题反馈 [Issues](https://github.com/PassByYou888/Z-Studio/issues)
 
@@ -9,12 +9,23 @@
 
 **一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 新增“一键传播”；2.6 升级为安装版桌面体验启动器：安装包内嵌 Git、curl、7-Zip、Python（含 venv、pip）与 pmmake，用户安装后即可使用；支持 GitHub / Gitee 下载源一键切换与失败自动回退、项目与配套模型组合下载、ModelScope 模型下载及多阶段任务进度卡；2.7 新增“项目接入”：把本机已下载或克隆的 Pascal 仓库通过 PascalMake 一键接入用户现有或新建的本地工程；2.8 新增“依赖库下载中心”：支持 LingoFuse 多平台/多环境动态库与 C/C++ 运行库按平台下载、任意 URL 多源回退下载，以及按项目隔离的 Python / PyTorch 独立环境一键部署；2.9 完成界面大改：放弃单 TForm 自绘，主窗口、设置、项目接入向导与依赖库中心全部改为标准 Lazarus/FPC `.lfm` 窗体设计文件与 `.pas` 代码成对实现，使用原生 LCL 控件、Windows 原生字体，浅色为默认主题并保留深色切换，人类可直接用 Lazarus 设计器打开编辑；2.10 把全部 Demo 的预览图编码进 SQLite 种子库（935 个 Demo、1588 张图片、3808 条图片关联，约 40.4 MB JPEG BLOB）并随安装包独立分发，点击任意 Demo 即可看到项目预览图墙并打开放大查看器；同时将界面基础字号降到约 9.75pt，统一按钮宽度与行高，修正文字截断、遮挡与深色主题预览图留边，继续采用 `.lfm` + `.pas` 成对实现与运行截图复验。MIT 许可证。**
 
+## 2.11 网站数据驱动（最新）
+
+2.11 把 Z-Studio 从「自带全部数据」改为「网站数据驱动」：
+
+- **不再随客户端分发目录与截图**：安装包与仓库产物不再携带 `data/zstudio.db`（2.10 为 48 MB 种子库 + 1588 张内嵌 JPEG BLOB）。仓库目录 81、Demo 935、模型 120、知识 110、在线预览图 1588 张 / 3808 条关联、站点项目 35、更新动态 60 全部由网站 `https://zpascal.net/api/zstudio/bootstrap.json` 在启动时下发。
+- **启动即同步**：主窗口 `FormCreate` 与 CLI 每个需要目录的命令，都会先通过 WinHTTP 拉取 bootstrap（`schema=1`，约 3 MB），在一个事务里替换本机 SQLite 的 repos / demos / models / knowledge / search_index，并写入 `remote_images` / `remote_demo_images` 两张**只有 URL、没有 BLOB** 的在线截图索引表与 `runtime_rules` 表；同步成功后把整份 bootstrap 缓存到 `%LOCALAPPDATA%\ZStudio\runtime-cache.json` 作为断网兜底，`--offline` 可强制只用缓存。全新空库必须联网完成首同步。
+- **截图在线化**：`TZDemoImage` 新增 `Url / Kind`，`GetDemoImages` 优先读 `remote_demo_images JOIN remote_images`；预览图墙与放大查看器通过 `ZStudio.Config.RuntimeImageBytes` 按需下载 `https://zpascal.net/assets/zstudio/demo/<id>.<ext>` 并写入磁盘缓存 `%LOCALAPPDATA%\ZStudio\image-cache\`。旧版 2.10 本地库中的 `images` / `demo_images` BLOB 仍可被读取兜底，但不再随包分发。
+- **运行期下载由网站决定**：`download_packages`（2 条：Z-Studio v2.11.0 → `ZStudio-Setup-2.11.0.exe`、Z-Chart v1.0.0）与 `dependency_assets`（23 条 LingoFuse / LingoFuse Tools / Z-Raster FFmpeg）不再写死，启动时由 bootstrap 的 `download_packages` / `dependency_assets` 覆盖 `ZStudio.Online` 的运行期规则表；源码里的 `Z_DOWNLOAD_PACKAGES` / `Z_DEPENDENCY_ASSETS` 仅在尚未载入任何规则时作离线兜底。仓库源码地址（`repos.url` / `demos.exe_rel` / `models.url`）、依赖下载与工程部署仍照旧使用。
+- **保持不变**：安装包内嵌的 Git、curl、7-Zip、Python 3.12（venv/pip）、pmmake 等自带包，一键运行自动化、项目接入向导、Python/PyTorch 隔离环境、依赖库下载中心、三渠道下载、一键传播全部保留。
+- **本版实测**（2026-12-26，全新空库 + 公网同步）：`zstudio-cli --check` → `ok=true, data_source=network, dataset_version=2026-12-26, schema_version=6, repos=81, demos=935, models=120, knowledge=110, images=1588, demo_image_rows=3808, projects=35, updates=60, runtime_download_packages=2, runtime_dependency_assets=23`；`--offline` 复用缓存通过；`zstudio.exe --smoke` → `ok=true, errors=[], demo_gallery_ok=true, image_viewer_ok=true, integrate_ok=true`, 18 张实机截图；安装包 `dist/ZStudio-Setup-2.11.0.exe` 为 47,669,581 字节（2.10 为 84,102,497 字节），SHA-256 `61601dc1de1d933497066b77b5b5e207a61070fe765139b0ba5d26b66fc6430b`，静默安装后安装目录不含 `data/`，安装版 `--check` 通过且五项内嵌工具齐全。
+
 ## 这个工具解决什么问题
 
 - Z 系项目、Demo、模型、知识条目与站点动态数量多、入口分散；Z-Studio 用自有 SQLite 数据库把它们收进一个可搜索、可筛选、可执行的本机入口。
 - 条目不再写死在界面里：种子库 `data/zstudio.db` 与种子 JSON `data/seed/` 是数据源，程序本身以数据库驱动；以后扩展主要维护数据体系。
 - 每个条目都有明确的下一步动作：Demo 可一键运行（本机找不到可执行文件时自动下载仓库、定位或构建），仓库可一键下载或构建，模型可调用 ModelScope CLI 下载，知识可阅读与复制正文，站点项目可打开项目页或仓库，更新动态可打开原文。
-- 三套一键下载通道（2026-12-24）：Demo、仓库与站点项目详情对已在 `Z_DOWNLOAD_PACKAGES` 登记的包显示“一键下载”胶囊，由同一资产名生成 zpascal.net 站内镜像、GitHub Releases、Gitee Releases 三条直链，点击后由浏览器直接开始下载；当前已登记 Z-Studio 安装器（`ZStudio-Setup-2.10.0.exe`）与 Z-Chart 快速包（`zchart-quickstart-win64-v1.0.0.zip`）。规范要求所有二进制/SDK 都必须三渠道同文件，Gitee 不可用时至少保留 zpascal.net + GitHub 两套，不展示单渠道直链；新增包须先三处上传并复核后再登记。
+- 三套一键下载通道（2026-12-24）：Demo、仓库与站点项目详情对已在 `Z_DOWNLOAD_PACKAGES` 登记的包显示“一键下载”胶囊，由同一资产名生成 zpascal.net 站内镜像、GitHub Releases、Gitee Releases 三条直链，点击后由浏览器直接开始下载；当前已登记 Z-Studio 安装器（`ZStudio-Setup-2.11.0.exe`）与 Z-Chart 快速包（`zchart-quickstart-win64-v1.0.0.zip`）。规范要求所有二进制/SDK 都必须三渠道同文件，Gitee 不可用时至少保留 zpascal.net + GitHub 两套，不展示单渠道直链；新增包须先三处上传并复核后再登记。
 - 全仓库 Release 硬规范（2026-12-24）：除 Python 仓库外，每个公开仓库都必须有自己的 Release 并提供可下载入口（demo、工具、依赖/SDK 分发包）；仓库内没有现成可执行物时，由 `tools/publish_release_bundles.py` 打包 `<slug>-sdk-<tag>.zip`（源码、示例、文档、构建文件与仓库内的预编译依赖，自动排除 `.git`/缓存/临时目录与超大第三方目录）并上传到该仓库自己的 Release。**Python 仓库豁免**：Python 包由 Z-Studio 通过国内 PyPI 镜像自动安装，已有 Release 资产保留。归档仓库若阻止创建 Release，可临时取消归档发布后再恢复；被平台封锁（如 DMCA 451）的仓库须记录证据并走 Gitee/主站替代入口。
 - 站点最新项目与更新动态已进入同一数据库与搜索索引；桌面端可通过 WinHTTP 在线同步，也可由维护脚本抓取后重建种子库。
 - 公开种子库只保存公开安全内容与相对路径；本机路径、任务日志与导入内容写入用户目录 `%LOCALAPPDATA%\ZStudio\`。
