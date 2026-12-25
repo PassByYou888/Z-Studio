@@ -1,6 +1,6 @@
 # Z-Studio 2.11
 
-> English version: [README_en.md](README_en.md) | 中文版：[README.md](README.md)
+> English version: [README_en.md](README_en.md) | Chinese version: [README.md](README.md)
 >
 > **Official website (sole main entry):** [https://zpascal.net](https://zpascal.net). The ModelScope `z-studio-lab` page is a secondary showcase shell; every link there opens the official site.
 
