@@ -566,7 +566,7 @@ object ZStudioMainForm: TZStudioMainForm
           Height = 18
           Anchors = [akLeft, akTop, akRight]
           AutoSize = False
-          Caption = '蓝色高亮 = 已就绪，可直接一键运行；灰色 = 需下载后运行'
+          Caption = '深色加粗 = 已就绪可运行；普通 = 待下载；点击表头可排序'
         end
       end
       object GridResults: TStringGrid
@@ -582,11 +582,49 @@ object ZStudioMainForm: TZStudioMainForm
         FixedCols = 0
         FixedRows = 1
         RowCount = 2
-        Options = [goFixedVertLine, goFixedHorzLine, goVertLine, goHorzLine, goColSizing, goRowSelect]
+        Options = [goColSizing, goRowSelect, goHeaderHotTracking, goHeaderPushedLook]
         TabOrder = 1
         OnClick = GridResultsClick
         OnDblClick = GridResultsDblClick
         OnDrawCell = GridResultsDrawCell
+        OnHeaderClick = GridResultsHeaderClick
+      end
+    end
+    object PanelStartupSync: TPanel
+      Left = 0
+      Top = 0
+      Width = 1340
+      Height = 742
+      Anchors = [akLeft, akTop, akRight, akBottom]
+      BevelOuter = bvNone
+      TabOrder = 3
+      Visible = False
+      object LblStartupTitle: TLabel
+        Left = 80
+        Top = 300
+        Width = 1180
+        Height = 34
+        Alignment = taCenter
+        Anchors = [akLeft, akTop, akRight]
+        AutoSize = False
+        Caption = '正在从网站读取数据…'
+        Font.Height = -24
+        Font.Name = 'Microsoft YaHei UI'
+        Font.Style = [fsBold]
+        ParentFont = False
+      end
+      object LblStartupSub: TLabel
+        Left = 80
+        Top = 342
+        Width = 1180
+        Height = 24
+        Alignment = taCenter
+        Anchors = [akLeft, akTop, akRight]
+        AutoSize = False
+        Caption = '正在下载最新目录、截图索引与下载规则，完成后自动进入。'
+        Font.Height = -14
+        Font.Name = 'Microsoft YaHei UI'
+        ParentFont = False
       end
     end
   end

@@ -25,6 +25,17 @@ uses
   ZStudio.SettingsForm, ZStudio.ProjectWizard, ZStudio.DepsForm, ZStudio.ImageViewer;
 
 type
+  TZStartupSyncThread = class(TThread)
+  public
+    Base, DbFile: string;
+    Offline: Boolean;
+    Success: Boolean;
+    Counts: TZStudioCounts;
+    DatasetVersion, SourceKind, ErrorText: string;
+    constructor Create(const ABase, ADbFile: string; AOffline: Boolean);
+    procedure Execute; override;
+  end;
+
   TZStudioMainForm = class(TForm)
     MainMenu: TMainMenu;
     MenuFile: TMenuItem;
@@ -88,6 +99,9 @@ type
     LblListTitle: TLabel;
     LblListHint: TLabel;
     GridResults: TStringGrid;
+    PanelStartupSync: TPanel;
+    LblStartupTitle: TLabel;
+    LblStartupSub: TLabel;
     TimerPoll: TTimer;
     TimerSmoke: TTimer;
     procedure FormCreate(Sender: TObject);
@@ -105,6 +119,7 @@ type
     procedure GridResultsKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure GridResultsDrawCell(Sender: TObject; ACol, ARow: Integer;
       Rect: TRect; State: TGridDrawState);
+    procedure GridResultsHeaderClick(Sender: TObject; IsColumn: Boolean; Index: Integer);
     procedure BtnDepsClick(Sender: TObject);
     procedure BtnWizardClick(Sender: TObject);
     procedure BtnShareClick(Sender: TObject);
@@ -162,6 +177,10 @@ type
 
     { worker / task center }
     FWorker: TZStudioWorker;
+    FSyncThread: TZStartupSyncThread;
+    FStartupSyncing, FStartupSyncStarted: Boolean;
+    FSortColumn: Integer;
+    FSortAscending: Boolean;
     FBusy: Boolean;
     FSharing: Boolean;
     FWorkerJobId: Integer;
@@ -200,9 +219,15 @@ type
     FSmokeGalleryOk, FSmokeViewerOk: Boolean;
     FSmokeRepoDir, FSmokeProjDir, FSmokeShareChecked: string;
     FSmokeTaskShotTaken: Boolean;
+    FSmokeStartupShotTaken: Boolean;
 
     procedure ApplyTheme;
     function SyncRuntimeNow(Quiet: Boolean): Boolean;
+    procedure StartStartupSync;
+    procedure FinishStartupSync;
+    function CompareSearchRows(A, B: TSearchItem): Integer;
+    procedure SortResults;
+    function GridHeaderText(ACol: Integer): string;
     procedure UpdateStatusText;
     function GalleryTile(Index: Integer): TImage;
     procedure ClearGallery;
@@ -289,6 +314,102 @@ implementation
 
 const
   ZSTUDIO_UI_VERSION = '2.11.0';
+
+{ TZStartupSyncThread }
+
+constructor TZStartupSyncThread.Create(const ABase, ADbFile: string; AOffline: Boolean);
+begin
+  inherited Create(True);
+  FreeOnTerminate := False;
+  Base := ABase;
+  DbFile := ADbFile;
+  Offline := AOffline;
+  Success := False;
+  DatasetVersion := '';
+  SourceKind := '';
+  ErrorText := '';
+  FillChar(Counts, SizeOf(Counts), 0);
+end;
+
+procedure TZStartupSyncThread.Execute;
+begin
+  Success := False;
+  DatasetVersion := '';
+  SourceKind := '';
+  ErrorText := '';
+  FillChar(Counts, SizeOf(Counts), 0);
+  try
+    Success := SyncRuntimeData(Base, DbFile, Offline, Counts, DatasetVersion, SourceKind, ErrorText);
+  except
+    on E: Exception do
+    begin
+      Success := False;
+      SourceKind := '';
+      ErrorText := E.Message;
+    end;
+  end;
+end;
+
+function KindLabelImpl(const Kind: string): string; forward;
+
+function ShortRepoName(const Value: string): string;
+var
+  T: string;
+  P: Integer;
+begin
+  T := Trim(Value);
+  while (Length(T) > 0) and ((T[Length(T)] = '/') or (T[Length(T)] = '\')) do
+    Delete(T, Length(T), 1);
+  if (Length(T) > 4) and SameText(Copy(T, Length(T) - 3, 4), '.git') then
+    SetLength(T, Length(T) - 4);
+  P := Length(T);
+  while (P > 0) and (T[P] <> '/') and (T[P] <> '\') do
+    Dec(P);
+  if P > 0 then
+    T := Copy(T, P + 1, MaxInt);
+  Result := Trim(T);
+end;
+
+function SearchItemRepoName(Item: TSearchItem): string;
+begin
+  Result := '';
+  if Item = nil then
+    Exit;
+  Result := ShortRepoName(Item.RepoId);
+  if Result = '' then
+    Result := ShortRepoName(Item.ProjectId);
+  if (Result = '') and (Item.Kind = 'repo') then
+    Result := ShortRepoName(Item.Id);
+  if (Result = '') and (Item.Kind = 'project') then
+    Result := ShortRepoName(Item.RepoUrl);
+end;
+
+function SearchItemTypeRepoText(Item: TSearchItem): string;
+var
+  R: string;
+begin
+  if Item = nil then
+    Exit('');
+  Result := KindLabelImpl(Item.Kind);
+  R := SearchItemRepoName(Item);
+  if R <> '' then
+    Result := Result + ' · ' + R;
+end;
+
+function DisplayUpdatedAt(const Value: string): string;
+var
+  T: string;
+begin
+  T := Trim(Value);
+  if T = '' then
+    Exit('—');
+  T := StringReplace(T, 'T', ' ', [rfReplaceAll]);
+  if Length(T) >= 16 then
+    T := Copy(T, 1, 16)
+  else if Length(T) > 10 then
+    T := Copy(T, 1, 10);
+  Result := T;
+end;
 
 function KindCodeForIndexImpl(Idx: Integer): string;
 begin
@@ -423,6 +544,12 @@ begin
   PanelGallery.Color := GZPalette.SurfaceAlt;
   PanelActions.Color := GZPalette.Bg;
   PanelTask.Color := GZPalette.SurfaceAlt;
+  if PanelStartupSync <> nil then
+  begin
+    PanelStartupSync.Color := GZPalette.Bg;
+    LblStartupTitle.Font.Color := GZPalette.Text;
+    LblStartupSub.Font.Color := GZPalette.Muted;
+  end;
   StyleStatusBar(StatusBar);
 
   LblBrand.Font.Color := GZPalette.Text;
@@ -509,6 +636,182 @@ begin
   end;
 end;
 
+procedure TZStudioMainForm.StartStartupSync;
+var
+  Base: string;
+begin
+  if FStartupSyncStarted or FStartupSyncing then
+    Exit;
+  FStartupSyncStarted := True;
+  if (FStore = nil) or (Trim(FDbFile) = '') then
+    Exit;
+  Base := Trim(GOptions.SiteBase);
+  if Base = '' then
+    Base := DefaultSiteBase;
+  FStartupSyncing := True;
+  FBusy := True;
+  FLastActivity := '正在从网站读取数据…';
+  if PanelStartupSync <> nil then
+  begin
+    PanelStartupSync.Color := GZPalette.Bg;
+    if PanelContent <> nil then
+      PanelStartupSync.SetBounds(0, 0, PanelContent.ClientWidth, PanelContent.ClientHeight);
+    PanelStartupSync.Visible := True;
+    PanelStartupSync.BringToFront;
+  end;
+  LblListHint.Caption := '正在从网站读取数据…';
+  UpdateStatusText;
+  UpdateButtons;
+  FSyncThread := TZStartupSyncThread.Create(Base, FDbFile, GOptions.Offline);
+  TimerPoll.Enabled := True;
+  FSyncThread.Start;
+end;
+
+procedure TZStudioMainForm.FinishStartupSync;
+var
+  Ok, Found: Boolean;
+  Src, Err, Ver, KeepKind, KeepId: string;
+  C: TZStudioCounts;
+begin
+  if FSyncThread = nil then
+    Exit;
+  FSyncThread.WaitFor;
+  Ok := FSyncThread.Success;
+  Src := FSyncThread.SourceKind;
+  Ver := FSyncThread.DatasetVersion;
+  Err := FSyncThread.ErrorText;
+  FreeAndNil(FSyncThread);
+  FStartupSyncing := False;
+  FBusy := False;
+  if PanelStartupSync <> nil then
+    PanelStartupSync.Visible := False;
+  LblListHint.Caption := '深色加粗 = 已就绪可运行；普通 = 待下载；点击表头可排序';
+  if Ok then
+  begin
+    FSmokeSyncOk := True;
+    FSmokeRuntimeSource := Src;
+    FSmokeDatasetVersion := Ver;
+    if Src = 'cache' then
+      FLastActivity := '已载入网站运行数据 ' + Ver + '（离线缓存）'
+    else
+      FLastActivity := '已从网站同步运行数据 ' + Ver;
+  end
+  else
+  begin
+    FSmokeSyncOk := False;
+    FSmokeRuntimeSource := '';
+    FLastActivity := '网站运行数据同步失败：' + Err;
+    try
+      FStore.LoadCounts(C);
+    except
+      FillChar(C, SizeOf(C), 0);
+    end;
+    if C.Repos > 0 then
+      FLastActivity := '网站同步失败，沿用本机已有运行数据：' + Err
+    else if FSmokeMode then
+      FSmokeErrors.Add('runtime sync failed: ' + Err);
+  end;
+  RebuildCategories(KindCodeForIndex(FKindIndex));
+  RefreshStats;
+  KeepKind := '';
+  KeepId := '';
+  if FSelected <> nil then
+  begin
+    KeepKind := FSelected.Kind;
+    KeepId := FSelected.Id;
+  end;
+  ApplySearch;
+  if (KeepKind <> '') and (KeepId <> '') then
+  begin
+    SelectByKindId(KeepKind, KeepId, Found);
+    if Found then
+      ShowSelected;
+  end;
+  UpdateButtons;
+  UpdateStatusText;
+end;
+
+function TZStudioMainForm.CompareSearchRows(A, B: TSearchItem): Integer;
+var
+  SA, SB: string;
+  EmptyA, EmptyB: Boolean;
+begin
+  if (A = nil) or (B = nil) then
+    Exit(0);
+  case FSortColumn of
+    0:
+      begin
+        SA := A.Title;
+        SB := B.Title;
+      end;
+    1:
+      begin
+        SA := SearchItemTypeRepoText(A);
+        SB := SearchItemTypeRepoText(B);
+      end;
+  else
+    begin
+      SA := Trim(A.UpdatedAt);
+      SB := Trim(B.UpdatedAt);
+    end;
+  end;
+  if FSortColumn = 2 then
+  begin
+    EmptyA := SA = '';
+    EmptyB := SB = '';
+    if EmptyA and (not EmptyB) then
+      Exit(1);
+    if EmptyB and (not EmptyA) then
+      Exit(-1);
+  end;
+  Result := AnsiCompareText(SA, SB);
+  if Result = 0 then
+    Result := AnsiCompareText(A.Title, B.Title);
+  if not FSortAscending then
+    Result := -Result;
+end;
+
+procedure TZStudioMainForm.SortResults;
+var
+  I, J: Integer;
+  Cur, Prev: TSearchItem;
+begin
+  if (FResults = nil) or (FResults.Count < 2) then
+    Exit;
+  for I := 1 to FResults.Count - 1 do
+  begin
+    Cur := TSearchItem(FResults[I]);
+    J := I - 1;
+    while J >= 0 do
+    begin
+      Prev := TSearchItem(FResults[J]);
+      if CompareSearchRows(Prev, Cur) <= 0 then
+        Break;
+      FResults[J + 1] := Prev;
+      Dec(J);
+    end;
+    FResults[J + 1] := Cur;
+  end;
+end;
+
+function TZStudioMainForm.GridHeaderText(ACol: Integer): string;
+begin
+  case ACol of
+    0: Result := '名称 / 项目';
+    1: Result := '类型 / 仓库';
+    2: Result := '更新时间';
+  else
+    Result := '';
+  end;
+  if ACol = FSortColumn then
+  begin
+    if FSortAscending then
+      Result := Result + ' ▲'
+    else
+      Result := Result + ' ▼';
+  end;
+end;
+
 procedure TZStudioMainForm.UpdateStatusText;
 var
   S: string;
@@ -545,6 +848,11 @@ begin
   FSharing := False;
   FWorker := nil;
   FWorkerJobId := 0;
+  FSyncThread := nil;
+  FStartupSyncing := False;
+  FStartupSyncStarted := False;
+  FSortColumn := 0;
+  FSortAscending := True;
   FDepsLastTab := 0;
   FLastActivity := '就绪';
   FSettingsForm := nil;
@@ -593,6 +901,7 @@ begin
   FSmokeProjDir := '';
   FSmokeShareChecked := '';
   FSmokeTaskShotTaken := False;
+  FSmokeStartupShotTaken := False;
   FSmokeSyncOk := False;
   FSmokeRuntimeSource := '';
   FSmokeDatasetVersion := '';
@@ -612,12 +921,12 @@ begin
   GridResults.ColCount := 3;
   GridResults.RowCount := 1;
   GridResults.Cells[0, 0] := '名称 / 项目';
-  GridResults.Cells[1, 0] := '类型';
-  GridResults.Cells[2, 0] := '本机状态';
-  GridResults.DefaultRowHeight := 30;
-  GridResults.ColWidths[0] := 322;
-  GridResults.ColWidths[1] := 104;
-  GridResults.ColWidths[2] := 126;
+  GridResults.Cells[1, 0] := '类型 / 仓库';
+  GridResults.Cells[2, 0] := '更新时间';
+  GridResults.DefaultRowHeight := 32;
+  GridResults.ColWidths[0] := 290;
+  GridResults.ColWidths[1] := 210;
+  GridResults.ColWidths[2] := 140;
   ComboKind.ItemIndex := 0;
   ComboCategory.Items.Clear;
   ComboCategory.Items.Add('全部分类');
@@ -629,7 +938,6 @@ begin
     FDbFile := EnsureDatabase(GOptions);
     FStore := TZStudioStore.Create(FDbFile);
     FPaths := ResolvePaths(GOptions);
-    SyncRuntimeNow(True);
     if Trim(FPaths.KnowledgeRoot) <> '' then
       FStore.ImportKnowledgeDir(FPaths.KnowledgeRoot, Imported, Skipped, Err);
   except
@@ -652,16 +960,15 @@ procedure TZStudioMainForm.FormShow(Sender: TObject);
 begin
   ApplyTheme;
   LayoutDetail;
+  if FSmokeMode then
+    SetBounds(30, 24, 1340, 880);
   if FStore <> nil then
   begin
     RefreshStats;
-    ApplySearch;
+    StartStartupSync;
   end;
   if FSmokeMode then
-  begin
-    SetBounds(30, 24, 1340, 880);
     StartSmoke;
-  end;
 end;
 
 procedure TZStudioMainForm.FormDestroy(Sender: TObject);
@@ -676,6 +983,14 @@ begin
     except
     end;
     FreeAndNil(FWorker);
+  end;
+  if FSyncThread <> nil then
+  begin
+    try
+      FSyncThread.WaitFor;
+    except
+    end;
+    FreeAndNil(FSyncThread);
   end;
   FreeAndNil(FSelected);
   if FViewer <> nil then
@@ -849,16 +1164,19 @@ begin
     GridResults.RowCount := 1;
     FSelectedIndex := -1;
     ShowEmptyDetail;
+    GridResults.Invalidate;
     Exit;
   end;
+  SortResults;
   GridResults.RowCount := Max(1, FResults.Count + 1);
   for I := 0 to FResults.Count - 1 do
   begin
     It := TSearchItem(FResults[I]);
     GridResults.Cells[0, I + 1] := It.Title;
-    GridResults.Cells[1, I + 1] := KindLabel(It.Kind);
-    GridResults.Cells[2, I + 1] := LocalHintFor(It);
+    GridResults.Cells[1, I + 1] := SearchItemTypeRepoText(It);
+    GridResults.Cells[2, I + 1] := DisplayUpdatedAt(It.UpdatedAt);
   end;
+  GridResults.Invalidate;
   if FResults.Count > 0 then
   begin
     FSelectedIndex := 0;
@@ -1085,6 +1403,8 @@ begin
     LayoutGallery;
   if MemoDetail <> nil then
     LayoutDetail;
+  if (PanelStartupSync <> nil) and PanelStartupSync.Visible and (PanelContent <> nil) then
+    PanelStartupSync.SetBounds(0, 0, PanelContent.ClientWidth, PanelContent.ClientHeight);
 end;
 
 procedure TZStudioMainForm.GalleryImageClick(Sender: TObject);
@@ -2269,6 +2589,16 @@ var
   InstRate: Double;
   Last: string;
 begin
+  if FSyncThread <> nil then
+  begin
+    if FSyncThread.Finished then
+    begin
+      FinishStartupSync;
+      if FWorker = nil then
+        TimerPoll.Enabled := False;
+    end;
+    Exit;
+  end;
   if FWorker = nil then
   begin
     TimerPoll.Enabled := False;
@@ -2931,15 +3261,15 @@ begin
   begin
     GridResults.Canvas.Brush.Color := GZPalette.SurfaceAlt;
     GridResults.Canvas.FillRect(Rect);
-    GridResults.Canvas.Pen.Color := GZPalette.Border;
-    GridResults.Canvas.Rectangle(Rect);
-    GridResults.Canvas.Font.Color := GZPalette.Muted;
+    if ACol = FSortColumn then
+      GridResults.Canvas.Font.Color := GZPalette.Accent
+    else
+      GridResults.Canvas.Font.Color := GZPalette.Text;
+    GridResults.Canvas.Font.Name := 'Microsoft YaHei UI';
     GridResults.Canvas.Font.Style := [fsBold];
-    if ACol = 0 then S := '名称 / 项目'
-    else if ACol = 1 then S := '类型'
-    else S := '本机状态';
+    S := GridHeaderText(ACol);
     R2 := Rect;
-    InflateRect(R2, -8, 0);
+    InflateRect(R2, -10, 0);
     W := UTF8Decode(S);
     DrawTextW(GridResults.Canvas.Handle, PWideChar(W), Length(W), R2,
       DT_SINGLELINE or DT_VCENTER or DT_END_ELLIPSIS or DT_NOPREFIX or DT_LEFT);
@@ -2951,44 +3281,80 @@ begin
   if It = nil then
     Exit;
   Selected := (ARow = GridResults.Row);
-  Ready := ItemReadyCached(It);
+  Ready := (It.Kind = 'demo') and ItemReadyCached(It);
   if Selected then
     Bg := GZPalette.SelectionBg
-  else if ((It.Kind = 'demo') or (It.Kind = 'repo') or (It.Kind = 'model')) and Ready then
-    Bg := GZPalette.RowReadyBg
-  else if ((It.Kind = 'demo') or (It.Kind = 'repo') or (It.Kind = 'model')) and (not Ready) then
-    Bg := GZPalette.RowDimBg
+  else if Odd(ARow - 1) then
+    Bg := GZPalette.SurfaceAlt
   else
     Bg := GZPalette.Surface;
-  if ((It.Kind = 'demo') or (It.Kind = 'repo') or (It.Kind = 'model')) and (not Ready) and (not Selected) then
-    Fg := GZPalette.RowDimText
-  else if Ready and (It.Kind = 'demo') and (not Selected) then
-    Fg := GZPalette.RowReadyText
+  if (It.Kind = 'demo') and (not Ready) and (not Selected) then
+    Fg := GZPalette.Muted
   else
     Fg := GZPalette.Text;
   GridResults.Canvas.Brush.Color := Bg;
   GridResults.Canvas.FillRect(Rect);
-  GridResults.Canvas.Pen.Color := GZPalette.GridLine;
-  GridResults.Canvas.Rectangle(Rect);
   case ACol of
     0: S := It.Title;
-    1: S := KindLabel(It.Kind);
+    1: S := SearchItemTypeRepoText(It);
   else
-    S := LocalHintFor(It);
+    S := DisplayUpdatedAt(It.UpdatedAt);
   end;
   GridResults.Canvas.Font.Color := Fg;
   GridResults.Canvas.Font.Name := 'Microsoft YaHei UI';
   if GridResults.Canvas.Font.Size < 10 then
     GridResults.Canvas.Font.Size := 10;
-  if Selected or Ready then
+  if (Ready or Selected) then
     GridResults.Canvas.Font.Style := [fsBold]
   else
     GridResults.Canvas.Font.Style := [];
   R2 := Rect;
-  InflateRect(R2, -8, 0);
+  InflateRect(R2, -10, 0);
   W := UTF8Decode(S);
   Flags := DT_SINGLELINE or DT_VCENTER or DT_END_ELLIPSIS or DT_NOPREFIX or DT_LEFT;
   DrawTextW(GridResults.Canvas.Handle, PWideChar(W), Length(W), R2, Flags);
+end;
+
+procedure TZStudioMainForm.GridResultsHeaderClick(Sender: TObject; IsColumn: Boolean; Index: Integer);
+var
+  I, J: Integer;
+  It: TSearchItem;
+begin
+  if (not IsColumn) or (Index < 0) or (Index > 2) then
+    Exit;
+  if FBusy or FLoading or FUpdatingFilters or (FResults = nil) then
+    Exit;
+  if Index = FSortColumn then
+    FSortAscending := not FSortAscending
+  else
+  begin
+    FSortColumn := Index;
+    FSortAscending := True;
+  end;
+  SortResults;
+  GridResults.BeginUpdate;
+  try
+    GridResults.RowCount := Max(1, FResults.Count + 1);
+    for I := 0 to FResults.Count - 1 do
+    begin
+      It := TSearchItem(FResults[I]);
+      GridResults.Cells[0, I + 1] := It.Title;
+      GridResults.Cells[1, I + 1] := SearchItemTypeRepoText(It);
+      GridResults.Cells[2, I + 1] := DisplayUpdatedAt(It.UpdatedAt);
+    end;
+    if FSelected <> nil then
+    begin
+      J := FResults.IndexOf(FSelected);
+      if J >= 0 then
+      begin
+        FSelectedIndex := J;
+        GridResults.Row := J + 1;
+      end;
+    end;
+  finally
+    GridResults.EndUpdate;
+  end;
+  GridResults.Invalidate;
 end;
 
 procedure TZStudioMainForm.BtnDepsClick(Sender: TObject);
@@ -3233,6 +3599,16 @@ begin
   try
     case FSmokeStep of
       0:
+        if FStartupSyncing then
+        begin
+          if (not FSmokeStartupShotTaken) and (Trim(FSmokeShotDir) <> '') then
+          begin
+            FSmokeStartupShotTaken := True;
+            CaptureWindowToFile(Handle,
+              IncludeTrailingPathDelimiter(FSmokeShotDir) + 'zstudio_startup_sync.png');
+          end;
+        end
+        else
         begin
           SettleUI(250);
           if FStore = nil then

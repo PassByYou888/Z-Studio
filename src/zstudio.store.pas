@@ -60,6 +60,7 @@ type
     RepoLabel: string;
     PushedAt: string;
     SiteUpdatedAt: string;
+    UpdatedAt: string;
     LatestRelease: string;
     LatestReleaseAt: string;
     LatestReleaseUrl: string;
@@ -456,6 +457,7 @@ begin
   Item.Url := Q.ColText(9);
   Item.ExeName := Q.ColText(10);
   Item.ExeRel := Q.ColText(11);
+  Item.UpdatedAt := Q.ColText(12);
 end;
 
 function TZStudioStore.Search(const Query, Kind, Category: string; Limit: Integer; out Total: Integer): TList;
@@ -491,7 +493,15 @@ begin
       'WHEN ''update'' THEN COALESCE((SELECT date FROM site_updates u WHERE u.id=s.entity_id),'''') ' +
       'ELSE COALESCE(ls.status,'''') END, ' +
       'COALESCE(s.url,''''), ' +
-      'COALESCE(d.exe_name,''''), COALESCE(d.exe_rel,'''') ' +
+      'COALESCE(d.exe_name,''''), COALESCE(d.exe_rel,''''), ' +
+      'COALESCE(CASE s.kind ' +
+      'WHEN ''repo'' THEN (SELECT r.updated_at FROM repos r WHERE r.id=s.entity_id) ' +
+      'WHEN ''demo'' THEN COALESCE(NULLIF(d.updated_at,''''),(SELECT r.updated_at FROM repos r WHERE r.id=s.repo_id)) ' +
+      'WHEN ''model'' THEN COALESCE(NULLIF((SELECT m.updated_at FROM models m WHERE m.id=s.entity_id),''''),(SELECT r.updated_at FROM repos r WHERE r.id=s.repo_id)) ' +
+      'WHEN ''knowledge'' THEN (SELECT k.updated_at FROM knowledge k WHERE k.slug=s.entity_id) ' +
+      'WHEN ''project'' THEN (SELECT p.updated_at FROM site_projects p WHERE p.id=s.entity_id) ' +
+      'WHEN ''update'' THEN (SELECT u.date FROM site_updates u WHERE u.id=s.entity_id) ' +
+      'ELSE '''' END,'''') ' +
       'FROM search_index s ' +
       'LEFT JOIN local_state ls ON ls.entity_type=s.kind AND ls.entity_id=s.entity_id ' +
       'LEFT JOIN demos d ON s.kind=''demo'' AND d.id=s.entity_id' +
@@ -563,6 +573,7 @@ begin
           Result.PushedAt := Q.ColText(15);
           Result.PushedDaysAgo := Q.ColInt(16);
           Result.SiteUpdatedAt := Q.ColText(17);
+          Result.UpdatedAt := Q.ColText(17);
           Result.Language := Q.ColText(19);
           Result.License := Q.ColText(20);
           Result.Topics := Q.ColText(21);
@@ -587,6 +598,7 @@ begin
           Result.Kind := 'update';
           Result.Id := Q.ColText(0);
           Result.EventDate := Q.ColText(1);
+          Result.UpdatedAt := Q.ColText(1);
           Result.EventTag := Q.ColText(2);
           Result.Title := Q.ColText(3);
           Result.Summary := Q.ColText(4);
@@ -607,7 +619,8 @@ begin
         'SELECT d.id,d.repo_id,d.name,d.product,d.category,d.summary,d.problem,d.scenarios,' +
         'd.input_output,d.dependencies,d.requires_local_service,d.exe_name,d.exe_rel,d.local_dir_hint,' +
         'd.image,d.status,d.click_path,d.build_hint,d.featured,COALESCE(r.url,''''),COALESCE(r.gitee_url,''''),' +
-        'COALESCE(r.language,''''),COALESCE(r.license,''''),COALESCE(ls.status,''''),COALESCE(r.gitee_url,'''') ' +
+        'COALESCE(r.language,''''),COALESCE(r.license,''''),COALESCE(ls.status,''''),COALESCE(r.gitee_url,''''),' +
+        'COALESCE(NULLIF(d.updated_at,''''),COALESCE(r.updated_at,'''')) ' +
         'FROM demos d LEFT JOIN repos r ON r.id=d.repo_id ' +
         'LEFT JOIN local_state ls ON ls.entity_type=''demo'' AND ls.entity_id=d.id WHERE d.id=?');
       try
@@ -642,6 +655,7 @@ begin
           Result.License := Q.ColText(22);
           Result.LocalStatus := Q.ColText(23);
           Result.GiteeUrl := Q.ColText(24);
+          Result.UpdatedAt := Q.ColText(25);
         end;
       finally
         Q.Free;
@@ -672,6 +686,7 @@ begin
           Result.License := Q.ColText(7);
           Result.SizeMb := StrToFloatDef(Q.ColText(8), 0);
           Result.Status := Q.ColText(9);
+          Result.UpdatedAt := Q.ColText(9);
           Result.HasCode := Q.ColInt(10) <> 0;
           Result.Archived := Q.ColInt(13) <> 0;
           Result.CodeLines := Q.ColInt(11);
@@ -693,7 +708,8 @@ begin
     begin
       Q := FDb.Query(
         'SELECT m.id,m.owner,m.name,m.url,m.visibility,m.task,m.project_id,m.downloads,m.likes,' +
-        'm.license,m.summary,COALESCE(r.url,''''),COALESCE(ls.status,'''') ' +
+        'm.license,m.summary,COALESCE(r.url,''''),COALESCE(ls.status,''''),' +
+        'COALESCE(NULLIF(m.updated_at,''''),COALESCE(r.updated_at,'''')) ' +
         'FROM models m LEFT JOIN repos r ON r.id=m.project_id ' +
         'LEFT JOIN local_state ls ON ls.entity_type=''model'' AND ls.entity_id=m.id WHERE m.id=?');
       try
@@ -716,6 +732,7 @@ begin
           Result.GiteeUrl := '';
           Result.Subtitle := Result.Task + ' · ' + Result.Visibility + ' · ' + Result.License;
           Result.LocalStatus := Q.ColText(12);
+          Result.UpdatedAt := Q.ColText(13);
           Result.RepoId := Result.ProjectId;
         end;
       finally
@@ -742,6 +759,7 @@ begin
           Result.Subtitle := Result.Category;
           Result.Body := Q.ColText(6);
           Result.LocalDirHint := Q.ColText(7);
+          Result.UpdatedAt := Q.ColText(7);
           Result.Featured := Q.ColInt(8);
         end;
       finally
