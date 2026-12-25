@@ -8,6 +8,7 @@
 - 主窗口标题更新为「Z-Studio 2.11 · Z 系本地体验启动器」，副标题为「Z 系开源项目本地体验启动器 · 2.11.0 · 网站驱动运行数据 · 在线 Demo 预览图库」。
 - Demo 预览图墙（最多 6 张、3 列、末行居中）与 `TZImageViewerForm` 不再读取内嵌 BLOB：改为按 `remote_demo_images` 顺序取在线 URL，经 `RuntimeImageBytes` 下载并写入本机 `image-cache` 后绑定到 `TImage`；查看器空状态文案改为「当前项目暂无可用的在线预览图。」，保存按钮在未加载时先在线取图。
 - 实机截图见 `docs/screenshots/`（18 张 2.11 截图）：主界面与深色界面展示从 zpascal.net 在线加载的 3 张 TTS-LF 预览图，`zstudio_image_viewer.png` 展示在线加载的 Z-Chart Overview 放大图（`1 / 4`）。
+- 应用图标（2.11 安装包修订）：紫蓝渐变圆角方形徽章 + 白色粗体几何 Z + 青色节点网络。`assets/icons/zstudio.ico` 含 16/20/24/32/40/48/64/128/256 px 九种尺寸，均为 32bpp 未压缩 DIB（兼容 LCL `TIcon` 解析，避免 PNG 条目在非 256 尺寸触发 “unknown compression” 弹窗）；`src/zstudio.rc` 以 `MAINICON ICON "../assets/icons/zstudio.ico"` 编译成 `src/zstudio.res`，`src/zstudio.lpr` 通过 `{$R *.res}` 链接，LCL `Application.Initialize` 自动读取 `RT_GROUP_ICON` 作为 `Application.Icon`；安装器 `SetupIconFile` 与开始菜单/桌面快捷方式 `IconFilename` 均指向 `{app}\assets\icons\zstudio.ico`。
 
 ## 本版改动结论
 

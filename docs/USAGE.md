@@ -6,7 +6,7 @@
 - **截图**：Demo 预览图墙与放大查看器直接访问网站 `https://zpascal.net/assets/zstudio/demo/<id>.<ext>`，本机缓存位于 `%LOCALAPPDATA%\ZStudio\image-cache\`；客户端不再内嵌任何预览图。
 - **下载什么由网站决定**：依赖库下载中心 23 项资产、三渠道下载登记（Z-Studio / Z-Chart）全部来自网站下发的规则；仓库与 Demo 的源码地址、可执行文件名、配套模型同样来自网站目录。
 - **离线**：命令行加 `--offline` 只用缓存；全新机器首次启动需要联网。
-- **安装包**：`dist/ZStudio-Setup-2.11.0.exe`（47,669,581 字节，SHA-256 `61601dc1de1d933497066b77b5b5e207a61070fe765139b0ba5d26b66fc6430b`），安装后目录为 `ZStudio.exe`、`assets/` 与 `tools/`（Git / curl / 7-Zip / Python 3.12 / pmmake），**不含** `data/zstudio.db`。
+- **安装包**：`dist/ZStudio-Setup-2.11.0.exe`（48,192,311 字节，SHA-256 `c5215043fb3f199e4ea09f456613f29fcf309783ffc672627588b7a1169f5f44`），安装后目录为 `ZStudio.exe`、`assets/` 与 `tools/`（Git / curl / 7-Zip / Python 3.12 / pmmake），**不含** `data/zstudio.db`。
 
 ## 定位
 
@@ -17,7 +17,7 @@ Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使
 Demo、仓库与站点项目详情页在命中已配置下载包时，会在正文顶部显示三枚“一键下载”按钮，点击即由默认浏览器打开对应直链开始下载。当前 `Z_DOWNLOAD_PACKAGES` 登记了两个已三处核验的包：
 
 - Z-Chart 快速包：`https://zpascal.net/download/zchart-quickstart-win64-v1.0.0.zip`、`https://github.com/PassByYou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`、`https://gitee.com/passbyyou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`（11,672,201 字节，含 285 十一宫格）。
-- Z-Studio 安装器 2.11.0：`https://zpascal.net/download/ZStudio-Setup-2.11.0.exe`、`https://github.com/PassByYou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`、`https://gitee.com/passbyyou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`（47,669,581 字节，SHA256 `61601dc1de1d933497066b77b5b5e207a61070fe765139b0ba5d26b66fc6430b`）。
+- Z-Studio 安装器 2.11.0：`https://zpascal.net/download/ZStudio-Setup-2.11.0.exe`、`https://github.com/PassByYou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`、`https://gitee.com/passbyyou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`（48,192,311 字节，SHA256 `c5215043fb3f199e4ea09f456613f29fcf309783ffc672627588b7a1169f5f44`）。
 
 规范要求：所有面向用户的二进制/SDK 直接下载入口必须同时给出三套一键直链；Gitee 不可用时至少保留 zpascal.net + GitHub 两套。新包须先把同一文件上传三处并核验大小/哈希一致，再在 `src/zstudio.online.pas` 的 `Z_DOWNLOAD_PACKAGES` 中登记；其他 Demo 仍可点“一键运行”自动下载仓库并定位/构建。`tools/audit_downloads.py` 可把全量仓库的源码/二进制 Release 缺口写入知识库的《Z系软件Release与下载渠道台账》。全仓库 Release 硬规范：除 Python 仓库外，所有公开仓库都必须有自己的 Release 并附带 demo/工具/依赖/SDK 分发包；仓库没有现成可执行物时，运行 `python tools/publish_release_bundles.py --out-dir <本地输出目录> --publish`（可先用 `--build-only` 检查、`--reuse-built` 复用已生成 zip）生成并上传 `<slug>-sdk-<tag>.zip`。Python 仓库豁免，依赖由 Z-Studio 走国内 PyPI 镜像自动安装。
 

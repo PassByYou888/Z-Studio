@@ -12,13 +12,14 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 - 语言与框架：Pascal，Lazarus + FPC，Lazarus 4.8 + FPC 3.2.2，LCL 标准控件；主窗/设置/向导/依赖库/预览图查看器五个 `.lfm` + `.pas` 成对窗体，共享主题单元；旧 2.8 自绘层已移出构建；SQLite 动态库；WinHTTP 动态库；Python 3 维护脚本。
 - 2.11 网站数据驱动：启动即从 https://zpascal.net/api/zstudio/bootstrap.json 下载 repos/demos/models/knowledge/search_index、在线截图 URL 索引（截图统一由 https://zpascal.net/assets/zstudio/demo/<id>.<ext> 提供并缓存到 %LOCALAPPDATA%\ZStudio\image-cache）与 download_packages(2)/dependency_assets(23) 规则；运行期下载什么完全由网站数据决定；自带 Python/C++ 工具包、自动化与工程部署不变。
 - 版本与 Schema：Z-Studio 2.11.0，SQLite Schema 6（remote_images、remote_demo_images、runtime_rules 表；启动时从 https://zpascal.net/api/zstudio/bootstrap.json 下载运行数据并解析，缓存 runtime-cache.json 供 --offline 兜底）。
+- 应用图标：紫蓝渐变 Z 徽章，`assets/icons/zstudio.ico`（16–256 px 多尺寸，32bpp DIB），`src/zstudio.rc` → `src/zstudio.res` 以 `MAINICON` 嵌入 exe；安装器与快捷方式使用同一 ICO。
 - 已验证环境：Windows、Lazarus 4.8、FPC 3.2.2；Release 构建通过。
 - 数据库：2.11 起安装包与客户端不再携带 data/zstudio.db；本机库 %LOCALAPPDATA%\ZStudio\zstudio.db 由网站 bootstrap 填充（repos 81、demos 935、models 120、knowledge 110、在线截图 1588 张 / 3808 条关联、projects 35、updates 60）。data/seed/*.json 与 tools/build_db.py / build_demo_images.py 仅保留为维护侧生成与上传（tools/push_runtime_data.py）输入。
 - 数据规模：仓库 81、Demo 935、模型 114、知识 110、站点项目 21、更新动态 43；935 个 Demo 全部有内置预览图（1588 张唯一图片、3808 条关联，约 40.4 MB JPEG BLOB）。
 - 精选 Demo：tts-studio、asr-sensevoice、caption-studio、chart-overview、vision-gauge、mediakit-streamlab；对应真实截图在 assets/。
 - 真实截图：assets/ 下 6 张 Demo 截图；docs/screenshots/ 下 18 张 Z-Studio 2.10 实机截图（含 Demo 预览图墙与放大查看器）；docs/promo/ 下 5 张推广合成图。
 - 本机数据目录：%LOCALAPPDATA%\ZStudio\，包含 zstudio.db、settings.ini、repos、models、logs、tools\modelscope-venv（缺失 CLI 时自动创建）。
-- 安装版（2.11）：ZStudio-Setup-2.11.0.exe（47,669,581 字节，SHA256 61601dc1de1d933497066b77b5b5e207a61070fe765139b0ba5d26b66fc6430b）内嵌 MinGit、curl、7-Zip、Python 3.12（含 venv/pip）与 pmmake；启动自动优先使用 exe 目录 tools/ 下内嵌工具（可用 --tools-dir 或 ZSTUDIO_TOOLS 覆盖）；不含 data/zstudio.db，首次启动联网同步网站 bootstrap 到 %LOCALAPPDATA%\ZStudio\zstudio.db。
+- 安装版（2.11）：ZStudio-Setup-2.11.0.exe（48,192,311 字节，SHA256 c5215043fb3f199e4ea09f456613f29fcf309783ffc672627588b7a1169f5f44）内嵌 MinGit、curl、7-Zip、Python 3.12（含 venv/pip）与 pmmake；启动自动优先使用 exe 目录 tools/ 下内嵌工具（可用 --tools-dir 或 ZSTUDIO_TOOLS 覆盖）；不含 data/zstudio.db，首次启动联网同步网站 bootstrap 到 %LOCALAPPDATA%\ZStudio\zstudio.db。
 - 运行环境：检测 Python / git / CMake / Visual Studio 或 MinGW C++ 工具链 / MSBuild / Make / Ninja；Python 仓库在项目内创建 .venv 并 pip 安装（.venv/.zstudio-ready 指纹缓存）；C++ 仓库按 CMake / MSBuild / Make 构建；ModelScope CLI 缺失时用内嵌 Python 自动创建托管 venv 并安装 modelscope。
 - Python 依赖镜像：优先使用安装包内嵌运行时；pip 与托管 modelscope 安装全部走国内 PyPI 镜像，auto 模式用 curl 实测清华 TUNA / 阿里云 / 腾讯云 / 中科大 USTC / 华为云与 PyPI 官方 /simple/pip/ 速度，国内健康镜像按速度降序优先、PyPI 仅最后兜底；安装失败自动切换下一候选并记录最终镜像。设置层右上角“pip 镜像”胶囊循环切换，或 settings.ini [python] pip_mirror、ZSTUDIO_PIP_MIRROR、--pip-mirror；--probe-pip 输出测速 JSON。
 - 三套一键下载通道（2026-12-24）：Z_DOWNLOAD_PACKAGES 表驱动生成 zpascal.net 站内 / GitHub Releases / Gitee Releases 三条直链，当前登记 Z-Studio 安装器与 Z-Chart 快速包；所有二进制/SDK 必须三渠道同文件，新增包先三处上传核验再登记；tools/audit_downloads.py 审计全量仓库的源码/二进制 Release 缺口并输出知识库《Z系软件Release与下载渠道台账》。
