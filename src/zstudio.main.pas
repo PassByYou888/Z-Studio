@@ -53,18 +53,20 @@ type
     PanelHeader: TPanel;
     LblBrand: TLabel;
     LblBrandSub: TLabel;
-    BtnDeps: TButton;
-    BtnWizard: TButton;
-    BtnShare: TButton;
-    BtnSettings: TButton;
-    BtnTheme: TButton;
+    BtnMainMenu: TButton;
+    PopupMainMenu: TPopupMenu;
+    MiMenuDeps: TMenuItem;
+    MiMenuWizard: TMenuItem;
+    MiMenuShare: TMenuItem;
+    MiMenuSettings: TMenuItem;
+    MiMenuSync: TMenuItem;
+    MiMenuTheme: TMenuItem;
+    MiMenuSource: TMenuItem;
+    PopupRepoMenu: TPopupMenu;
+    MiRepoGithub: TMenuItem;
+    MiRepoGitee: TMenuItem;
     PanelToolbar: TPanel;
-    LblSearch: TLabel;
-    EditSearch: TEdit;
-    ComboKind: TComboBox;
-    ComboCategory: TComboBox;
-    BtnSync: TButton;
-    BtnSource: TButton;
+    BtnRefresh: TButton;
     StatusBar: TStatusBar;
     PanelContent: TPanel;
     PanelTask: TPanel;
@@ -110,23 +112,20 @@ type
     procedure FormCloseQuery(Sender: TObject; var CanClose: Boolean);
     procedure FormResize(Sender: TObject);
     procedure GalleryImageClick(Sender: TObject);
-    procedure EditSearchChange(Sender: TObject);
-    procedure EditSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-    procedure ComboKindChange(Sender: TObject);
-    procedure ComboCategoryChange(Sender: TObject);
     procedure GridResultsClick(Sender: TObject);
+    procedure GridResultsMouseUp(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
     procedure GridResultsDblClick(Sender: TObject);
     procedure GridResultsKeyUp(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure GridResultsDrawCell(Sender: TObject; ACol, ARow: Integer;
       Rect: TRect; State: TGridDrawState);
     procedure GridResultsHeaderClick(Sender: TObject; IsColumn: Boolean; Index: Integer);
-    procedure BtnDepsClick(Sender: TObject);
-    procedure BtnWizardClick(Sender: TObject);
-    procedure BtnShareClick(Sender: TObject);
-    procedure BtnSettingsClick(Sender: TObject);
-    procedure BtnThemeClick(Sender: TObject);
-    procedure BtnSyncClick(Sender: TObject);
-    procedure BtnSourceClick(Sender: TObject);
+    procedure BtnMainMenuClick(Sender: TObject);
+    procedure MiMenuShareClick(Sender: TObject);
+    procedure MiMenuSettingsClick(Sender: TObject);
+    procedure MiMenuSourceClick(Sender: TObject);
+    procedure MiRepoGithubClick(Sender: TObject);
+    procedure MiRepoGiteeClick(Sender: TObject);
     procedure BtnPrimaryClick(Sender: TObject);
     procedure BtnSecondaryClick(Sender: TObject);
     procedure BtnOpenFolderClick(Sender: TObject);
@@ -153,6 +152,8 @@ type
     FUpdatingFilters: Boolean;
     FCountRepos, FCountDemos, FCountModels, FCountKnowledge, FCountProjects, FCountUpdates: Integer;
     FKindIndex, FSelectedIndex: Integer;
+    FSearchQuery: string;
+    FRepoMenuGithub, FRepoMenuGitee: string;
     FCategories: TStringList;
     FReadyCache: TStringList;
     FThemeLight: Boolean;
@@ -217,6 +218,7 @@ type
     FSmokeSettingsOpened, FSmokeThemeToggled, FSmokeRunHintOk, FSmokeSourceToggled, FSmokeBundleHintOk: Boolean;
     FSmokeWizardOpened, FSmokeIntegrateOk, FSmokeDepsOk: Boolean;
     FSmokeGalleryOk, FSmokeViewerOk: Boolean;
+    FSmokeNameDescOk, FSmokeRepoMenuOk, FSmokeUpdatedAtOk: Boolean;
     FSmokeRepoDir, FSmokeProjDir, FSmokeShareChecked: string;
     FSmokeTaskShotTaken: Boolean;
     FSmokeStartupShotTaken: Boolean;
@@ -256,6 +258,8 @@ type
     procedure SetThemeLight(ALight: Boolean; Persist: Boolean);
     procedure ToggleTheme;
     procedure ToggleDownloadSource;
+    function FillRepoLinkMenu(Item: TSearchItem): Boolean;
+    procedure ShowRepoLinkMenu(Item: TSearchItem; X, Y: Integer);
     procedure SelectByKindId(const Kind, Id: string; out Found: Boolean);
     procedure SetActivity(const Msg: string);
     procedure Notify(const Msg: string; Kind: Integer = 0);
@@ -396,6 +400,56 @@ begin
     Result := Result + ' · ' + R;
 end;
 
+function CleanOneLine(const Value: string): string;
+var
+  I: Integer;
+  Ch: Char;
+begin
+  Result := '';
+  for I := 1 to Length(Value) do
+  begin
+    Ch := Value[I];
+    if (Ch = #9) or (Ch = #10) or (Ch = #13) then
+      Ch := ' ';
+    if (Ch = ' ') and ((Result = '') or (Result[Length(Result)] = ' ')) then
+      Continue;
+    Result := Result + Ch;
+  end;
+  Result := Trim(Result);
+end;
+
+function DisplayItemName(Item: TSearchItem): string;
+var
+  Sum: string;
+begin
+  Result := '';
+  if Item = nil then
+    Exit;
+  Result := CleanOneLine(Item.Title);
+  Sum := CleanOneLine(Item.Summary);
+  if Sum <> '' then
+  begin
+    if UTF8Length(Sum) > 48 then
+      Sum := UTF8Copy(Sum, 1, 48) + '…';
+    if not SameText(Sum, Result) then
+    begin
+      if Result <> '' then
+        Result := Result + '（' + Sum + '）'
+      else
+        Result := Sum;
+    end;
+  end;
+end;
+
+function SearchItemHasRepoLink(Item: TSearchItem): Boolean;
+begin
+  Result := False;
+  if Item = nil then
+    Exit;
+  Result := (Copy(Trim(Item.RepoUrl), 1, 4) = 'http') or
+    (Copy(Trim(Item.GiteeUrl), 1, 4) = 'http');
+end;
+
 function DisplayUpdatedAt(const Value: string): string;
 var
   T: string;
@@ -406,8 +460,10 @@ begin
   T := StringReplace(T, 'T', ' ', [rfReplaceAll]);
   if Length(T) >= 16 then
     T := Copy(T, 1, 16)
+  else if (Length(T) = 10) and (T[5] = '-') and (T[8] = '-') then
+    T := T + ' 00:00'
   else if Length(T) > 10 then
-    T := Copy(T, 1, 10);
+    T := Copy(T, 1, 10) + ' 00:00';
   Result := T;
 end;
 
@@ -554,7 +610,6 @@ begin
 
   LblBrand.Font.Color := GZPalette.Text;
   LblBrandSub.Font.Color := GZPalette.Muted;
-  LblSearch.Font.Color := GZPalette.Text;
   LblListTitle.Font.Color := GZPalette.Text;
   LblListHint.Font.Color := GZPalette.Muted;
   LblDetailKind.Font.Color := GZPalette.Accent;
@@ -565,27 +620,18 @@ begin
   LblTaskTitle.Font.Color := GZPalette.Text;
   LblTaskStage.Font.Color := GZPalette.Muted;
   LblTaskPercent.Font.Color := GZPalette.Text;
-  StyleEdit(EditSearch);
-  ComboKind.Color := GZPalette.InputBg;
-  ComboKind.Font.Color := GZPalette.Text;
-  ComboKind.Font.Name := 'Microsoft YaHei UI';
-  if ComboKind.Font.Size < 10 then
-    ComboKind.Font.Size := 10;
-  ComboCategory.Color := GZPalette.InputBg;
-  ComboCategory.Font.Color := GZPalette.Text;
-  ComboCategory.Font.Name := 'Microsoft YaHei UI';
-  if ComboCategory.Font.Size < 10 then
-    ComboCategory.Font.Size := 10;
   StyleMemo(MemoDetail, GZPalette.SurfaceAlt);
   StyleGrid(GridResults, 1);
   GridResults.Color := GZPalette.Surface;
   GridResults.FixedColor := GZPalette.SurfaceAlt;
   ProgressTask.Color := GZPalette.Surface;
-  if BtnTheme <> nil then
+  if MiMenuTheme <> nil then
     if FThemeLight then
-      BtnTheme.Caption := '切换到深色'
+      MiMenuTheme.Caption := '切换到深色'
     else
-      BtnTheme.Caption := '切换到浅色';
+      MiMenuTheme.Caption := '切换到浅色';
+  if MiMenuSource <> nil then
+    MiMenuSource.Caption := '下载源：' + IfThen(FDownloadSource = 'gitee', 'Gitee', 'GitHub');
   if FSettingsForm <> nil then
     FSettingsForm.RefreshTheme;
   if FWizardForm <> nil then
@@ -685,7 +731,7 @@ begin
   FBusy := False;
   if PanelStartupSync <> nil then
     PanelStartupSync.Visible := False;
-  LblListHint.Caption := '深色加粗 = 已就绪可运行；普通 = 待下载；点击表头可排序';
+  LblListHint.Caption := '深色加粗 = 已就绪；点“类型 / 仓库”打开 GitHub / Gitee；点击表头排序';
   if Ok then
   begin
     FSmokeSyncOk := True;
@@ -905,6 +951,12 @@ begin
   FSmokeSyncOk := False;
   FSmokeRuntimeSource := '';
   FSmokeDatasetVersion := '';
+  FSmokeNameDescOk := False;
+  FSmokeRepoMenuOk := False;
+  FSmokeUpdatedAtOk := False;
+  FSearchQuery := '';
+  FRepoMenuGithub := '';
+  FRepoMenuGitee := '';
 
   FDownloadSource := LoadDownloadSource;
   if FDownloadSource = '' then
@@ -924,14 +976,15 @@ begin
   GridResults.Cells[1, 0] := '类型 / 仓库';
   GridResults.Cells[2, 0] := '更新时间';
   GridResults.DefaultRowHeight := 32;
-  GridResults.ColWidths[0] := 290;
-  GridResults.ColWidths[1] := 210;
+  GridResults.ColWidths[0] := 318;
+  GridResults.ColWidths[1] := 182;
   GridResults.ColWidths[2] := 140;
-  ComboKind.ItemIndex := 0;
-  ComboCategory.Items.Clear;
-  ComboCategory.Items.Add('全部分类');
-  ComboCategory.ItemIndex := 0;
-  BtnSource.Caption := '下载源：' + IfThen(FDownloadSource = 'gitee', 'Gitee', 'GitHub');
+  if MiMenuSource <> nil then
+    MiMenuSource.Caption := '下载源：' + IfThen(FDownloadSource = 'gitee', 'Gitee', 'GitHub');
+  if MiRepoGithub <> nil then
+    MiRepoGithub.Enabled := False;
+  if MiRepoGitee <> nil then
+    MiRepoGitee.Enabled := False;
   ApplyTheme;
 
   try
@@ -1031,45 +1084,6 @@ begin
   CanClose := True;
 end;
 
-procedure TZStudioMainForm.EditSearchChange(Sender: TObject);
-begin
-  if FLoading or FUpdatingFilters then
-    Exit;
-  ApplySearch;
-end;
-
-procedure TZStudioMainForm.EditSearchKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
-begin
-  if Key = VK_RETURN then
-  begin
-    ApplySearch;
-    Key := 0;
-  end
-  else if Key = VK_ESCAPE then
-  begin
-    EditSearch.Text := '';
-    Key := 0;
-  end;
-end;
-
-procedure TZStudioMainForm.ComboKindChange(Sender: TObject);
-begin
-  if FLoading or FUpdatingFilters then
-    Exit;
-  FKindIndex := ComboKind.ItemIndex;
-  if (FKindIndex < 0) or (FKindIndex > 6) then
-    FKindIndex := 0;
-  RebuildCategories(KindCodeForIndex(FKindIndex));
-  ApplySearch;
-end;
-
-procedure TZStudioMainForm.ComboCategoryChange(Sender: TObject);
-begin
-  if FLoading or FUpdatingFilters then
-    Exit;
-  ApplySearch;
-end;
-
 function TZStudioMainForm.KindCodeForIndex(Idx: Integer): string;
 begin
   Result := KindCodeForIndexImpl(Idx);
@@ -1083,7 +1097,6 @@ end;
 procedure TZStudioMainForm.RebuildCategories(const Kind: string);
 var
   Cats: TStringList;
-  I: Integer;
 begin
   if FStore = nil then
     Exit;
@@ -1093,23 +1106,11 @@ begin
   finally
     Cats.Free;
   end;
-  FUpdatingFilters := True;
-  try
-    ComboCategory.Items.Clear;
-    ComboCategory.Items.Add('全部分类');
-    for I := 0 to FCategories.Count - 1 do
-      ComboCategory.Items.Add(FCategories[I]);
-    ComboCategory.ItemIndex := 0;
-  finally
-    FUpdatingFilters := False;
-  end;
 end;
 
 function TZStudioMainForm.CurrentCategory: string;
 begin
   Result := '';
-  if (ComboCategory.ItemIndex > 0) and (ComboCategory.ItemIndex <= FCategories.Count) then
-    Result := FCategories[ComboCategory.ItemIndex - 1];
 end;
 
 procedure TZStudioMainForm.RefreshStats;
@@ -1155,7 +1156,7 @@ begin
   end;
   FUpdatingFilters := True;
   try
-    FResults := FStore.Search(Trim(EditSearch.Text), K, Cat, 300, FTotal);
+    FResults := FStore.Search(Trim(FSearchQuery), K, Cat, 300, FTotal);
   finally
     FUpdatingFilters := False;
   end;
@@ -1172,7 +1173,7 @@ begin
   for I := 0 to FResults.Count - 1 do
   begin
     It := TSearchItem(FResults[I]);
-    GridResults.Cells[0, I + 1] := It.Title;
+    GridResults.Cells[0, I + 1] := DisplayItemName(It);
     GridResults.Cells[1, I + 1] := SearchItemTypeRepoText(It);
     GridResults.Cells[2, I + 1] := DisplayUpdatedAt(It.UpdatedAt);
   end;
@@ -1460,13 +1461,13 @@ begin
   LblDetailSubtitle.Caption := FDetailSubtitle;
   ClearGallery;
   LayoutDetail;
-  MemoDetail.Text := '没有找到符合当前筛选条件的条目。' + sLineBreak + sLineBreak +
-    '可以清空搜索框、切换类型或选择“全部分类”。';
+  MemoDetail.Text := '没有找到符合筛选条件的条目。' + sLineBreak + sLineBreak +
+    '点击上方“刷新”按钮重新载入结果列表，或在右上角菜单中选择“同步站点数据”。';
   BtnPrimary.Enabled := False;
   BtnSecondary.Enabled := False;
   BtnOpenFolder.Enabled := False;
   BtnOpenUrl.Enabled := False;
-  BtnShare.Enabled := False;
+  MiMenuShare.Enabled := False;
   LblRunNotice.Caption := '请选择左侧条目查看详情。';
   LblRunNotice.Font.Color := GZPalette.Muted;
   UpdateStatusText;
@@ -1902,7 +1903,7 @@ var
   Notice: string;
   NoticeColor: TColor;
 begin
-  BtnShare.Enabled := (FSelected <> nil) and (not FBusy) and (not FSharing);
+  MiMenuShare.Enabled := (FSelected <> nil) and (not FBusy) and (not FSharing);
   if FSelected = nil then
   begin
     BtnPrimary.Enabled := False;
@@ -2084,7 +2085,8 @@ begin
   GDownloadSource := FDownloadSource;
   if not FSmokeMode then
     SaveDownloadSource(FDownloadSource);
-  BtnSource.Caption := '下载源：' + IfThen(FDownloadSource = 'gitee', 'Gitee', 'GitHub');
+  if MiMenuSource <> nil then
+    MiMenuSource.Caption := '下载源：' + IfThen(FDownloadSource = 'gitee', 'Gitee', 'GitHub');
   FSmokeSourceToggled := True;
   if FDownloadSource = 'gitee' then
     Notify('下载源已切换为 Gitee，优先从 Gitee 拉取项目和 ZIP', 1)
@@ -3233,6 +3235,27 @@ begin
   end;
 end;
 
+procedure TZStudioMainForm.GridResultsMouseUp(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+var
+  ACol, ARow: Integer;
+begin
+  if Button <> mbLeft then
+    Exit;
+  ACol := -1;
+  ARow := -1;
+  GridResults.MouseToCell(X, Y, ACol, ARow);
+  if (ACol <> 1) or (ARow < 1) or (FResults = nil) or (ARow - 1 >= FResults.Count) then
+    Exit;
+  GridResults.Row := ARow;
+  if FSelectedIndex <> ARow - 1 then
+  begin
+    FSelectedIndex := ARow - 1;
+    ShowSelected;
+  end;
+  ShowRepoLinkMenu(TSearchItem(FResults[ARow - 1]), X, Y);
+end;
+
 procedure TZStudioMainForm.GridResultsDblClick(Sender: TObject);
 begin
   GridResultsClick(Sender);
@@ -3295,8 +3318,13 @@ begin
   GridResults.Canvas.Brush.Color := Bg;
   GridResults.Canvas.FillRect(Rect);
   case ACol of
-    0: S := It.Title;
-    1: S := SearchItemTypeRepoText(It);
+    0: S := DisplayItemName(It);
+    1:
+      begin
+        S := SearchItemTypeRepoText(It);
+        if SearchItemHasRepoLink(It) then
+          S := S + ' ▾';
+      end;
   else
     S := DisplayUpdatedAt(It.UpdatedAt);
   end;
@@ -3338,7 +3366,7 @@ begin
     for I := 0 to FResults.Count - 1 do
     begin
       It := TSearchItem(FResults[I]);
-      GridResults.Cells[0, I + 1] := It.Title;
+      GridResults.Cells[0, I + 1] := DisplayItemName(It);
       GridResults.Cells[1, I + 1] := SearchItemTypeRepoText(It);
       GridResults.Cells[2, I + 1] := DisplayUpdatedAt(It.UpdatedAt);
     end;
@@ -3357,39 +3385,83 @@ begin
   GridResults.Invalidate;
 end;
 
-procedure TZStudioMainForm.BtnDepsClick(Sender: TObject);
+function TZStudioMainForm.FillRepoLinkMenu(Item: TSearchItem): Boolean;
+var
+  G, T: string;
 begin
-  OpenDeps(0);
+  Result := False;
+  FRepoMenuGithub := '';
+  FRepoMenuGitee := '';
+  if Item <> nil then
+  begin
+    G := Trim(Item.RepoUrl);
+    if Copy(G, 1, 4) = 'http' then
+      FRepoMenuGithub := G;
+    T := Trim(Item.GiteeUrl);
+    if Copy(T, 1, 4) = 'http' then
+      FRepoMenuGitee := T;
+  end;
+  if MiRepoGithub <> nil then
+    MiRepoGithub.Enabled := FRepoMenuGithub <> '';
+  if MiRepoGitee <> nil then
+    MiRepoGitee.Enabled := FRepoMenuGitee <> '';
+  Result := (FRepoMenuGithub <> '') or (FRepoMenuGitee <> '');
 end;
 
-procedure TZStudioMainForm.BtnWizardClick(Sender: TObject);
+procedure TZStudioMainForm.ShowRepoLinkMenu(Item: TSearchItem; X, Y: Integer);
+var
+  P: TPoint;
 begin
-  OpenWizard;
+  if not FillRepoLinkMenu(Item) then
+  begin
+    Notify('该条目没有可访问的 GitHub / Gitee 仓库。', 0);
+    Exit;
+  end;
+  P.X := X;
+  P.Y := Y;
+  P := GridResults.ClientToScreen(P);
+  PopupRepoMenu.Popup(P.X, P.Y);
 end;
 
-procedure TZStudioMainForm.BtnShareClick(Sender: TObject);
+procedure TZStudioMainForm.BtnMainMenuClick(Sender: TObject);
+var
+  P: TPoint;
+begin
+  P.X := 0;
+  P.Y := BtnMainMenu.Height;
+  P := BtnMainMenu.ClientToScreen(P);
+  PopupMainMenu.Popup(P.X, P.Y);
+end;
+
+procedure TZStudioMainForm.MiMenuShareClick(Sender: TObject);
 begin
   DoShare(True, False);
 end;
 
-procedure TZStudioMainForm.BtnSettingsClick(Sender: TObject);
+procedure TZStudioMainForm.MiMenuSettingsClick(Sender: TObject);
 begin
   OpenSettings;
 end;
 
-procedure TZStudioMainForm.BtnThemeClick(Sender: TObject);
-begin
-  ToggleTheme;
-end;
-
-procedure TZStudioMainForm.BtnSyncClick(Sender: TObject);
-begin
-  DoSync;
-end;
-
-procedure TZStudioMainForm.BtnSourceClick(Sender: TObject);
+procedure TZStudioMainForm.MiMenuSourceClick(Sender: TObject);
 begin
   ToggleDownloadSource;
+end;
+
+procedure TZStudioMainForm.MiRepoGithubClick(Sender: TObject);
+begin
+  if FRepoMenuGithub = '' then
+    Exit;
+  if not OpenExternalUrl(FRepoMenuGithub) then
+    Notify('无法打开 GitHub 仓库：' + FRepoMenuGithub, 2);
+end;
+
+procedure TZStudioMainForm.MiRepoGiteeClick(Sender: TObject);
+begin
+  if FRepoMenuGitee = '' then
+    Exit;
+  if not OpenExternalUrl(FRepoMenuGitee) then
+    Notify('无法打开 Gitee 仓库：' + FRepoMenuGitee, 2);
 end;
 
 procedure TZStudioMainForm.BtnPrimaryClick(Sender: TObject);
@@ -3620,12 +3692,16 @@ begin
             FSmokeDefaultVisible := FResults.Count;
           if FSmokeDefaultVisible <= 0 then
             SmokeFail('default list is empty');
+          if (BtnMainMenu = nil) or (PopupMainMenu = nil) or (PopupMainMenu.Items.Count < 7) then
+            SmokeFail('header popup menu is incomplete');
+          if (BtnRefresh = nil) or (BtnRefresh.Caption <> '刷新') then
+            SmokeFail('toolbar refresh button missing');
           Shot('zstudio_main.png');
           SmokeGo(1);
         end;
       1:
         begin
-          EditSearch.Text := '语音';
+          FSearchQuery := '语音';
           ApplySearch;
           FSmokeSearchTotal := FTotal;
           FSmokeSearchVisible := 0;
@@ -3634,13 +3710,12 @@ begin
           if FSmokeSearchVisible <= 0 then
             SmokeFail('search returned no results');
           Shot('zstudio_search.png');
-          EditSearch.Text := '';
+          FSearchQuery := '';
           SmokeGo(2);
         end;
       2:
         begin
           FUpdatingFilters := True;
-          ComboKind.ItemIndex := 1;
           FKindIndex := 1;
           RebuildCategories(KindCodeForIndex(1));
           FUpdatingFilters := False;
@@ -3713,7 +3788,6 @@ begin
           end;
           { Also verify repository list and the "project + model" bundle state }
           FUpdatingFilters := True;
-          ComboKind.ItemIndex := 2;
           FKindIndex := 2;
           RebuildCategories(KindCodeForIndex(2));
           FUpdatingFilters := False;
@@ -3723,6 +3797,12 @@ begin
             for FIdx := 0 to FResults.Count - 1 do
             begin
               ItTmp := TSearchItem(FResults[FIdx]);
+              if (not FSmokeRepoMenuOk) and FillRepoLinkMenu(ItTmp) then
+                FSmokeRepoMenuOk := MiRepoGithub.Enabled or MiRepoGitee.Enabled;
+              if (not FSmokeNameDescOk) and (Pos('（', DisplayItemName(ItTmp)) > 0) then
+                FSmokeNameDescOk := True;
+              if not FSmokeUpdatedAtOk then
+                FSmokeUpdatedAtOk := Length(DisplayUpdatedAt(ItTmp.UpdatedAt)) >= 16;
               if FStore.RecommendedModelForRepo(ItTmp.RepoId) <> '' then
               begin
                 FSelectedIndex := FIdx;
@@ -3735,12 +3815,17 @@ begin
               FSmokeBundleHintOk := Pos('模型', LblRunNotice.Caption) > 0;
             Shot('zstudio_repos.png');
           end;
+          if not FSmokeRepoMenuOk then
+            SmokeFail('repository link popup menu has no link');
+          if not FSmokeNameDescOk then
+            SmokeFail('name column does not show description');
+          if not FSmokeUpdatedAtOk then
+            SmokeFail('updated time does not include date and time');
           SmokeGo(3);
         end;
       3:
         begin
           FUpdatingFilters := True;
-          ComboKind.ItemIndex := 3;
           FKindIndex := 3;
           RebuildCategories(KindCodeForIndex(3));
           FUpdatingFilters := False;
@@ -3754,7 +3839,6 @@ begin
       4:
         begin
           FUpdatingFilters := True;
-          ComboKind.ItemIndex := 4;
           FKindIndex := 4;
           RebuildCategories(KindCodeForIndex(4));
           FUpdatingFilters := False;
@@ -3768,7 +3852,6 @@ begin
       5:
         begin
           FUpdatingFilters := True;
-          ComboKind.ItemIndex := 5;
           FKindIndex := 5;
           RebuildCategories(KindCodeForIndex(5));
           FUpdatingFilters := False;
@@ -3782,7 +3865,6 @@ begin
       6:
         begin
           FUpdatingFilters := True;
-          ComboKind.ItemIndex := 6;
           FKindIndex := 6;
           RebuildCategories(KindCodeForIndex(6));
           FUpdatingFilters := False;
@@ -3796,7 +3878,6 @@ begin
       7:
         begin
           FUpdatingFilters := True;
-          ComboKind.ItemIndex := 0;
           FKindIndex := 0;
           RebuildCategories('');
           FUpdatingFilters := False;
@@ -3860,7 +3941,7 @@ begin
       11:
         begin
           ToggleDownloadSource;
-          FSmokeSourceToggled := Pos('Gitee', BtnSource.Caption) > 0;
+          FSmokeSourceToggled := Pos('Gitee', MiMenuSource.Caption) > 0;
           ToggleDownloadSource;
           if not FSmokeSourceToggled then
             SmokeFail('download source toggle failed');
@@ -4013,6 +4094,9 @@ begin
     Obj.Add('theme_toggled', FSmokeThemeToggled);
     Obj.Add('run_hint_ok', FSmokeRunHintOk);
     Obj.Add('bundle_model_hint', FSmokeBundleHintOk);
+    Obj.Add('name_description_ok', FSmokeNameDescOk);
+    Obj.Add('repo_link_menu_ok', FSmokeRepoMenuOk);
+    Obj.Add('updated_at_with_time', FSmokeUpdatedAtOk);
     Obj.Add('source_toggled', FSmokeSourceToggled);
     Obj.Add('share_ok', FLastShareOk);
     Obj.Add('share_remote', FLastShareRemote);

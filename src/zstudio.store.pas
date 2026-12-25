@@ -175,7 +175,11 @@ begin
     'pushed_days_ago INTEGER DEFAULT -1, updated_at TEXT DEFAULT '''', created_at TEXT DEFAULT '''',' +
     'language TEXT DEFAULT '''', license TEXT DEFAULT '''', topics TEXT DEFAULT '''', latest_release TEXT DEFAULT '''',' +
     'latest_release_name TEXT DEFAULT '''', latest_release_at TEXT DEFAULT '''', latest_release_url TEXT DEFAULT '''',' +
-    'repo_id TEXT DEFAULT '''', keywords TEXT DEFAULT '''', search_text TEXT DEFAULT '''')');
+    'repo_id TEXT DEFAULT '''', gitee_url TEXT DEFAULT '''', keywords TEXT DEFAULT '''', search_text TEXT DEFAULT '''')');
+  try
+    FDb.Exec('ALTER TABLE site_projects ADD COLUMN gitee_url TEXT DEFAULT ''''');
+  except
+  end;
   FDb.Exec('CREATE TABLE IF NOT EXISTS site_updates (' +
     'id TEXT PRIMARY KEY, date TEXT DEFAULT '''', tag TEXT DEFAULT '''', title TEXT NOT NULL,' +
     'summary TEXT DEFAULT '''', link TEXT DEFAULT '''', source TEXT DEFAULT '''', search_text TEXT DEFAULT '''')');
@@ -458,6 +462,9 @@ begin
   Item.ExeName := Q.ColText(10);
   Item.ExeRel := Q.ColText(11);
   Item.UpdatedAt := Q.ColText(12);
+  Item.Summary := Q.ColText(13);
+  Item.RepoUrl := Q.ColText(14);
+  Item.GiteeUrl := Q.ColText(15);
 end;
 
 function TZStudioStore.Search(const Query, Kind, Category: string; Limit: Integer; out Total: Integer): TList;
@@ -501,7 +508,23 @@ begin
       'WHEN ''knowledge'' THEN (SELECT k.updated_at FROM knowledge k WHERE k.slug=s.entity_id) ' +
       'WHEN ''project'' THEN (SELECT p.updated_at FROM site_projects p WHERE p.id=s.entity_id) ' +
       'WHEN ''update'' THEN (SELECT u.date FROM site_updates u WHERE u.id=s.entity_id) ' +
-      'ELSE '''' END,'''') ' +
+      'ELSE '''' END,''''), ' +
+      'COALESCE(CASE s.kind ' +
+      'WHEN ''repo'' THEN (SELECT r.summary FROM repos r WHERE r.id=s.entity_id) ' +
+      'WHEN ''demo'' THEN COALESCE(d.summary,'''') ' +
+      'WHEN ''model'' THEN (SELECT m.summary FROM models m WHERE m.id=s.entity_id) ' +
+      'WHEN ''knowledge'' THEN (SELECT k.summary FROM knowledge k WHERE k.slug=s.entity_id) ' +
+      'WHEN ''project'' THEN (SELECT p.summary FROM site_projects p WHERE p.id=s.entity_id) ' +
+      'WHEN ''update'' THEN (SELECT u.summary FROM site_updates u WHERE u.id=s.entity_id) ' +
+      'ELSE '''' END,''''), ' +
+      'COALESCE(CASE s.kind ' +
+      'WHEN ''project'' THEN (SELECT CASE WHEN lower(COALESCE(p.repo_url,'''')) LIKE ''%gitee.com%'' THEN '''' ELSE p.repo_url END FROM site_projects p WHERE p.id=s.entity_id) ' +
+      'WHEN ''knowledge'' THEN '''' WHEN ''update'' THEN '''' ' +
+      'ELSE COALESCE((SELECT r.url FROM repos r WHERE r.id=s.repo_id),'''') END,''''), ' +
+      'COALESCE(CASE s.kind ' +
+      'WHEN ''project'' THEN (SELECT CASE WHEN lower(COALESCE(p.repo_url,'''')) LIKE ''%gitee.com%'' THEN p.repo_url ELSE COALESCE(NULLIF(p.gitee_url,''''),(SELECT r.gitee_url FROM repos r WHERE r.id=p.repo_id),'''') END FROM site_projects p WHERE p.id=s.entity_id) ' +
+      'WHEN ''knowledge'' THEN '''' WHEN ''update'' THEN '''' ' +
+      'ELSE COALESCE((SELECT r.gitee_url FROM repos r WHERE r.id=s.repo_id),'''') END,'''') ' +
       'FROM search_index s ' +
       'LEFT JOIN local_state ls ON ls.entity_type=s.kind AND ls.entity_id=s.entity_id ' +
       'LEFT JOIN demos d ON s.kind=''demo'' AND d.id=s.entity_id' +
@@ -543,7 +566,7 @@ begin
         'SELECT id,slug,product,title,category,summary,repo_url,repo_label,page_url,status,' +
         'archived,github_source,stars,forks,open_issues,pushed_at,pushed_days_ago,updated_at,' +
         'created_at,language,license,topics,latest_release,latest_release_name,latest_release_at,' +
-        'latest_release_url,repo_id FROM site_projects WHERE id=?');
+        'latest_release_url,repo_id,gitee_url FROM site_projects WHERE id=?');
       try
         Q.BindText(Id);
         if Q.Step then
@@ -581,6 +604,7 @@ begin
           Result.LatestReleaseAt := Q.ColText(24);
           Result.LatestReleaseUrl := Q.ColText(25);
           Result.RepoId := Q.ColText(26);
+          Result.GiteeUrl := Q.ColText(27);
         end;
       finally
         Q.Free;
@@ -1263,7 +1287,7 @@ var
   Base, RawId, Slug, Product, TitleText, Category, Description, Summary: string;
   RepoUrl, RepoLabel, PageUrl, Status, GithubSource, PushedAt, CreatedAt: string;
   Language, LicenseName, Topics, ReleaseTag, ReleaseName, ReleaseAt, ReleaseUrl: string;
-  RepoId, Keywords, SearchText, EventDate, EventTag, EventTitle, EventSummary: string;
+  RepoId, GiteeUrl, Keywords, SearchText, EventDate, EventTag, EventTitle, EventSummary: string;
   Link, Source, EventId: string;
   Archived: Boolean;
   Stars, Forks, OpenIssues, PushedDays: Int64;
@@ -1282,7 +1306,7 @@ var
       'INSERT INTO site_projects(id,slug,product,title,category,summary,repo_url,repo_label,page_url,' +
       'status,archived,github_source,stars,forks,open_issues,pushed_at,pushed_days_ago,updated_at,' +
       'created_at,language,license,topics,latest_release,latest_release_name,latest_release_at,' +
-      'latest_release_url,repo_id,keywords,search_text) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ' +
+      'latest_release_url,repo_id,gitee_url,keywords,search_text) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?) ' +
       'ON CONFLICT(id) DO UPDATE SET slug=excluded.slug,product=excluded.product,title=excluded.title,' +
       'category=excluded.category,summary=excluded.summary,repo_url=excluded.repo_url,repo_label=excluded.repo_label,' +
       'page_url=excluded.page_url,status=excluded.status,archived=excluded.archived,github_source=excluded.github_source,' +
@@ -1290,8 +1314,8 @@ var
       'pushed_days_ago=excluded.pushed_days_ago,updated_at=excluded.updated_at,created_at=excluded.created_at,' +
       'language=excluded.language,license=excluded.license,topics=excluded.topics,latest_release=excluded.latest_release,' +
       'latest_release_name=excluded.latest_release_name,latest_release_at=excluded.latest_release_at,' +
-      'latest_release_url=excluded.latest_release_url,repo_id=excluded.repo_id,keywords=excluded.keywords,' +
-      'search_text=excluded.search_text');
+      'latest_release_url=excluded.latest_release_url,repo_id=excluded.repo_id,gitee_url=excluded.gitee_url,' +
+      'keywords=excluded.keywords,search_text=excluded.search_text');
     try
       FDb.BindText(S, 1, Slug);
       FDb.BindText(S, 2, Slug);
@@ -1320,8 +1344,9 @@ var
       FDb.BindText(S, 25, ReleaseAt);
       FDb.BindText(S, 26, ReleaseUrl);
       FDb.BindText(S, 27, RepoId);
-      FDb.BindText(S, 28, Keywords);
-      FDb.BindText(S, 29, SearchText);
+      FDb.BindText(S, 28, GiteeUrl);
+      FDb.BindText(S, 29, Keywords);
+      FDb.BindText(S, 30, SearchText);
       Result := FDb.Step(S) = SQLITE_DONE;
       if not Result then
         Error := 'project upsert failed: ' + FDb.LastError;
@@ -1448,6 +1473,7 @@ begin
           RepoUrl := Trim(JsonText(Obj, 'repo'));
           if RepoUrl = '' then
             RepoUrl := Trim(JsonText(Gh, 'htmlUrl'));
+          GiteeUrl := Trim(JsonText(Obj, 'gitee'));
           RepoLabel := Trim(JsonText(Obj, 'repoLabel'));
           PageUrl := JoinUrl(Base, JsonText(Obj, 'detailPath'));
           Status := Trim(JsonText(Obj, 'status'));

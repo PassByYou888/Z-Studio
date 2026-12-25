@@ -97,55 +97,15 @@ object ZStudioMainForm: TZStudioMainForm
       Font.Style = []
       ParentFont = False
     end
-    object BtnDeps: TButton
-      Left = 770
+    object BtnMainMenu: TButton
+      Left = 1198
       Top = 16
-      Width = 104
+      Width = 124
       Height = 32
       Anchors = [akTop, akRight]
-      Caption = '依赖库'
+      Caption = '菜单 ▾'
       TabOrder = 0
-      OnClick = BtnDepsClick
-    end
-    object BtnWizard: TButton
-      Left = 882
-      Top = 16
-      Width = 104
-      Height = 32
-      Anchors = [akTop, akRight]
-      Caption = '项目接入'
-      TabOrder = 1
-      OnClick = BtnWizardClick
-    end
-    object BtnShare: TButton
-      Left = 994
-      Top = 16
-      Width = 104
-      Height = 32
-      Anchors = [akTop, akRight]
-      Caption = '一键传播'
-      TabOrder = 2
-      OnClick = BtnShareClick
-    end
-    object BtnSettings: TButton
-      Left = 1106
-      Top = 16
-      Width = 104
-      Height = 32
-      Anchors = [akTop, akRight]
-      Caption = '设置'
-      TabOrder = 3
-      OnClick = BtnSettingsClick
-    end
-    object BtnTheme: TButton
-      Left = 1218
-      Top = 16
-      Width = 104
-      Height = 32
-      Anchors = [akTop, akRight]
-      Caption = '深色 / 浅色'
-      TabOrder = 4
-      OnClick = BtnThemeClick
+      OnClick = BtnMainMenuClick
     end
   end
   object PanelToolbar: TPanel
@@ -156,66 +116,14 @@ object ZStudioMainForm: TZStudioMainForm
     Align = alTop
     BevelOuter = bvNone
     TabOrder = 1
-    object LblSearch: TLabel
+    object BtnRefresh: TButton
       Left = 20
-      Top = 14
-      Width = 36
-      Height = 18
-      Caption = '搜索'
-      AutoSize = False
-    end
-    object EditSearch: TEdit
-      Left = 60
-      Top = 8
-      Width = 260
-      Height = 28
-      TabOrder = 0
-      OnChange = EditSearchChange
-      OnKeyDown = EditSearchKeyDown
-    end
-    object ComboKind: TComboBox
-      Left = 330
-      Top = 8
-      Width = 140
-      Height = 28
-      Style = csDropDownList
-      TabOrder = 1
-      OnChange = ComboKindChange
-      Items.Strings = (
-        '全部类型'
-        '演示 Demo'
-        '开源仓库'
-        '模型'
-        '知识条目'
-        '站点项目'
-        '运营动态')
-    end
-    object ComboCategory: TComboBox
-      Left = 480
-      Top = 8
-      Width = 180
-      Height = 28
-      Style = csDropDownList
-      TabOrder = 2
-      OnChange = ComboCategoryChange
-    end
-    object BtnSync: TButton
-      Left = 670
       Top = 8
       Width = 96
-      Height = 28
-      Caption = '同步站点'
-      TabOrder = 3
-      OnClick = BtnSyncClick
-    end
-    object BtnSource: TButton
-      Left = 774
-      Top = 8
-      Width = 168
-      Height = 28
-      Caption = '下载源：GitHub'
-      TabOrder = 4
-      OnClick = BtnSourceClick
+      Height = 30
+      Caption = '刷新'
+      TabOrder = 0
+      OnClick = MiRefreshClick
     end
   end
   object StatusBar: TStatusBar
@@ -566,7 +474,7 @@ object ZStudioMainForm: TZStudioMainForm
           Height = 18
           Anchors = [akLeft, akTop, akRight]
           AutoSize = False
-          Caption = '深色加粗 = 已就绪可运行；普通 = 待下载；点击表头可排序'
+          Caption = '深色加粗 = 已就绪；点“类型 / 仓库”打开 GitHub / Gitee；点击表头排序'
         end
       end
       object GridResults: TStringGrid
@@ -575,7 +483,7 @@ object ZStudioMainForm: TZStudioMainForm
         Width = 666
         Height = 696
         Anchors = [akLeft, akTop, akRight, akBottom]
-        AutoFillColumns = True
+        AutoFillColumns = False
         ColCount = 3
         DefaultColWidth = 200
         DefaultRowHeight = 30
@@ -585,6 +493,7 @@ object ZStudioMainForm: TZStudioMainForm
         Options = [goColSizing, goRowSelect, goHeaderHotTracking, goHeaderPushedLook]
         TabOrder = 1
         OnClick = GridResultsClick
+        OnMouseUp = GridResultsMouseUp
         OnDblClick = GridResultsDblClick
         OnDrawCell = GridResultsDrawCell
         OnHeaderClick = GridResultsHeaderClick
@@ -626,6 +535,56 @@ object ZStudioMainForm: TZStudioMainForm
         Font.Name = 'Microsoft YaHei UI'
         ParentFont = False
       end
+    end
+  end
+  object PopupMainMenu: TPopupMenu
+    Left = 140
+    Top = 40
+    object MiMenuDeps: TMenuItem
+      Caption = '依赖库与项目环境中心…'
+      OnClick = MiDepsClick
+    end
+    object MiMenuWizard: TMenuItem
+      Caption = '项目接入向导…'
+      OnClick = MiWizardClick
+    end
+    object MiMenuShare: TMenuItem
+      Caption = '一键传播'
+      OnClick = MiMenuShareClick
+    end
+    object MiMenuSettings: TMenuItem
+      Caption = '设置…'
+      OnClick = MiMenuSettingsClick
+    end
+    object MiMenuSep1: TMenuItem
+      Caption = '-'
+    end
+    object MiMenuSync: TMenuItem
+      Caption = '同步站点数据'
+      OnClick = MiSyncClick
+    end
+    object MiMenuSource: TMenuItem
+      Caption = '下载源：GitHub'
+      OnClick = MiMenuSourceClick
+    end
+    object MiMenuSep2: TMenuItem
+      Caption = '-'
+    end
+    object MiMenuTheme: TMenuItem
+      Caption = '切换到深色'
+      OnClick = MiToggleThemeClick
+    end
+  end
+  object PopupRepoMenu: TPopupMenu
+    Left = 196
+    Top = 40
+    object MiRepoGithub: TMenuItem
+      Caption = '访问 GitHub 仓库'
+      OnClick = MiRepoGithubClick
+    end
+    object MiRepoGitee: TMenuItem
+      Caption = '访问 Gitee 仓库'
+      OnClick = MiRepoGiteeClick
     end
   end
   object TimerPoll: TTimer
