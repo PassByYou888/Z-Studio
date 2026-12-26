@@ -1,0 +1,119 @@
+{
+  "version": 1,
+  "workspace": "workspace",
+  "agent": {
+    "provider": "local",
+    "model": "",
+    "profile": "general",
+    "permission_mode": "standard",
+    "max_steps": 14,
+    "max_tool_calls": 40,
+    "parallel_tool_calls": false,
+    "max_parallel_tool_calls": 1,
+    "max_history_chars": 180000,
+    "enable_tools": true
+  },
+  "context": {
+    "rules": [
+      "Z-AGENTHUB.md"
+    ],
+    "memory_file": ".z_agenthub/memory.jsonl",
+    "plan_file": ".z_agenthub/plan.json",
+    "audit_file": ".z_agenthub/audit.jsonl"
+  },
+  "security": {
+    "allow_outside_workspace": false,
+    "command_mode": "allowlist",
+    "command_allowlist": [
+      "git",
+      "python"
+    ],
+    "execution": {
+      "isolation": true,
+      "inherit_env": false,
+      "env_allowlist": [
+        "PATH",
+        "SYSTEMROOT",
+        "WINDIR",
+        "TEMP",
+        "TMP",
+        "HOME",
+        "USERPROFILE"
+      ],
+      "env_deny_patterns": [
+        ".*(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL|AUTH).*"
+      ],
+      "env": {}
+    }
+  },
+  "orchestration": {
+    "enabled": false
+  },
+  "deployment": {
+    "host": "127.0.0.1",
+    "port": 19200,
+    "auth": {
+      "enabled": true,
+      "tokens": [
+        {
+          "token": "env:Z_AGENTHUB_ADMIN_TOKEN",
+          "user": "admin",
+          "role": "admin",
+          "tenant": "default"
+        },
+        {
+          "token": "env:Z_AGENTHUB_OPERATOR_TOKEN",
+          "user": "operator",
+          "role": "operator",
+          "tenant": "default"
+        },
+        {
+          "token": "env:Z_AGENTHUB_VIEWER_TOKEN",
+          "user": "viewer",
+          "role": "viewer",
+          "tenant": "default"
+        }
+      ]
+    },
+    "tenants": {}
+  },
+  "evaluation": {
+    "enabled": false
+  },
+  "sources": {
+    "builtin": {
+      "enabled": true,
+      "allow_write": false,
+      "allow_python": false,
+      "allow_shell": false
+    },
+    "lingofuse": {
+      "enabled": false
+    },
+    "mcp_servers": [
+      {
+        "id": "zstudio",
+        "language": "zstudio",
+        "transport": "stdio",
+        "command": [
+          "__ZSTUDIO_CLI__",
+          "--mcp"
+        ],
+        "risk": "execute",
+        "timeout_s": 3600
+      }
+    ]
+  },
+  "gpu": {
+    "enabled": false
+  },
+  "rag": {
+    "enabled": false
+  },
+  "search": {
+    "enabled": false
+  },
+  "llama": {
+    "enabled": false
+  }
+}
