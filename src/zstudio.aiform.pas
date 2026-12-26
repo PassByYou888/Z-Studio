@@ -64,7 +64,7 @@ end;
 function TZStudioAiForm.FindAgentHubExe: string;
 var
   EnvValue, ExeDir, ParentDir, Candidate: string;
-  Candidates: array[0..5] of string;
+  Candidates: array[0..3] of string;
   I: Integer;
 begin
   Result := '';
@@ -77,8 +77,6 @@ begin
   Candidates[1] := IncludeTrailingPathDelimiter(ParentDir) + 'Z-AgentHub\bin\ZAgentHub.Desktop.exe';
   Candidates[2] := IncludeTrailingPathDelimiter(ExeDir) + '..\Z-AgentHub\bin\ZAgentHub.Desktop.exe';
   Candidates[3] := IncludeTrailingPathDelimiter(ParentDir) + 'agenthub\bin\ZAgentHub.Desktop.exe';
-  Candidates[4] := 'R:\Z-AgentHub\bin\ZAgentHub.Desktop.exe';
-  Candidates[5] := 'G:\Z-AgentHub\bin\ZAgentHub.Desktop.exe';
   for I := 0 to High(Candidates) do
   begin
     Candidate := ExpandFileName(Candidates[I]);
