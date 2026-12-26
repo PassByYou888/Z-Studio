@@ -1,6 +1,15 @@
-# Z-Studio 2.11 使用说明
+# Z-Studio 2.12 使用说明
 
-## 2.11 数据来源与启动流程
+## 2.12 MCP / AI 助手 / Z-AgentHub
+
+- **AI 操作入口**：启动 Z-Studio → 右上角 `菜单 ▾` 顶部点 `AI 助手 / MCP 接入…`，在弹窗里查看 Z-AgentHub 是否就绪，点“打开 Z-AgentHub”启动（安装包已随装）；弹窗还可一键复制 stdio 命令、通用 `mcpServers` JSON 与 HTTP 端点，供其他 MCP 客户端接入。
+- **自然语言操作**：在 Z-AgentHub 里直接说需求，例如「搜索语音相关 Demo 并运行」「下载 Z-Opus 并准备 Python 环境」「把 zExpression 接入我的工程」。Z-AgentHub 通过 `agenthub/z_agenthub.json` 预置的 `zstudio` MCP 连接（`{app}\zstudio-cli.exe --mcp`）自动调用 18 个 `zstudio_*` 工具完成搜索、下载、环境准备、构建、运行与工程接入；工具语义与 GUI 按钮/CLI 命令一致。
+- **模型配置**：预置配置不写入云模型密钥。可在 Z-AgentHub 设置里选择 provider/model 并填 API Key；或本机启动 LM Studio（OpenAI 兼容端点 `http://127.0.0.1:1234/v1`）并加载模型；没有模型时仍可在 Z-AgentHub 里查看与手动调用已注册的 Z-Studio 工具。
+- **命令行直连**：`zstudio-cli.exe --mcp`（stdio）；`zstudio-cli.exe --mcp-http --mcp-host=127.0.0.1 --mcp-port=18765 --mcp-token=<token>`（HTTP，`POST /mcp`、`GET /healthz`）；`zstudio-cli.exe --run-demo <demo-id>` 一键运行 Demo。
+- **安装包**：`dist/ZStudio-Setup-2.12.0.exe`（52,648,222 字节，SHA-256 `2203d35feace0cae5a3aec4a65d7fa8e851ffd0c1d1093c432c440ba51654f4d`）；安装后目录含 `ZStudio.exe`、`zstudio-cli.exe`、`agenthub/`、`tools/`、`assets/` 与文档；首次安装自动生成 `agenthub/z_agenthub.json`（已有配置不覆盖），并创建桌面/开始菜单的 Z-Studio 与 Z-Studio AI 助手快捷方式。
+- **数据与自带包不变**：目录与截图仍由启动时的网站 bootstrap 决定，Git / curl / 7-Zip / Python 3.12 / pmmake 继续随包自带，后台任务、项目接入、依赖库中心、一键传播全部保留。
+
+## 2.11 数据来源与启动流程（历史）
 
 - **启动**：Z-Studio 每次启动先从 `https://zpascal.net/api/zstudio/bootstrap.json` 下载运行数据（目录、在线截图索引、下载包与依赖资产规则），解析进 `%LOCALAPPDATA%\ZStudio\zstudio.db`（Schema 6）；断网时自动改用上次缓存 `runtime-cache.json`，界面状态栏与右上角 `菜单 ▾ → 同步站点数据`（或工具条“刷新”）会提示来源。
 - **截图**：Demo 预览图墙与放大查看器直接访问网站 `https://zpascal.net/assets/zstudio/demo/<id>.<ext>`，本机缓存位于 `%LOCALAPPDATA%\ZStudio\image-cache\`；客户端不再内嵌任何预览图。

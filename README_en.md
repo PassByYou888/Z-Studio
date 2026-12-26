@@ -1,4 +1,4 @@
-# Z-Studio 2.11
+# Z-Studio 2.12
 
 > **Z-series open-source navigation**: this project is part of the Z-series open-source ecosystem. Project entry [zpascal.net/zstudio.html](https://zpascal.net/zstudio.html) · Capability and download overview [zpascal.net](https://zpascal.net/) · Desktop workbench [Z-Studio](https://zpascal.net/zstudio.html) · GitHub [@PassByYou888](https://github.com/PassByYou888) · Feedback [Issues](https://github.com/PassByYou888/Z-Studio/issues)
 
@@ -9,7 +9,23 @@
 
 **A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository/model download, demo launch, Python dependency preparation, C++ toolchain builds, knowledge lookup, Markdown import, and online site-data sync. Version 2.5 added one-click sharing; version 2.6 turns Z-Studio into an installed desktop experience launcher whose setup bundles Git, curl, 7-Zip, Python (with venv and pip), and pmmake, adds one-click GitHub/Gitee download-source switching with automatic fallback, combined project + companion-model downloads, ModelScope model downloads, and a multi-stage task progress card; version 2.7 adds User Project Integration, linking a locally downloaded or cloned Pascal repository into an existing or new local project through PascalMake; version 2.8 adds the Dependency Download Center with multi-platform LingoFuse runtime packages, C/C++ runtime packages, arbitrary-URL downloads with automatic multi-source fallback, and per-project isolated Python/PyTorch environments; version 2.9 replaced the single-TForm custom renderer with paired Lazarus/FPC `.lfm` form design files and `.pas` units, native LCL controls, and a light default theme with dark mode preserved; version 2.10 embeds a preview-image catalog for every demo in the SQLite seed database (935 demos, 1,588 unique images, 3,808 demo-image links, about 40.4 MB of JPEG BLOBs) and ships it inside the installer, so clicking any demo reveals its preview gallery and an image viewer; it also lowers the base UI font to about 9.75pt, unifies button widths and row heights, removes text clipping/overlap and white letterboxing in dark mode, and keeps the `.lfm` + `.pas` paired-form workflow verified by running screenshots. MIT license.**
 
-## 2.11 Website-driven runtime data (latest)
+## 2.12 MCP + Z-AgentHub + AI assistant (latest)
+
+Version 2.12 builds on 2.11's website-driven runtime so that people, scripts and AI agents share one capability layer:
+
+- **Native MCP server (stdio and HTTP).** New `src/zstudio.mcp.pas`; `zstudio-cli.exe --mcp` (or `ZStudio.exe --mcp`) serves MCP over stdio, and `zstudio-cli.exe --mcp-http --mcp-port=18765 --mcp-host=127.0.0.1 [--mcp-token=...]` serves Streamable HTTP (`POST /mcp`, `GET /healthz`). Protocol version `2025-06-18`; serverInfo `z-studio` / `Z-Studio` / `2.12.0`.
+- **18 `zstudio_*` tools + 3 resources:** `status`, `search`, `check_environment`, `list_dependencies`, `prepare_environment`, `download_repo`, `run_repo`, `run_demo`, `download_model`, `download_bundle`, `download_dependency`, `download_url`, `prepare_project_env`, `integrate_project`, `sync_data`, `import_knowledge`, `probe_pip`, `open_gui`; resources `zstudio://guide`, `zstudio://status`, `zstudio://dependencies`. They reuse the same `ZStudio.Config / Store / Engine / Env / Online / Projects` core as the GUI and CLI.
+- **CLI additions:** `--version`, `--help`, `--mcp`, `--mcp-http`, `--mcp-host`, `--mcp-port`, `--mcp-token`, `--run-demo <id>`, `--offline`, alongside the existing 18 main commands; the console target still links no LCL and emits machine-readable JSON.
+- **Z-AgentHub bundled in the installer:** `ZStudio-Setup-2.12.0.exe` ships `agenthub/` (desktop `bin/ZAgentHub.Desktop.exe` plus a clean HEAD snapshot), bundled Python, and `workspace/Z-AGENTHUB.md`. Installation generates `agenthub/z_agenthub.json` with `sources.mcp_servers[0]` pointing at the installed `zstudio-cli.exe --mcp` (`risk: execute`, timeout 3600s); an existing user config is never overwritten.
+- **GUI "AI 助手 / MCP 接入..." dialog:** the top item in the `菜单 ▾` menu opens the native `zstudio.aiform.lfm/.pas` dialog showing Z-AgentHub readiness, copyable stdio command / generic `mcpServers` JSON / HTTP endpoint and tool notes, with one-click launch of Z-AgentHub and copy actions; it follows the active theme.
+- **Verified on 2026-12-26:** `pmmake` Release build 2/2 passed (0 warnings); GUI smoke `docs/smoke212.json` returns `ok=true, errors=[]` with 20 screenshots including `zstudio_ai_mcp.png`; MCP stdio/HTTP protocol tests pass; the installed bundle's bundled Python registers all 18 `mcp__zstudio__*` tools in Z-AgentHub (27 tools total) and successfully calls `zstudio_status` and `zstudio_search`; installer `dist/ZStudio-Setup-2.12.0.exe` is 52,648,222 bytes, SHA-256 `2203d35feace0cae5a3aec4a65d7fa8e851ffd0c1d1093c432c440ba51654f4d`; silent installation yields CLI 2.12.0, auto-generated `z_agenthub.json`, `hub_server.py --check` `ok=true`, and both desktop and Start Menu shortcuts.
+- **Model note:** the preset Z-AgentHub config binds no cloud model key; it targets a local OpenAI-compatible endpoint (e.g. LM Studio `http://127.0.0.1:1234/v1`) or the provider/model configured in Z-AgentHub settings. A mock OpenAI-compatible endpoint verified the full `z_agenthub.py --prompt "帮我搜索 TTS 相关 Demo"` agent loop: the model sees 27 tools, calls `zstudio_search`, and returns `tts-studio` results (`ok=true, steps=2, error=""`). The bundled Git, curl, 7-Zip, Python and pmmake remain unchanged, and runtime catalogs/screenshots/download rules still come from the website bootstrap.
+
+See [docs/CLI_GUIDE.md](docs/CLI_GUIDE.md) and [docs/USAGE.md](docs/USAGE.md) for command details and troubleshooting. Screenshot:
+
+![Z-Studio AI assistant / MCP dialog](docs/screenshots/zstudio_ai_mcp.png)
+
+## 2.11 Website-driven runtime data
 
 Version 2.11 turns Z-Studio from a self-contained data bundle into a website-driven client:
 
@@ -178,6 +194,9 @@ bin/zstudio-cli.exe --project-env "<ProjectDir>" --python-version=3.12 --torch-v
 bin/zstudio-cli.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" --project-dir "<ProjectDir>" --pmmake="<pmmake.exe>" --out=integrate.json
 bin/zstudio-cli.exe --import-kb="<MarkdownDir>" --out=import.json
 bin/zstudio-cli.exe --sync-site --site-base=https://zpascal.net --out=sync.json
+bin/zstudio-cli.exe --run-demo tts-studio --out=rundemo.json
+bin/zstudio-cli.exe --mcp
+bin/zstudio-cli.exe --mcp-http --mcp-port=18765 --mcp-host=127.0.0.1 --mcp-token=<token>
 bin/zstudio-cli.exe --version
 ```
 

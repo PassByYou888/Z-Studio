@@ -1,8 +1,16 @@
-# Z-Studio 2.11 界面设计说明（LCL `.lfm` + `.pas` 原生窗体体系）
+# Z-Studio 2.12 界面设计说明（LCL `.lfm` + `.pas` 原生窗体体系）
 
 日期：2026-12-26
 
-## 2.11 界面与在线截图（最新）
+## 2.12 新增：AI 助手 / MCP 接入弹窗（最新）
+
+- 新窗口 `TZStudioAiForm`（`src/zstudio.aiform.lfm` + `src/zstudio.aiform.pas`，标准 LCL 控件全在 `.lfm`，`.pas` 只绑事件与拼可复制配置文本，正文 16px≈12pt），由主窗 `菜单 ▾` 顶部 `AI 助手 / MCP 接入…` 打开；随主窗浅色/深色主题刷新。
+- 内容：标题“AI 助手 · Z-Studio MCP”、说明、Z-AgentHub 就绪状态（绿色已就绪 / 琥珀未找到）、只读多行配置区（stdio 命令、通用 `mcpServers` JSON、HTTP 端点与工具说明）、底部提示与按钮“打开 Z-AgentHub”“复制 MCP 配置”“复制 stdio 命令”“复制 HTTP 端点”“关闭”。
+- 路径探测：`Z_AGENTHUB_DESKTOP` 环境变量 → exe 同目录/父目录 `agenthub\bin\ZAgentHub.Desktop.exe` → 同级 `Z-AgentHub\bin` → 开发机常见安装位置；启动时以 `agenthub` 为工作目录分离运行。
+- 截图：`docs/screenshots/zstudio_ai_mcp.png`（`--smoke` 用 `GetFormImage` 捕获，避免被遮挡桌面干扰）。
+- 主窗标题更新为「Z-Studio 2.12 · Z 系本地体验启动器」，`PopupMainMenu` 顶部新增 `AI 助手 / MCP 接入…`；其余 2.11 布局、字号、行高、三列结果表与主题规范保持不变。
+
+## 2.11 界面与在线截图（历史）
 
 - 窗体结构、字号（`Font.Height=-13/-14/-17~-19/-23`）、按钮尺寸（头部菜单 124×32、刷新 96×30、底部 148×34）、结果表行高 40（表头 32）与 `.lfm` + `.pas` 成对实现全部沿用 2.10/2.11 权威标准，未新增运行期堆控件代码。
 - 主窗口标题更新为「Z-Studio 2.11 · Z 系本地体验启动器」，副标题为「Z 系开源项目本地体验启动器 · 2.11.0 · 网站驱动运行数据 · 在线 Demo 预览图库」。

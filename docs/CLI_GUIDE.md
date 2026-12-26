@@ -1,7 +1,8 @@
 # Z-Studio CLI 命令体系（zstudio-cli）
 
-> 版本：2.11.0（构建日期 2026-12-26）
+> 版本：2.12.0（构建日期 2026-12-26）
 >
+> 2.12 新增原生 MCP 服务（`--mcp` stdio、`--mcp-http` Streamable HTTP，18 个 `zstudio_*` 工具与 3 个资源）和 `--run-demo`；安装包随装 Z-AgentHub 并预配置指向本 CLI 的 MCP 连接，详见第 5.5 节。
 > 2.11 起 CLI 不再依赖种子数据库：每个需要目录的命令先同步网站 bootstrap（`--offline` 用缓存），`--check` 的 `data_source` 说明本次来源，`curated_image_count` 表示在线截图索引条数。
 > 适用可执行文件：`bin/zstudio-cli.exe`
 > 对应源码：`src/zstudio-cli.lpr`（纯控制台入口）+ `src/zstudio.cli.pas`（与桌面版共享的命令实现）
@@ -141,7 +142,10 @@ python tools/verify_cli.py
 - `--with-torch`：工程独立环境同时安装 PyTorch
 - `--project-name=<name>`：`--integrate-project` 的工程名
 - `--repo-name=<name>`：`--integrate-project` 引用的仓库名
-- `--help`、`-h`、`--version`：帮助与版本
+- `--mcp`：以 MCP stdio 服务运行（阻塞式 JSON-RPC 会话，供 Z-AgentHub / AI 客户端连接）
+- `--mcp-http`：以 MCP Streamable HTTP 服务运行（`POST /mcp`、`GET /healthz`）；配合 `--mcp-host=<ip>`（默认 127.0.0.1）、`--mcp-port=<port>`（默认 18765）、`--mcp-token=<token>`（可选 Bearer 校验）
+- `--run-demo <demo-id>`：一键准备并运行 Demo（下载依赖/环境/构建的自动化闭环，替代原 `--launch` 的手动步骤）
+- `--help`、`-h`、`--version`：帮助与版本（2.12 起 `--version` 与 `--help` 为独立可执行入口）
 
 
 > 说明：核心配置解析支持 `--opt=value`；开关型选项只需写 `--force`、`--reset-db`、`--no-build`、`--with-torch`。
@@ -154,6 +158,7 @@ python tools/verify_cli.py
 - 数据与知识：`--list`、`--search`、`--import-kb`、`--sync-site`：列出/检索 SQLite 条目、导入本地 Markdown、同步站点项目与更新动态
 - 下载与运行：`--launch`、`--download-repo`、`--run-repo`、`--download-model`、`--download-bundle`、`--deps`、`--download-dep`、`--download-url`：启动本机 Demo、下载/构建仓库、下载模型或组合包、列出并下载 LingoFuse/C/C++ 依赖、任意 URL 多源下载
 - 工程接入：`--integrate-project`：把本地/已下载的 Pascal 仓库接入已有或新建 Pascal 工程
+- MCP 服务（2.12）：`--mcp`、`--mcp-http`：把同一套 Z-Studio 能力以 MCP 工具/资源暴露给 AI 客户端与 Z-AgentHub
 
 
 ### 5.1 自检与环境
@@ -328,6 +333,29 @@ bin/zstudio-cli.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" -
 
 输出：`ok`、`command`、`repo_id`、`repo_name`、`repo_dir`、`project_name`、`project_dir`、`project_kind`、`pmmake_file`、`unit_dir_count`、`unit_paths`、`sample_uses`、`generated_files`、`message`、`log_tail`；仓库未下载或不存在返回 `repo_not_downloaded` / `repo_not_found_or_not_local`，退出码 2。
 
+### 5.5 MCP 服务（2.12）
+
+Z-Studio 自带原生 MCP 服务（源码 `src/zstudio.mcp.pas`），与 CLI/GUI 共享同一套核心，协议版本 `2025-06-18`，serverInfo `z-studio` / `Z-Studio` / `2.12.0`。
+
+- stdio：`zstudio-cli.exe --mcp`（或 `ZStudio.exe --mcp`），适合 Z-AgentHub 等本机 AI 客户端。
+- Streamable HTTP：`zstudio-cli.exe --mcp-http --mcp-host=127.0.0.1 --mcp-port=18765 [--mcp-token=<token>]`，`POST /mcp` 处理 JSON-RPC，`GET /healthz` 返回健康信息；配置 `--mcp-token` 后请求需带 `Authorization: Bearer <token>`。
+- 18 个工具：`zstudio_status`、`zstudio_search`、`zstudio_check_environment`、`zstudio_list_dependencies`、`zstudio_prepare_environment`、`zstudio_download_repo`、`zstudio_run_repo`、`zstudio_run_demo`、`zstudio_download_model`、`zstudio_download_bundle`、`zstudio_download_dependency`、`zstudio_download_url`、`zstudio_prepare_project_env`、`zstudio_integrate_project`、`zstudio_sync_data`、`zstudio_import_knowledge`、`zstudio_probe_pip`、`zstudio_open_gui`。
+- 3 个资源：`zstudio://guide`、`zstudio://status`、`zstudio://dependencies`。
+- 通用 `mcpServers` 配置片段（路径按实际安装目录替换）：
+
+```json
+{
+  "mcpServers": {
+    "zstudio": {
+      "command": "<Z-Studio 安装目录>/zstudio-cli.exe",
+      "args": ["--mcp"]
+    }
+  }
+}
+```
+
+- 安装包集成：`ZStudio-Setup-2.12.0.exe` 在 `{app}\agenthub\` 内嵌 Z-AgentHub，并自动生成 `z_agenthub.json`，其中 `sources.mcp_servers[0]` 指向本目录 `zstudio-cli.exe --mcp`；GUI `菜单 ▾ → AI 助手 / MCP 接入…` 可查看就绪状态与一键复制配置。
+
 ## 6. 典型脚本用法
 
 ### 6.1 PowerShell：检查 + 过滤失败
@@ -375,6 +403,19 @@ bin/zstudio-cli.exe --download-repo Z-Opus --install-root="<ReposDir>" --out=rep
 bin/zstudio-cli.exe --integrate-project "<ReposDir>\Z-Opus" --project-name "MyApp" --project-dir "<WorkDir>\MyApp" --pmmake="<pmmake.exe>" --out=integrate.json
 ```
 
+### 6.5 MCP / AI 操作
+
+```powershell
+# Z-AgentHub 或任意 MCP 客户端通过 stdio 连接（安装包已预置 z_agenthub.json）
+bin/zstudio-cli.exe --mcp
+# 本机 HTTP 端点（可选 token）
+bin/zstudio-cli.exe --mcp-http --mcp-host=127.0.0.1 --mcp-port=18765 --mcp-token=local-dev
+# 一键运行 Demo（AI 可调用 zstudio_run_demo 达到同等效果）
+bin/zstudio-cli.exe --run-demo tts-studio --out=rundemo.json
+```
+
+在 Z-AgentHub 中直接对 AI 说「帮我搜索语音相关 Demo 并运行」即可，Agent 会按需调用 `zstudio_search`、`zstudio_run_demo` 等工具完成下载、环境准备与运行；未配置模型时可在 Z-AgentHub 设置中填写 provider/model 或连接本机 LM Studio（`http://127.0.0.1:1234/v1`）。
+
 ## 7. 数据、配置与路径优先级
 
 - 本机默认目录：`%LOCALAPPDATA%\ZStudio\`，包含 `zstudio.db`、`settings.ini`、`tools\`、`deps\`、`models\`、`logs\`、`share\` 等。
@@ -398,6 +439,7 @@ bin/zstudio-cli.exe --integrate-project "<ReposDir>\Z-Opus" --project-name "MyAp
 - 项目接入向导：`--integrate-project`
 - 知识导入 / 站点同步：`--import-kb` / `--sync-site`
 - GUI 截图冒烟：仅 `ZStudio.exe --smoke`；CLI 用 `--check` 做无界面自检
+- AI 助手 / MCP 接入弹窗（2.12）：无 GUI 弹窗；CLI 提供 `--mcp` / `--mcp-http` 服务与 `--run-demo`，桌面端弹窗展示配置并启动 Z-AgentHub
 
 
 `ZStudio.exe` 仍保留同样的 CLI 开关（共享 `ZStudio.Cli`），但它是 GUI 子系统，脚本自动化应优先调用 `bin/zstudio-cli.exe` 并用 `--out` 或 stdout 读取 JSON。
@@ -415,3 +457,4 @@ bin/zstudio-cli.exe --integrate-project "<ReposDir>\Z-Opus" --project-name "MyAp
 - `--download-*`、`--sync-site`、`--probe-pip` 需要网络；私有模型可能要求 ModelScope 登录态。
 - `--launch` 只负责启动本机已有 Demo 可执行文件，不替代 `--run-repo` 的下载/构建闭环。
 - `--smoke` 的截图断言与 `--show-share` 等桌面交互只存在于 `ZStudio.exe`；CLI 只做 JSON 命令与退出码。
+- 2.12 MCP 服务为 Windows 实现（复用 WinHTTP 等平台单元），默认只监听本机 `127.0.0.1`；跨平台客户端连接需自行做好网络与 token 隔离。Z-AgentHub 预置配置不绑定云模型密钥，需本机 OpenAI 兼容端点或用户自行填写 provider/model。

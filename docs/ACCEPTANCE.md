@@ -1,3 +1,15 @@
+# Z-Studio 2.12 验收记录
+
+## 2.12 MCP + Z-AgentHub + AI 助手验收（2026-12-26）
+
+- 构建：`pmmake pmmake.pms --build --mode=Release --rebuild` → GUI + CLI 2/2 通过，0 warnings、0 failures；版本 `2.12.0 (2026-12-26)`。
+- GUI 冒烟：`docs/smoke212.json` → `ok=true, errors=[]`；仓库 81、Demo 935、模型 120、知识 110、在线截图索引 1588、项目 35、动态 60；生成 20 张实机截图（`docs/screenshots/`），新增 `zstudio_ai_mcp.png`（AI 助手 / MCP 弹窗），原有主界面/设置/主题/向导/依赖库/传播断言全部通过。
+- MCP 协议：stdio 与 Streamable HTTP 测试通过（initialize / tools/list 18 个 `zstudio_*` / resources/list 3 个 / tools/call）；HTTP `GET /healthz` 正常。
+- Z-AgentHub 运行期：安装版目录用随包 Python 跑 `agenthub/src/hub_server.py --config agenthub/z_agenthub.json --check` → `ok=true, issues=[], warnings=[], enabled_mcp_servers=1, deployment_auth_enabled=true, deployment_port=19200`；`HubRuntime` 加载后 `MCP_INFOS` 显示 `zstudio` 已连接，注册 18 个 `mcp__zstudio__*` 工具（总 27），成功调用 `zstudio_status`（版本 2.12.0、schema 6）与 `zstudio_search`（query TTS, kind demo, total 7）。
+- 安装包：`dist/ZStudio-Setup-2.12.0.exe` 52,648,222 字节，SHA-256 `2203d35feace0cae5a3aec4a65d7fa8e851ffd0c1d1093c432c440ba51654f4d`；静默安装到隔离空目录成功，安装目录含 `ZStudio.exe`、`zstudio-cli.exe`、`agenthub/`、`tools/`、`assets/`、文档和卸载器；`z_agenthub.json` 2408 字节自动生成且 `command` 指向安装目录 `zstudio-cli.exe --mcp`；桌面 `Z-Studio.lnk`、`Z-Studio AI 助手.lnk` 与开始菜单三项快捷方式齐全；安装版 `ZStudio.exe --smoke` → `ok=true, errors=[]`；卸载后快捷方式与卸载注册项清理干净（用户配置目录按设计保留）。
+- 自然语言闭环（mock OpenAI 兼容端点）：`z_agenthub.py --prompt "帮我搜索 TTS 相关 Demo" --json` → 模型请求携带 27 个工具（含 18 个 `mcp__zstudio__*`）→ 自动调用 `mcp__zstudio__zstudio_search`（query=TTS, kind=demo, limit=2）→ 返回 `ok=true, steps=2, error=""`，结果含 `tts-studio` 等 2 条 Demo；证明「自然语言 → Z-AgentHub Agent Loop → Z-Studio MCP → JSON 结果 → 模型总结」链路贯通。
+- 已知边界：未在本机验证真实大模型自然语言端到端闭环（当前环境无本地模型后端，Z-AgentHub 预置配置不绑定云模型密钥）；已用 mock OpenAI 兼容端点验证完整 Agent Loop 与 MCP 调用，用户配置本地 LM Studio 或云模型后即可用自然语言驱动。未在 macOS / Linux 实跑。
+
 # Z-Studio 2.11 验收记录
 
 日期：2026-12-25
