@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-EXPECTED_VERSION = "2.12.0"
+EXPECTED_VERSION = "2.13.0"
 
 
 def fail(message: str) -> None:

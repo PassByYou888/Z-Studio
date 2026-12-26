@@ -27,7 +27,7 @@ uses
 const
   MCP_SERVER_NAME = 'z-studio';
   MCP_SERVER_TITLE = 'Z-Studio';
-  MCP_SERVER_VERSION = '2.12.0';
+  MCP_SERVER_VERSION = '2.13.0';
   MCP_PROTOCOL_LATEST = '2025-06-18';
 
 var

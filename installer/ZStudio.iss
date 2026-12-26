@@ -8,7 +8,7 @@
 #endif
 
 #define MyAppName "Z-Studio"
-#define MyAppVersion "2.12.0"
+#define MyAppVersion "2.13.0"
 #define MyAppPublisher "PassByYou888"
 #define MyAppURL "https://zpascal.net/zstudio.html"
 #define MyAppExeName "ZStudio.exe"
@@ -57,7 +57,7 @@ Name: "aiicon"; Description: "创建 Z-Studio AI 助手（Z-AgentHub）桌面快
 ; 2.11: 不再安装 data\zstudio.db（运行数据由网站 /api/zstudio/bootstrap.json 启动时下发）
 Source: "{#StageDir}\ZStudio.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\zstudio-cli.exe"; DestDir: "{app}"; Flags: ignoreversion
-; 2.12: MCP + 随包安装 Z-AgentHub（Python 运行时、桌面控制台、Z-Studio MCP 预置配置模板与工作区规则）
+; 2.13: MCP + 随包安装 Z-AgentHub（Python 运行时、桌面控制台、Z-Studio MCP 预置配置模板与工作区规则）
 Source: "{#StageDir}\agenthub\*"; DestDir: "{app}\agenthub"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion recursesubdirs createallsubdirs

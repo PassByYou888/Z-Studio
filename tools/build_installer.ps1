@@ -10,7 +10,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 if ($OutDir -eq "") { $OutDir = Join-Path $Root "dist" }
 if ($ToolsDir -eq "") { $ToolsDir = Join-Path $Root "dist\bundle-tools" }
 
-$AppVersion = "2.12.0"
+$AppVersion = "2.13.0"
 $SetupName = "ZStudio-Setup-$AppVersion.exe"
 
 $Required = @(
@@ -45,8 +45,6 @@ if ([string]::IsNullOrWhiteSpace($AgentHubDir)) {
   $Candidates = @()
   if ($env:Z_AGENTHUB_SOURCE) { $Candidates += $env:Z_AGENTHUB_SOURCE }
   $Candidates += (Join-Path (Split-Path -Parent $Root) "Z-AgentHub")
-  $Candidates += "R:\Z-AgentHub"
-  $Candidates += "G:\Z-AgentHub"
   foreach ($Candidate in $Candidates) {
     if (Test-AgentHubDir $Candidate) { $AgentHubDir = $Candidate; break }
   }

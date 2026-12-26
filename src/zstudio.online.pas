@@ -43,7 +43,7 @@ TZDownloadPackageSpec = record
 const
   Z_DOWNLOAD_PACKAGES: array[0..1] of TZDownloadPackageSpec = (
     (IdMatch: 'zstudio-desktop'; RepoMatch: 'z-studio'; ProductMatch: 'z-studio';
-     RepoSlug: 'Z-Studio'; Tag: 'v2.12.0'; Asset: 'ZStudio-Setup-2.12.0.exe'),
+     RepoSlug: 'Z-Studio'; Tag: 'v2.13.0'; Asset: 'ZStudio-Setup-2.13.0.exe'),
     (IdMatch: 'z-chart'; RepoMatch: 'z-chart'; ProductMatch: 'z-chart';
      RepoSlug: 'Z-Chart'; Tag: 'v1.0.0'; Asset: 'zchart-quickstart-win64-v1.0.0.zip')
   );
@@ -58,7 +58,7 @@ type
   end;
   TZDependencyAssets = array of TZDependencyAsset;
 
-{ Offline fallback catalog. On startup Z-Studio 2.12 replaces it with the
+{ Offline fallback catalog. On startup Z-Studio 2.13 replaces it with the
   dependency_assets array from the website bootstrap payload via
   ApplyRuntimeRulesJson; every entry resolves to up to three direct channels
   (zpascal.net mirror, GitHub Releases, Gitee Releases) and the engine falls

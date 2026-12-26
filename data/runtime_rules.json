@@ -1,14 +1,14 @@
 {
   "version": "2026-12-26",
-  "updated_at": "2026-12-26T02:40:00+08:00",
+  "updated_at": "2026-12-26T18:00:00+08:00",
   "download_packages": [
     {
       "id": "zstudio-desktop",
       "repo_match": "z-studio",
       "product_match": "z-studio",
       "repo_slug": "Z-Studio",
-      "tag": "v2.11.0",
-      "asset": "ZStudio-Setup-2.11.0.exe"
+      "tag": "v2.13.0",
+      "asset": "ZStudio-Setup-2.13.0.exe"
     },
     {
       "id": "z-chart",
@@ -20,28 +20,258 @@
     }
   ],
   "dependency_assets": [
-    {"id": "lingo-windows-x64", "title": "LingoFuse 动态库 · Windows x64", "category": "LingoFuse 动态库", "platform": "Windows x64", "detail": "Lingo 范式预编译动态库与接口，适用于 Win64 Pascal/C++ 工程", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_Windows_x64.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-windows-x86", "title": "LingoFuse 动态库 · Windows x86", "category": "LingoFuse 动态库", "platform": "Windows x86", "detail": "32 位 Windows 预编译动态库，适配旧版 32 位工程", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_Windows_x86.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-linux-x64", "title": "LingoFuse 动态库 · Linux x64", "category": "LingoFuse 动态库", "platform": "Linux x64", "detail": "Linux x86_64 预编译 so 动态库与头文件", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_Linux_x86_64.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-linux-arm64", "title": "LingoFuse 动态库 · Linux ARM64", "category": "LingoFuse 动态库", "platform": "Linux ARM64", "detail": "Linux AArch64 预编译动态库，适用于 ARM 服务器与开发板", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_Linux_ARM64.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-linux-arm32", "title": "LingoFuse 动态库 · Linux ARM32", "category": "LingoFuse 动态库", "platform": "Linux ARM32", "detail": "Linux ARM 32 位预编译动态库", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_Linux_ARM32.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-linux-loongarch64", "title": "LingoFuse 动态库 · Linux LoongArch64", "category": "LingoFuse 动态库", "platform": "Linux LoongArch64", "detail": "龙芯 LoongArch 64 位预编译动态库", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_Linux_LoongArch64.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-linux-riscv64", "title": "LingoFuse 动态库 · Linux RISC-V64", "category": "LingoFuse 动态库", "platform": "Linux RISC-V64", "detail": "RISC-V 64 位预编译动态库", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_Linux_RISC_V64.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-freebsd-x64", "title": "LingoFuse 动态库 · FreeBSD x64", "category": "LingoFuse 动态库", "platform": "FreeBSD x64", "detail": "FreeBSD amd64 预编译动态库", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_FreeBSD_x64.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-macos-x64", "title": "LingoFuse 动态库 · macOS x64", "category": "LingoFuse 动态库", "platform": "macOS x64", "detail": "Intel Mac 预编译 dylib 与接口", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_macOS_x64.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-macos-arm64", "title": "LingoFuse 动态库 · macOS arm64", "category": "LingoFuse 动态库", "platform": "macOS arm64", "detail": "Apple Silicon 预编译 dylib 与接口", "repo_slug": "LingoFuse", "tag": "prebuild-20261224", "asset": "LingoFuse_Prebuild_macOS_arm64.zip", "gitee_tag": "prebuild-20261224"},
-    {"id": "lingo-tools-win64-dlls", "title": "LingoFuse Win64 DLL 运行库包", "category": "LingoFuse 工具与 DLL", "platform": "Windows x64", "detail": "LF_Prebuild_DLLs_Win64 动态库合集，供代码生成器与运行时调用", "repo_slug": "LingoFuse", "tag": "pre_build", "asset": "LF_Prebuild_DLLs_Win64.7z", "gitee_tag": "pre_build"},
-    {"id": "lingo-tools-codegen", "title": "LingoFuse CodeGen 预编译工具", "category": "LingoFuse 工具与 DLL", "platform": "Windows x64", "detail": "LF_CodeGenTool 预编译工具包（约 52 MB）", "repo_slug": "LingoFuse", "tag": "pre_build", "asset": "LF_CodeGenTool_Prebuild.7z", "gitee_tag": "pre_build"},
-    {"id": "ffmpeg-win64", "title": "FFmpeg 9.0.2 C/C++ 运行库 · Win64", "category": "C/C++ 依赖与运行库", "platform": "Windows x64", "detail": "含 ffmpeg.exe、ffprobe.exe、avcodec/avformat 等 DLL 与头文件，可直接接入 C++ 工程", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-win64.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-win32", "title": "FFmpeg 9.0.2 C/C++ 运行库 · Win32", "category": "C/C++ 依赖与运行库", "platform": "Windows x86", "detail": "32 位 Windows FFmpeg 预编译库、DLL 与工具", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-win32.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-winarm64", "title": "FFmpeg 9.0.2 C/C++ 运行库 · WinARM64", "category": "C/C++ 依赖与运行库", "platform": "Windows ARM64", "detail": "Windows on ARM 64 位 FFmpeg 预编译库", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-winarm64.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-linux64", "title": "FFmpeg 9.0.2 C/C++ 运行库 · Linux x64", "category": "C/C++ 依赖与运行库", "platform": "Linux x64", "detail": "Linux x86_64 FFmpeg 预编译库、so 与头文件", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-linux64.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-linux-arm64", "title": "FFmpeg 9.0.2 C/C++ 运行库 · Linux ARM64", "category": "C/C++ 依赖与运行库", "platform": "Linux ARM64", "detail": "Linux AArch64 FFmpeg 预编译库", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-linux-arm64.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-linux-loongarch64", "title": "FFmpeg 9.0.2 C/C++ 运行库 · LoongArch64", "category": "C/C++ 依赖与运行库", "platform": "Linux LoongArch64", "detail": "龙芯 LoongArch64 FFmpeg 预编译库", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-linux-loongarch64.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-freebsd-x64", "title": "FFmpeg 9.0.2 C/C++ 运行库 · FreeBSD x64", "category": "C/C++ 依赖与运行库", "platform": "FreeBSD x64", "detail": "FreeBSD amd64 FFmpeg 预编译库", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-freebsd-x64.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-macos-x64", "title": "FFmpeg 9.0.2 C/C++ 运行库 · macOS x64", "category": "C/C++ 依赖与运行库", "platform": "macOS x64", "detail": "Intel Mac FFmpeg 预编译库与 dylib", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-macos-x64.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-macos-arm64", "title": "FFmpeg 9.0.2 C/C++ 运行库 · macOS arm64", "category": "C/C++ 依赖与运行库", "platform": "macOS arm64", "detail": "Apple Silicon FFmpeg 预编译库与 dylib", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-macos-arm64.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-android-arm64", "title": "FFmpeg 9.0.2 C/C++ 运行库 · Android ARM64", "category": "C/C++ 依赖与运行库", "platform": "Android ARM64", "detail": "Android AArch64 FFmpeg 预编译 so 与头文件", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "ffmpeg-9.0.2-prebuilt-android-arm64.7z", "gitee_tag": "v1.0.0"},
-    {"id": "ffmpeg-all-platforms", "title": "FFmpeg 9.0.2 全平台合集", "category": "C/C++ 依赖与运行库", "platform": "全平台合集", "detail": "覆盖 Win/Linux/macOS/FreeBSD/Android/LoongArch 的 10 平台合集（约 179 MB）", "repo_slug": "Z-Raster", "tag": "v1.0.0", "asset": "Z-Raster-FFmpeg-9.0.2-prebuilt.zip", "gitee_tag": "v1.0.0"}
+    {
+      "id": "lingo-windows-x64",
+      "title": "LingoFuse 动态库 · Windows x64",
+      "category": "LingoFuse 动态库",
+      "platform": "Windows x64",
+      "detail": "Lingo 范式预编译动态库与接口，适用于 Win64 Pascal/C++ 工程",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_Windows_x64.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-windows-x86",
+      "title": "LingoFuse 动态库 · Windows x86",
+      "category": "LingoFuse 动态库",
+      "platform": "Windows x86",
+      "detail": "32 位 Windows 预编译动态库，适配旧版 32 位工程",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_Windows_x86.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-linux-x64",
+      "title": "LingoFuse 动态库 · Linux x64",
+      "category": "LingoFuse 动态库",
+      "platform": "Linux x64",
+      "detail": "Linux x86_64 预编译 so 动态库与头文件",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_Linux_x86_64.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-linux-arm64",
+      "title": "LingoFuse 动态库 · Linux ARM64",
+      "category": "LingoFuse 动态库",
+      "platform": "Linux ARM64",
+      "detail": "Linux AArch64 预编译动态库，适用于 ARM 服务器与开发板",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_Linux_ARM64.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-linux-arm32",
+      "title": "LingoFuse 动态库 · Linux ARM32",
+      "category": "LingoFuse 动态库",
+      "platform": "Linux ARM32",
+      "detail": "Linux ARM 32 位预编译动态库",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_Linux_ARM32.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-linux-loongarch64",
+      "title": "LingoFuse 动态库 · Linux LoongArch64",
+      "category": "LingoFuse 动态库",
+      "platform": "Linux LoongArch64",
+      "detail": "龙芯 LoongArch 64 位预编译动态库",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_Linux_LoongArch64.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-linux-riscv64",
+      "title": "LingoFuse 动态库 · Linux RISC-V64",
+      "category": "LingoFuse 动态库",
+      "platform": "Linux RISC-V64",
+      "detail": "RISC-V 64 位预编译动态库",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_Linux_RISC_V64.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-freebsd-x64",
+      "title": "LingoFuse 动态库 · FreeBSD x64",
+      "category": "LingoFuse 动态库",
+      "platform": "FreeBSD x64",
+      "detail": "FreeBSD amd64 预编译动态库",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_FreeBSD_x64.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-macos-x64",
+      "title": "LingoFuse 动态库 · macOS x64",
+      "category": "LingoFuse 动态库",
+      "platform": "macOS x64",
+      "detail": "Intel Mac 预编译 dylib 与接口",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_macOS_x64.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-macos-arm64",
+      "title": "LingoFuse 动态库 · macOS arm64",
+      "category": "LingoFuse 动态库",
+      "platform": "macOS arm64",
+      "detail": "Apple Silicon 预编译 dylib 与接口",
+      "repo_slug": "LingoFuse",
+      "tag": "prebuild-20261224",
+      "asset": "LingoFuse_Prebuild_macOS_arm64.zip",
+      "gitee_tag": "prebuild-20261224"
+    },
+    {
+      "id": "lingo-tools-win64-dlls",
+      "title": "LingoFuse Win64 DLL 运行库包",
+      "category": "LingoFuse 工具与 DLL",
+      "platform": "Windows x64",
+      "detail": "LF_Prebuild_DLLs_Win64 动态库合集，供代码生成器与运行时调用",
+      "repo_slug": "LingoFuse",
+      "tag": "pre_build",
+      "asset": "LF_Prebuild_DLLs_Win64.7z",
+      "gitee_tag": "pre_build"
+    },
+    {
+      "id": "lingo-tools-codegen",
+      "title": "LingoFuse CodeGen 预编译工具",
+      "category": "LingoFuse 工具与 DLL",
+      "platform": "Windows x64",
+      "detail": "LF_CodeGenTool 预编译工具包（约 52 MB）",
+      "repo_slug": "LingoFuse",
+      "tag": "pre_build",
+      "asset": "LF_CodeGenTool_Prebuild.7z",
+      "gitee_tag": "pre_build"
+    },
+    {
+      "id": "ffmpeg-win64",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · Win64",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "Windows x64",
+      "detail": "含 ffmpeg.exe、ffprobe.exe、avcodec/avformat 等 DLL 与头文件，可直接接入 C++ 工程",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-win64.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-win32",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · Win32",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "Windows x86",
+      "detail": "32 位 Windows FFmpeg 预编译库、DLL 与工具",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-win32.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-winarm64",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · WinARM64",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "Windows ARM64",
+      "detail": "Windows on ARM 64 位 FFmpeg 预编译库",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-winarm64.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-linux64",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · Linux x64",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "Linux x64",
+      "detail": "Linux x86_64 FFmpeg 预编译库、so 与头文件",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-linux64.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-linux-arm64",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · Linux ARM64",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "Linux ARM64",
+      "detail": "Linux AArch64 FFmpeg 预编译库",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-linux-arm64.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-linux-loongarch64",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · LoongArch64",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "Linux LoongArch64",
+      "detail": "龙芯 LoongArch64 FFmpeg 预编译库",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-linux-loongarch64.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-freebsd-x64",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · FreeBSD x64",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "FreeBSD x64",
+      "detail": "FreeBSD amd64 FFmpeg 预编译库",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-freebsd-x64.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-macos-x64",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · macOS x64",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "macOS x64",
+      "detail": "Intel Mac FFmpeg 预编译库与 dylib",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-macos-x64.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-macos-arm64",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · macOS arm64",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "macOS arm64",
+      "detail": "Apple Silicon FFmpeg 预编译库与 dylib",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-macos-arm64.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-android-arm64",
+      "title": "FFmpeg 9.0.2 C/C++ 运行库 · Android ARM64",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "Android ARM64",
+      "detail": "Android AArch64 FFmpeg 预编译 so 与头文件",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "ffmpeg-9.0.2-prebuilt-android-arm64.7z",
+      "gitee_tag": "v1.0.0"
+    },
+    {
+      "id": "ffmpeg-all-platforms",
+      "title": "FFmpeg 9.0.2 全平台合集",
+      "category": "C/C++ 依赖与运行库",
+      "platform": "全平台合集",
+      "detail": "覆盖 Win/Linux/macOS/FreeBSD/Android/LoongArch 的 10 平台合集（约 179 MB）",
+      "repo_slug": "Z-Raster",
+      "tag": "v1.0.0",
+      "asset": "Z-Raster-FFmpeg-9.0.2-prebuilt.zip",
+      "gitee_tag": "v1.0.0"
+    }
   ]
 }
