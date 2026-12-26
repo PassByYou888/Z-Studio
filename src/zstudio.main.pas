@@ -1,6 +1,6 @@
 unit ZStudio.Main;
 
-{ Z-Studio 2.12 main window — standard LCL controls defined in zstudio.main.lfm.
+{ Z-Studio 2.13 main window — standard LCL controls defined in zstudio.main.lfm.
 
   All visible widgets live in the .lfm form (panels, labels, edits, grid,
   buttons, status bar). The .pas unit contains only event handlers, data
@@ -23,7 +23,7 @@ uses
   ZStudio.Config, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Online,
   ZStudio.Util, ZStudio.Projects, ZStudio.Share, ZStudio.Theme,
   ZStudio.SettingsForm, ZStudio.ProjectWizard, ZStudio.DepsForm, ZStudio.ImageViewer,
-  ZStudio.AiForm;
+  ZStudio.AiForm, ZStudio.Render, ZStudio.Community, ZStudio.ShellUI;
 
 type
   TZStartupSyncThread = class(TThread)
@@ -108,6 +108,34 @@ type
     LblStartupSub: TLabel;
     TimerPoll: TTimer;
     TimerSmoke: TTimer;
+    PaintShell: TPaintBox;
+    ShellHost: TPanel;
+    TimerAnim: TTimer;
+    EditSearch: TEdit;
+    EditCommUser: TEdit;
+    EditCommPass: TEdit;
+    EditCommToken: TEdit;
+    MemoCommMsg: TMemo;
+    EditPushTitle: TEdit;
+    MemoPushText: TMemo;
+    EditContactName: TEdit;
+    EditContactEmail: TEdit;
+    EditContactSubject: TEdit;
+    MemoContactMsg: TMemo;
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+    procedure FormMouseWheel(Sender: TObject; Shift: TShiftState; WheelDelta: Integer;
+      MousePos: TPoint; var Handled: Boolean);
+    procedure PaintShellPaint(Sender: TObject);
+    procedure PaintShellMouseDown(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure PaintShellMouseMove(Sender: TObject; Shift: TShiftState; X, Y: Integer);
+    procedure PaintShellMouseUp(Sender: TObject; Button: TMouseButton;
+      Shift: TShiftState; X, Y: Integer);
+    procedure TimerAnimTimer(Sender: TObject);
+    procedure ShellEditFocus(Sender: TObject);
+    procedure ShellEditBlur(Sender: TObject);
+    procedure SearchEditChange(Sender: TObject);
+    procedure SearchEditKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
@@ -221,11 +249,46 @@ type
     FSmokeDetailOpened, FSmokeModelOpened, FSmokeKnowledgeOpened, FSmokeProjectOpened, FSmokeUpdateOpened: Boolean;
     FSmokeSettingsOpened, FSmokeThemeToggled, FSmokeRunHintOk, FSmokeSourceToggled, FSmokeBundleHintOk: Boolean;
     FSmokeWizardOpened, FSmokeIntegrateOk, FSmokeDepsOk: Boolean;
+    FSmokeCommunityOk: Boolean;
     FSmokeGalleryOk, FSmokeViewerOk: Boolean;
     FSmokeNameDescOk, FSmokeRepoMenuOk, FSmokeUpdatedAtOk: Boolean;
     FSmokeRepoDir, FSmokeProjDir, FSmokeShareChecked: string;
     FSmokeTaskShotTaken: Boolean;
     FSmokeStartupShotTaken: Boolean;
+
+    { 2.13 rendered shell + zpascal.net community integration }
+    FShellUI: TZShellUI;
+    FShellModel: TZShellModel;
+    FCommunity: TZCommunity;
+    FShellTicker: TStringArray;
+    FShellTickerBuilt: Boolean;
+    FToastText: string;
+    FToastTone: Integer;
+    FToastTick: QWord;
+    FSuppressSearchChange: Boolean;
+    FShellClosing: Boolean;
+    FShellRowsSrc: Pointer;
+    FShellRowsN: Integer;
+    FShellRowsSort: Integer;
+    FShellRowsAsc: Boolean;
+    FShellDataGen: Integer;
+    FShellGalleryKey: string;
+    FShellGalleryFiles: TStringArray;
+
+    procedure ShellRepaint;
+    procedure ShellLayoutInputs;
+    procedure SyncShellFromState;
+    procedure SyncShellRowsAndDetail;
+    procedure SyncShellGalleryFiles;
+    procedure BuildShellTicker;
+    procedure ShellAction(const ActionId: string; AInt: Integer; const AStr: string);
+    procedure CommunityChanged;
+    procedure OpenCommunityCenter(Tab: Integer);
+    procedure CloseCommunityCenter;
+    procedure ApplyShellEditTheme;
+    procedure StyleShellEdit(AEdit: TCustomEdit; BgColor: TColor);
+    function PlaceShellEdit(AEdit: TCustomEdit; const Id: string; BgColor: TColor): Boolean;
+    procedure ShellFocusInput(const Id: string);
 
     procedure ApplyTheme;
     function SyncRuntimeNow(Quiet: Boolean): Boolean;
@@ -304,6 +367,7 @@ type
     procedure SettleUI(AMs: Integer = 180);
     function Shot(const FileName: string): Boolean;
     function ShotWindow(AHandle: HWND; const FileName: string): Boolean;
+    function ShotForm(AForm: TCustomForm; const FileName: string): Boolean;
     procedure SmokeFail(const Msg: string);
     procedure SmokeGo(Step: Integer);
     procedure WriteSmokeResult;
@@ -321,7 +385,7 @@ implementation
 {$R *.lfm}
 
 const
-  ZSTUDIO_UI_VERSION = '2.12.0';
+  ZSTUDIO_UI_VERSION = '2.13.0';
 
 { TZStartupSyncThread }
 
@@ -676,6 +740,1079 @@ begin
     Result := Copy(Result, 1, 48);
 end;
 
+function ZShellHashHex(const S: string): string;
+var
+  H: Cardinal;
+  I: Integer;
+begin
+  H := 2166136261;
+  for I := 1 to Length(S) do
+  begin
+    H := H xor Ord(S[I]);
+    H := H * 16777619;
+  end;
+  Result := IntToHex(H, 8);
+end;
+
+function ZShellKindShort(const Kind: string): string;
+begin
+  if Kind = 'demo' then Result := 'Demo'
+  else if Kind = 'repo' then Result := '仓库'
+  else if Kind = 'model' then Result := '模型'
+  else if Kind = 'knowledge' then Result := '知识'
+  else if Kind = 'project' then Result := '项目'
+  else if Kind = 'update' then Result := '动态'
+  else Result := '全部';
+end;
+
+function ZShellKindIndex(const Code: string): Integer;
+begin
+  if Code = 'demo' then Result := 1
+  else if Code = 'repo' then Result := 2
+  else if Code = 'model' then Result := 3
+  else if Code = 'knowledge' then Result := 4
+  else if Code = 'project' then Result := 5
+  else if Code = 'update' then Result := 6
+  else Result := 0;
+end;
+
+function ZShellShortWhen(const S: string): string;
+begin
+  Result := Trim(S);
+  if Length(Result) >= 16 then
+    Result := Copy(Result, 6, 11)
+  else if Length(Result) = 10 then
+    Result := Copy(Result, 6, 5);
+end;
+
+function ZShellStatusTone(const S: string): Integer;
+begin
+  if (Pos('就绪', S) > 0) or (Pos('已下载', S) > 0) or (Pos('已核验', S) > 0) then
+    Result := 1
+  else if (Pos('需', S) > 0) or (Pos('待', S) > 0) or (Pos('未', S) > 0) or (Pos('失败', S) > 0) then
+    Result := 2
+  else
+    Result := 0;
+end;
+
+function ZShellNoticeTone(AColor: TColor): Integer;
+begin
+  if AColor = GZPalette.Success then
+    Result := 1
+  else if AColor = GZPalette.Warning then
+    Result := 2
+  else if AColor = GZPalette.Accent then
+    Result := 3
+  else
+    Result := 0;
+end;
+
+function ZShellSurfaceColor(Light, Alt: Boolean): TColor;
+begin
+  if Light then
+  begin
+    if Alt then Result := RGBToColor($F8, $FA, $FC) else Result := clWhite;
+  end
+  else
+  begin
+    if Alt then Result := RGBToColor($16, $22, $36) else Result := RGBToColor($11, $1A, $2C);
+  end;
+end;
+
+function ZShellTextColor(Light: Boolean): TColor;
+begin
+  if Light then
+    Result := RGBToColor($0F, $17, $2A)
+  else
+    Result := RGBToColor($F1, $F5, $F9);
+end;
+
+procedure TZStudioMainForm.ShellRepaint;
+begin
+  if FShellClosing or (FShellUI = nil) or (PaintShell = nil) then
+    Exit;
+  SyncShellFromState;
+  PaintShell.Invalidate;
+end;
+
+procedure TZStudioMainForm.StyleShellEdit(AEdit: TCustomEdit; BgColor: TColor);
+begin
+  if AEdit = nil then
+    Exit;
+  AEdit.BorderStyle := bsNone;
+  AEdit.Font.Name := 'Microsoft YaHei UI';
+  AEdit.Font.Size := 10;
+  AEdit.Font.Color := ZShellTextColor(FThemeLight);
+  AEdit.Color := BgColor;
+end;
+
+procedure TZStudioMainForm.ApplyShellEditTheme;
+var
+  AltBg: TColor;
+begin
+  AltBg := ZShellSurfaceColor(FThemeLight, True);
+  StyleShellEdit(EditSearch, ZShellSurfaceColor(FThemeLight, False));
+  StyleShellEdit(EditCommUser, AltBg);
+  StyleShellEdit(EditCommPass, AltBg);
+  StyleShellEdit(EditCommToken, AltBg);
+  if EditCommPass <> nil then
+    EditCommPass.PasswordChar := '*';
+  StyleShellEdit(MemoCommMsg, AltBg);
+  StyleShellEdit(EditPushTitle, AltBg);
+  StyleShellEdit(MemoPushText, AltBg);
+  StyleShellEdit(EditContactName, AltBg);
+  StyleShellEdit(EditContactEmail, AltBg);
+  StyleShellEdit(EditContactSubject, AltBg);
+  StyleShellEdit(MemoContactMsg, AltBg);
+end;
+
+function TZStudioMainForm.PlaceShellEdit(AEdit: TCustomEdit; const Id: string;
+  BgColor: TColor): Boolean;
+var
+  R: TRect;
+begin
+  Result := False;
+  if (AEdit = nil) or (FShellUI = nil) then
+    Exit;
+  if FShellUI.InputRect(Id, R) and (R.Right - R.Left >= 8) and (R.Bottom - R.Top >= 8) then
+  begin
+    if (AEdit.Left <> R.Left) or (AEdit.Top <> R.Top) or
+       (AEdit.Width <> R.Right - R.Left) or (AEdit.Height <> R.Bottom - R.Top) then
+      AEdit.SetBounds(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top);
+    if AEdit.Color <> BgColor then
+      AEdit.Color := BgColor;
+    if not AEdit.Visible then
+    begin
+      AEdit.Visible := True;
+      AEdit.BringToFront;
+    end;
+    Result := True;
+  end
+  else if AEdit.Visible then
+    AEdit.Visible := False;
+end;
+
+procedure TZStudioMainForm.ShellLayoutInputs;
+var
+  C: TZCommunity;
+  NormalBg, AltBg: TColor;
+  ShowSearch: Boolean;
+begin
+  if FShellClosing or (FShellUI = nil) then
+    Exit;
+  NormalBg := ZShellSurfaceColor(FThemeLight, False);
+  AltBg := ZShellSurfaceColor(FThemeLight, True);
+  C := FCommunity;
+  ShowSearch := ((not FStartupSyncing) and ((C = nil) or (not C.Open)));
+  if ShowSearch then
+    PlaceShellEdit(EditSearch, 'search', NormalBg)
+  else
+    EditSearch.Visible := False;
+
+  { Messages tab inputs }
+  if (C <> nil) and C.Open and (C.Tab = 0) and (not C.LoggedIn) then
+  begin
+    if not C.TokenMode then
+    begin
+      PlaceShellEdit(EditCommUser, 'comm.user', AltBg);
+      PlaceShellEdit(EditCommPass, 'comm.pass', AltBg);
+    end
+    else
+    begin
+      EditCommUser.Visible := False;
+      EditCommPass.Visible := False;
+    end;
+    if C.TokenMode then
+      PlaceShellEdit(EditCommToken, 'comm.token', AltBg)
+    else
+      EditCommToken.Visible := False;
+  end
+  else
+  begin
+    EditCommUser.Visible := False;
+    EditCommPass.Visible := False;
+    EditCommToken.Visible := False;
+  end;
+
+  if (C <> nil) and C.Open and (C.Tab = 0) and C.LoggedIn and (C.ActivePeer > 0) then
+    PlaceShellEdit(MemoCommMsg, 'comm.msg', AltBg)
+  else
+    MemoCommMsg.Visible := False;
+
+  { Push tab inputs }
+  if (C <> nil) and C.Open and (C.Tab = 1) and C.LoggedIn then
+  begin
+    PlaceShellEdit(EditPushTitle, 'push.title', AltBg);
+    PlaceShellEdit(MemoPushText, 'push.text', AltBg);
+  end
+  else
+  begin
+    EditPushTitle.Visible := False;
+    MemoPushText.Visible := False;
+  end;
+
+  { Contact tab inputs }
+  if (C <> nil) and C.Open and (C.Tab = 2) then
+  begin
+    PlaceShellEdit(EditContactName, 'contact.name', AltBg);
+    PlaceShellEdit(EditContactEmail, 'contact.email', AltBg);
+    PlaceShellEdit(EditContactSubject, 'contact.subject', AltBg);
+    PlaceShellEdit(MemoContactMsg, 'contact.msg', AltBg);
+  end
+  else
+  begin
+    EditContactName.Visible := False;
+    EditContactEmail.Visible := False;
+    EditContactSubject.Visible := False;
+    MemoContactMsg.Visible := False;
+  end;
+end;
+
+procedure TZStudioMainForm.SyncShellGalleryFiles;
+var
+  Key, Dir, FileName, Url, Ext: string;
+  I, Count, ExistingSize: Integer;
+  Img: TZDemoImage;
+  FS: TFileStream;
+  NeedWrite: Boolean;
+begin
+  if (FSelected <> nil) and (FImages <> nil) and (FImages.Count > 0) then
+    Key := FSelected.Id + '|' + IntToStr(FImages.Count) + '|' + TZDemoImage(FImages[0]).Url
+  else
+    Key := '(none)';
+  if Key = FShellGalleryKey then
+    Exit;
+  FShellGalleryKey := Key;
+  SetLength(FShellGalleryFiles, 0);
+  if (FSelected = nil) or (FSelected.Kind <> 'demo') or (FImages = nil) or (FImages.Count = 0) then
+    Exit;
+  Dir := IncludeTrailingPathDelimiter(LocalAppDir) + 'shell-gallery';
+  if not ForceDirectories(Dir) then
+    Exit;
+  Count := FImages.Count;
+  if Count > 6 then
+    Count := 6;
+  for I := 0 to Count - 1 do
+  begin
+    Img := TZDemoImage(FImages[I]);
+    if (Img = nil) or (Length(Img.Data) = 0) then
+      Continue;
+    Url := LowerCase(Img.Url);
+    Ext := '.png';
+    if (Pos('.jpg', Url) > 0) or (Pos('.jpeg', Url) > 0) then
+      Ext := '.jpg'
+    else if Pos('.png', Url) > 0 then
+      Ext := '.png';
+    FileName := Dir + PathDelim + ZShellHashHex(FSelected.Kind + '|' + FSelected.Id) + '_' + IntToStr(I) + Ext;
+    NeedWrite := True;
+    if FileExists(FileName) then
+    begin
+      ExistingSize := -1;
+      try
+        FS := TFileStream.Create(FileName, fmOpenRead or fmShareDenyNone);
+        try
+          ExistingSize := FS.Size;
+        finally
+          FS.Free;
+        end;
+      except
+        ExistingSize := -1;
+      end;
+      NeedWrite := ExistingSize <> Length(Img.Data);
+    end;
+    if NeedWrite then
+    begin
+      try
+        FS := TFileStream.Create(FileName, fmCreate);
+        try
+          FS.WriteBuffer(Img.Data[1], Length(Img.Data));
+        finally
+          FS.Free;
+        end;
+      except
+        Continue;
+      end;
+    end;
+    SetLength(FShellGalleryFiles, Length(FShellGalleryFiles) + 1);
+    FShellGalleryFiles[High(FShellGalleryFiles)] := FileName;
+  end;
+end;
+
+procedure TZStudioMainForm.SyncShellRowsAndDetail;
+var
+  I, N, GCount: Integer;
+  It: TSearchItem;
+  NeedRows: Boolean;
+  D: ^TZShellDetail;
+  TotalAll: Integer;
+begin
+  TotalAll := FCountRepos + FCountDemos + FCountModels + FCountKnowledge + FCountProjects + FCountUpdates;
+  FShellModel.TotalInDb := TotalAll;
+
+  { Kinds navigation }
+  SetLength(FShellModel.Kinds, 7);
+  FShellModel.Kinds[0].Code := ''; FShellModel.Kinds[0].Caption := '全部资料'; FShellModel.Kinds[0].CountText := IntToStr(TotalAll);
+  FShellModel.Kinds[1].Code := 'demo'; FShellModel.Kinds[1].Caption := 'Demo 演示'; FShellModel.Kinds[1].CountText := IntToStr(FCountDemos);
+  FShellModel.Kinds[2].Code := 'repo'; FShellModel.Kinds[2].Caption := '开源仓库'; FShellModel.Kinds[2].CountText := IntToStr(FCountRepos);
+  FShellModel.Kinds[3].Code := 'model'; FShellModel.Kinds[3].Caption := '模型资源'; FShellModel.Kinds[3].CountText := IntToStr(FCountModels);
+  FShellModel.Kinds[4].Code := 'knowledge'; FShellModel.Kinds[4].Caption := '知识文档'; FShellModel.Kinds[4].CountText := IntToStr(FCountKnowledge);
+  FShellModel.Kinds[5].Code := 'project'; FShellModel.Kinds[5].Caption := '站点项目'; FShellModel.Kinds[5].CountText := IntToStr(FCountProjects);
+  FShellModel.Kinds[6].Code := 'update'; FShellModel.Kinds[6].Caption := '更新动态'; FShellModel.Kinds[6].CountText := IntToStr(FCountUpdates);
+
+  { Rows (rebuilt only when the result set or sort changes) }
+  if FResults <> nil then
+    N := FResults.Count
+  else
+    N := 0;
+  NeedRows := (FShellRowsSrc <> Pointer(FResults)) or (FShellRowsN <> N) or
+    (FShellRowsSort <> FSortColumn) or (FShellRowsAsc <> FSortAscending) or
+    (FShellModel.ResultCount <> N);
+  { ResultCount is assigned below; compare against a stored generation too }
+  if FShellRowsN < 0 then
+    NeedRows := True;
+  if not NeedRows and (FShellRowsSort = FSortColumn) and (FShellRowsAsc = FSortAscending) then
+  begin
+    { pointer/count/sort equal: rows are current enough }
+  end;
+  if NeedRows then
+  begin
+    FShellRowsSrc := Pointer(FResults);
+    FShellRowsN := N;
+    FShellRowsSort := FSortColumn;
+    FShellRowsAsc := FSortAscending;
+    SetLength(FShellModel.Rows, N);
+    for I := 0 to N - 1 do
+    begin
+      It := TSearchItem(FResults[I]);
+      FShellModel.Rows[I].ListIndex := I;
+      FShellModel.Rows[I].Title := DisplayItemName(It);
+      FShellModel.Rows[I].Subtitle := DisplayItemPurpose(It);
+      FShellModel.Rows[I].KindCode := It.Kind;
+      FShellModel.Rows[I].KindLabel := ZShellKindShort(It.Kind);
+      FShellModel.Rows[I].ShortWhen := ZShellShortWhen(DisplayUpdatedAt(It.UpdatedAt));
+      FShellModel.Rows[I].Ready := (It.Kind = 'demo') and ItemReadyCached(It);
+    end;
+  end;
+  FShellModel.ResultCount := N;
+
+  { Detail }
+  D := @FShellModel.Detail;
+  D^.HasItem := FSelected <> nil;
+  D^.GalleryTotal := 0;
+  SetLength(D^.GalleryFiles, 0);
+  if FSelected <> nil then
+  begin
+    D^.KindCode := FSelected.Kind;
+    D^.KindLabel := FDetailKind;
+    D^.Title := FDetailTitle;
+    D^.Subtitle := FDetailSubtitle;
+    D^.StatusText := FDetailStatus;
+    D^.StatusTone := ZShellStatusTone(FDetailStatus);
+    if MemoDetail <> nil then
+      D^.BodyText := MemoDetail.Text
+    else
+      D^.BodyText := '';
+    if LblRunNotice <> nil then
+    begin
+      D^.Notice := LblRunNotice.Caption;
+      D^.NoticeTone := ZShellNoticeTone(LblRunNotice.Font.Color);
+    end
+    else
+    begin
+      D^.Notice := '';
+      D^.NoticeTone := 0;
+    end;
+    D^.BtnCaption[0] := BtnPrimary.Caption; D^.BtnEnabled[0] := BtnPrimary.Enabled;
+    D^.BtnCaption[1] := BtnSecondary.Caption; D^.BtnEnabled[1] := BtnSecondary.Enabled;
+    D^.BtnCaption[2] := BtnOpenFolder.Caption; D^.BtnEnabled[2] := BtnOpenFolder.Enabled;
+    D^.BtnCaption[3] := BtnOpenUrl.Caption; D^.BtnEnabled[3] := BtnOpenUrl.Enabled;
+    if (FSelected.Kind = 'demo') and (FImages <> nil) and (FImages.Count > 0) then
+    begin
+      SyncShellGalleryFiles;
+      D^.GalleryTotal := FImages.Count;
+      GCount := Length(FShellGalleryFiles);
+      SetLength(D^.GalleryFiles, GCount);
+      for I := 0 to GCount - 1 do
+        D^.GalleryFiles[I] := FShellGalleryFiles[I];
+    end;
+  end
+  else
+  begin
+    D^.KindCode := '';
+    D^.KindLabel := FDetailKind;
+    D^.Title := FDetailTitle;
+    D^.Subtitle := FDetailSubtitle;
+    D^.StatusText := '';
+    D^.StatusTone := 0;
+    if MemoDetail <> nil then
+      D^.BodyText := MemoDetail.Text
+    else
+      D^.BodyText := '';
+    if LblRunNotice <> nil then
+    begin
+      D^.Notice := LblRunNotice.Caption;
+      D^.NoticeTone := ZShellNoticeTone(LblRunNotice.Font.Color);
+    end
+    else
+    begin
+      D^.Notice := '';
+      D^.NoticeTone := 0;
+    end;
+    D^.BtnCaption[0] := BtnPrimary.Caption; D^.BtnEnabled[0] := BtnPrimary.Enabled;
+    D^.BtnCaption[1] := BtnSecondary.Caption; D^.BtnEnabled[1] := BtnSecondary.Enabled;
+    D^.BtnCaption[2] := BtnOpenFolder.Caption; D^.BtnEnabled[2] := BtnOpenFolder.Enabled;
+    D^.BtnCaption[3] := BtnOpenUrl.Caption; D^.BtnEnabled[3] := BtnOpenUrl.Enabled;
+  end;
+end;
+
+procedure TZStudioMainForm.BuildShellTicker;
+var
+  Tmp: TList;
+  I, N: Integer;
+  It: TSearchItem;
+begin
+  FShellTickerBuilt := True;
+  SetLength(FShellTicker, 0);
+  if FStore = nil then
+  begin
+    SetLength(FShellTicker, 1);
+    FShellTicker[0] := 'Z-Studio 2.13 · 渲染式界面与社区消息中心已上线';
+    Exit;
+  end;
+  Tmp := nil;
+  try
+    Tmp := FStore.Search('', 'update', '', 6, N);
+    if Tmp <> nil then
+    begin
+      for I := 0 to Tmp.Count - 1 do
+      begin
+        It := TSearchItem(Tmp[I]);
+        if (It <> nil) and (Trim(It.Title) <> '') then
+        begin
+          SetLength(FShellTicker, Length(FShellTicker) + 1);
+          FShellTicker[High(FShellTicker)] := Trim(It.Title);
+        end;
+      end;
+    end;
+  except
+  end;
+  if Tmp <> nil then
+  begin
+    while Tmp.Count > 0 do
+    begin
+      TObject(Tmp[0]).Free;
+      Tmp.Delete(0);
+    end;
+    Tmp.Free;
+  end;
+  if Length(FShellTicker) = 0 then
+  begin
+    SetLength(FShellTicker, 1);
+    FShellTicker[0] := 'Z-Studio 2.13 · 渲染式界面与社区消息中心已上线';
+  end;
+end;
+
+procedure TZStudioMainForm.SyncShellFromState;
+var
+  I, N, Extra, BaseLen: Integer;
+  S: string;
+begin
+  FShellModel.ThemeLight := FThemeLight;
+  FShellModel.Version := ZSTUDIO_UI_VERSION;
+  if FDownloadSource = 'gitee' then
+    FShellModel.SourceName := 'Gitee'
+  else
+    FShellModel.SourceName := 'GitHub';
+  FShellModel.ActiveKind := KindCodeForIndex(FKindIndex);
+  FShellModel.SearchText := FSearchQuery;
+  FShellModel.SortColumn := FSortColumn;
+  FShellModel.SelectedListIndex := FSelectedIndex;
+  FShellModel.Busy := FBusy;
+  FShellModel.TaskTitle := FTaskTitle;
+  S := FTaskStage;
+  if FTaskDetail <> '' then
+    S := S + ' · ' + FTaskDetail;
+  FShellModel.TaskStage := S;
+  FShellModel.TaskPercent := FTaskPercent;
+  FShellModel.TaskCanCancel := FBusy and (FWorker <> nil) and (not FTaskCancelPending);
+  FShellModel.StartupSyncing := FStartupSyncing;
+  if FStartupSyncing then
+  begin
+    FShellModel.StartupText := '正在同步 zpascal.net 运营数据';
+    FShellModel.StartupDetail := '正在下载最新目录、截图索引与下载规则，完成后自动进入。';
+  end
+  else
+  begin
+    FShellModel.StartupText := '';
+    FShellModel.StartupDetail := '';
+  end;
+  FShellModel.CountRepos := FCountRepos;
+  FShellModel.CountDemos := FCountDemos;
+  FShellModel.CountModels := FCountModels;
+  FShellModel.CountKnowledge := FCountKnowledge;
+  FShellModel.CountProjects := FCountProjects;
+  FShellModel.CountUpdates := FCountUpdates;
+  FShellModel.Activity := FLastActivity;
+  FShellModel.ToastText := FToastText;
+  FShellModel.ToastTone := FToastTone;
+  FShellModel.ToastTick := FToastTick;
+  FShellModel.Community := FCommunity;
+
+  if not FShellTickerBuilt then
+    BuildShellTicker;
+  BaseLen := Length(FShellTicker);
+  Extra := 0;
+  if (FCommunity <> nil) and FCommunity.FeedLoaded then
+  begin
+    Extra := Length(FCommunity.Feed);
+    if Extra > 4 then
+      Extra := 4;
+  end;
+  SetLength(FShellModel.Ticker, BaseLen + Extra);
+  for I := 0 to BaseLen - 1 do
+    FShellModel.Ticker[I] := FShellTicker[I];
+  for I := 0 to Extra - 1 do
+  begin
+    if Trim(FCommunity.Feed[I].Tag) <> '' then
+      FShellModel.Ticker[BaseLen + I] := '[' + FCommunity.Feed[I].Tag + '] ' + FCommunity.Feed[I].Title
+    else
+      FShellModel.Ticker[BaseLen + I] := FCommunity.Feed[I].Title;
+  end;
+  N := 0;
+  SyncShellRowsAndDetail;
+end;
+
+procedure TZStudioMainForm.ShellFocusInput(const Id: string);
+begin
+  if FShellUI = nil then
+    Exit;
+  if Id = 'search' then
+  begin
+    if EditSearch <> nil then
+    begin
+      EditSearch.SetFocus;
+      EditSearch.SelStart := Length(EditSearch.Text);
+    end;
+    FShellUI.SetActiveInput('search');
+  end;
+end;
+
+procedure TZStudioMainForm.CommunityChanged;
+begin
+  if FShellClosing or (FShellUI = nil) then
+    Exit;
+  if (FCommunity <> nil) and FCommunity.Open then
+    ShellLayoutInputs;
+  ShellRepaint;
+end;
+
+procedure TZStudioMainForm.OpenCommunityCenter(Tab: Integer);
+begin
+  if FCommunity = nil then
+    Exit;
+  FCommunity.Tab := Tab;
+  FCommunity.OpenCenter;
+  if FShellUI <> nil then
+  begin
+    FShellUI.SetActiveInput('');
+    FShellUI.ResetCommunityScroll;
+  end;
+  ActiveControl := nil;
+  ShellLayoutInputs;
+  ShellRepaint;
+end;
+
+procedure TZStudioMainForm.CloseCommunityCenter;
+begin
+  if FCommunity <> nil then
+    FCommunity.CloseCenter;
+  if FShellUI <> nil then
+  begin
+    FShellUI.SetActiveInput('');
+    FShellUI.ResetCommunityScroll;
+  end;
+  Self.SetFocus;
+  ShellLayoutInputs;
+  ShellRepaint;
+end;
+
+procedure TZStudioMainForm.ShellAction(const ActionId: string; AInt: Integer;
+  const AStr: string);
+var
+  Idx, I, PID: Integer;
+  PeerName, U: string;
+  R: Boolean;
+begin
+  if FShellClosing then
+    Exit;
+  if ActionId = 'nav' then
+  begin
+    Idx := ZShellKindIndex(AStr);
+    FUpdatingFilters := True;
+    try
+      FKindIndex := Idx;
+      RebuildCategories(AStr);
+    finally
+      FUpdatingFilters := False;
+    end;
+    ApplySearch;
+    if FShellUI <> nil then
+      FShellUI.ResetScroll;
+    ShellRepaint;
+  end
+  else if ActionId = 'tool' then
+  begin
+    if AStr = 'deps' then OpenDeps(0)
+    else if AStr = 'wizard' then OpenWizard
+    else if AStr = 'ai' then MiAiClick(nil)
+    else if AStr = 'settings' then OpenSettings
+    else if AStr = 'community' then OpenCommunityCenter(0);
+  end
+  else if ActionId = 'theme' then
+  begin
+    ToggleTheme;
+    ShellRepaint;
+  end
+  else if ActionId = 'refresh' then
+  begin
+    MiRefreshClick(nil);
+    ShellRepaint;
+  end
+  else if ActionId = 'menu' then
+  begin
+    if PopupMainMenu <> nil then
+      PopupMainMenu.Popup(Mouse.CursorPos.X, Mouse.CursorPos.Y);
+  end
+  else if ActionId = 'site' then
+  begin
+    OpenExternalUrl('https://zpascal.net');
+  end
+  else if ActionId = 'comm.open' then
+  begin
+    if AStr = 'profile' then
+      OpenExternalUrl('https://zpascal.net/me.html')
+    else if AStr = 'pushpage' then
+      OpenExternalUrl('https://zpascal.net/im.html?push=1')
+    else if Copy(Trim(AStr), 1, 4) = 'http' then
+      OpenExternalUrl(Trim(AStr))
+    else
+      OpenCommunityCenter(0);
+  end
+  else if ActionId = 'comm.feed' then
+    OpenCommunityCenter(1)
+  else if (ActionId = 'comm.close') or (ActionId = 'comm.scrim') then
+    CloseCommunityCenter
+  else if ActionId = 'sort' then
+  begin
+    if (FResults <> nil) and (not FBusy) then
+    begin
+      FUpdatingFilters := True;
+      try
+        GridResultsHeaderClick(Self, True, AInt);
+      finally
+        FUpdatingFilters := False;
+      end;
+      ShellRepaint;
+    end;
+  end
+  else if ActionId = 'row' then
+  begin
+    if (FResults <> nil) and (AInt >= 0) and (AInt < FResults.Count) then
+    begin
+      FSelectedIndex := AInt;
+      GridResults.Row := AInt + 1;
+      ShowSelected;
+      if FShellUI <> nil then
+        FShellUI.ResetDetailScroll;
+      ShellRepaint;
+    end;
+  end
+  else if ActionId = 'gallery' then
+  begin
+    if (FImages <> nil) and (FImages.Count > 0) then
+      OpenViewer(AInt, True);
+    ShellRepaint;
+  end
+  else if ActionId = 'primary' then
+  begin
+    if not FBusy then DoPrimary;
+    ShellRepaint;
+  end
+  else if ActionId = 'secondary' then
+  begin
+    if not FBusy then DoSecondary;
+    ShellRepaint;
+  end
+  else if ActionId = 'openfolder' then
+  begin
+    if not FBusy then DoOpenFolder;
+    ShellRepaint;
+  end
+  else if ActionId = 'openurl' then
+  begin
+    if not FBusy then DoOpenUrl;
+    ShellRepaint;
+  end
+  else if ActionId = 'task.cancel' then
+  begin
+    if FBusy then BtnCancelTaskClick(nil);
+  end
+  else if ActionId = 'search.clear' then
+  begin
+    FSuppressSearchChange := True;
+    try
+      if EditSearch <> nil then
+        EditSearch.Text := '';
+    finally
+      FSuppressSearchChange := False;
+    end;
+    FSearchQuery := '';
+    ApplySearch;
+    if FShellUI <> nil then
+      FShellUI.ResetScroll;
+    ShellRepaint;
+  end
+  else if ActionId = 'focus' then
+  begin
+    if AStr = 'search' then
+      ShellFocusInput('search')
+    else
+    begin
+      Self.SetFocus;
+      if FShellUI <> nil then
+        FShellUI.SetActiveInput('');
+    end;
+  end
+  else if ActionId = 'textfocus.lost' then
+  begin
+    if FShellUI <> nil then
+      FShellUI.SetActiveInput('');
+  end
+  else if ActionId = 'comm.tab' then
+  begin
+    if FCommunity <> nil then
+    begin
+      FCommunity.Tab := AInt;
+      FCommunity.Error := '';
+      if AInt = 1 then
+        FCommunity.EnsurePublicFeed;
+      if FShellUI <> nil then
+        FShellUI.ResetCommunityScroll;
+    end;
+    ShellLayoutInputs;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.mode' then
+  begin
+    if FCommunity <> nil then
+    begin
+      FCommunity.TokenMode := AInt = 1;
+      FCommunity.Error := '';
+    end;
+    ShellLayoutInputs;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.login.pwd' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.LoginPassword(Trim(EditCommUser.Text), EditCommPass.Text);
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.login.token' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.LoginToken(Trim(EditCommToken.Text));
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.loginprompt' then
+  begin
+    if FCommunity <> nil then
+    begin
+      FCommunity.Tab := 0;
+      FCommunity.TokenMode := False;
+      FCommunity.Error := '';
+      FCommunity.OpenCenter;
+    end;
+    ShellLayoutInputs;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.logout' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.Logout;
+    ShellLayoutInputs;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.refresh' then
+  begin
+    if FCommunity <> nil then
+    begin
+      if FCommunity.Tab = 1 then
+      begin
+        FCommunity.FeedLoaded := False;
+        FCommunity.EnsurePublicFeed;
+      end
+      else
+        FCommunity.RefreshBootstrap;
+    end;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.thread' then
+  begin
+    if FCommunity <> nil then
+    begin
+      PID := AInt;
+      PeerName := '';
+      for I := 0 to High(FCommunity.Threads) do
+        if FCommunity.Threads[I].PeerId = PID then
+        begin
+          PeerName := FCommunity.Threads[I].Name;
+          Break;
+        end;
+      FCommunity.OpenThread(PID, PeerName);
+      if FShellUI <> nil then
+        FShellUI.ResetCommunityScroll;
+    end;
+    ShellLayoutInputs;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.send' then
+  begin
+    if (FCommunity <> nil) and (MemoCommMsg <> nil) then
+    begin
+      U := Trim(MemoCommMsg.Lines.Text);
+      if U <> '' then
+      begin
+        FCommunity.SendMessage(U);
+        MemoCommMsg.Lines.Clear;
+      end;
+    end;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.push' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.SubmitPush(Trim(EditPushTitle.Text), Trim(MemoPushText.Lines.Text), '');
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.contact' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.SendContact(Trim(EditContactName.Text), Trim(EditContactEmail.Text),
+        Trim(EditContactSubject.Text), Trim(MemoContactMsg.Lines.Text));
+    ShellRepaint;
+  end;
+  if (ActionId <> '') and (FShellUI <> nil) then
+    R := True;
+end;
+
+procedure TZStudioMainForm.PaintShellPaint(Sender: TObject);
+begin
+  if FShellClosing or (FShellUI = nil) or (PaintShell = nil) then
+    Exit;
+  try
+    FShellUI.SetModel(@FShellModel);
+    FShellUI.Paint(PaintShell.Canvas.Handle, PaintShell.ClientWidth, PaintShell.ClientHeight);
+  except
+    on E: Exception do
+    begin
+      try
+        with TStringList.Create do
+        begin
+          Add(FormatDateTime('yyyy-mm-dd hh:nn:ss', Now) + ' paint error: ' + E.ClassName + ': ' + E.Message);
+          SaveToFile(IncludeTrailingPathDelimiter(LocalAppDir) + 'paint-error.log');
+          Free;
+        end;
+      except
+      end;
+    end;
+  end;
+end;
+
+procedure TZStudioMainForm.PaintShellMouseDown(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  if FShellClosing or (FShellUI = nil) then
+    Exit;
+  if Button = mbLeft then
+  begin
+    if (ActiveControl <> nil) and (ActiveControl <> EditSearch) then
+      Self.SetFocus;
+    FShellUI.MouseDown(X, Y);
+  end;
+end;
+
+procedure TZStudioMainForm.PaintShellMouseMove(Sender: TObject; Shift: TShiftState;
+  X, Y: Integer);
+begin
+  if (not FShellClosing) and (FShellUI <> nil) then
+    FShellUI.MouseMove(X, Y);
+end;
+
+procedure TZStudioMainForm.PaintShellMouseUp(Sender: TObject; Button: TMouseButton;
+  Shift: TShiftState; X, Y: Integer);
+begin
+  if FShellClosing or (FShellUI = nil) then
+    Exit;
+  if Button = mbLeft then
+  begin
+    FShellUI.MouseUp(X, Y);
+    ShellLayoutInputs;
+    ShellRepaint;
+  end;
+end;
+
+procedure TZStudioMainForm.TimerAnimTimer(Sender: TObject);
+begin
+  if FShellClosing or (FShellUI = nil) or (PaintShell = nil) then
+    Exit;
+  if (not Visible) or (WindowState = wsMinimized) then
+    Exit;
+  PaintShell.Repaint;
+end;
+
+procedure TZStudioMainForm.FormMouseWheel(Sender: TObject; Shift: TShiftState;
+  WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
+var
+  P: TPoint;
+begin
+  if FShellClosing or (FShellUI = nil) then
+    Exit;
+  P := Mouse.CursorPos;
+  P := ScreenToClient(P);
+  FShellUI.MouseWheel(P.X, P.Y, WheelDelta);
+  Handled := True;
+end;
+
+procedure TZStudioMainForm.FormKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+var
+  Idx: Integer;
+begin
+  if FShellClosing or (FShellUI = nil) then
+    Exit;
+  if Key = VK_ESCAPE then
+  begin
+    if (FCommunity <> nil) and FCommunity.Open then
+    begin
+      CloseCommunityCenter;
+      Key := 0;
+      Exit;
+    end;
+    if (ActiveControl = EditSearch) or (ActiveControl = EditCommUser) or
+       (ActiveControl = EditCommPass) or (ActiveControl = EditCommToken) or
+       (ActiveControl = MemoCommMsg) or (ActiveControl = EditPushTitle) or
+       (ActiveControl = MemoPushText) or (ActiveControl = EditContactName) or
+       (ActiveControl = EditContactEmail) or (ActiveControl = EditContactSubject) or
+       (ActiveControl = MemoContactMsg) then
+    begin
+      Self.SetFocus;
+      FShellUI.SetActiveInput('');
+      Key := 0;
+      Exit;
+    end;
+  end;
+  if ActiveControl is TCustomEdit then
+    Exit;
+  if (FCommunity <> nil) and FCommunity.Open then
+  begin
+    if FShellUI.KeyDown(Key) then
+      Key := 0;
+    Exit;
+  end;
+  if (Key = VK_DOWN) or (Key = VK_UP) then
+  begin
+    if (FResults <> nil) and (FResults.Count > 0) then
+    begin
+      Idx := FSelectedIndex;
+      if Key = VK_DOWN then
+        Inc(Idx)
+      else
+        Dec(Idx);
+      if Idx < 0 then
+        Idx := 0;
+      if Idx >= FResults.Count then
+        Idx := FResults.Count - 1;
+      if Idx <> FSelectedIndex then
+      begin
+        FSelectedIndex := Idx;
+        GridResults.Row := Idx + 1;
+        ShowSelected;
+        FShellUI.ScrollListToIndex(Idx);
+        FShellUI.ResetDetailScroll;
+        ShellRepaint;
+      end;
+    end;
+    Key := 0;
+    Exit;
+  end;
+  if Key = VK_RETURN then
+  begin
+    if (FSelected <> nil) and (not FBusy) and BtnPrimary.Enabled then
+      DoPrimary;
+    Key := 0;
+    Exit;
+  end;
+  if FShellUI.KeyDown(Key) then
+    Key := 0;
+end;
+
+procedure TZStudioMainForm.ShellEditFocus(Sender: TObject);
+var
+  Id: string;
+begin
+  if FShellUI = nil then
+    Exit;
+  Id := '';
+  if Sender = EditSearch then Id := 'search'
+  else if Sender = EditCommUser then Id := 'comm.user'
+  else if Sender = EditCommPass then Id := 'comm.pass'
+  else if Sender = EditCommToken then Id := 'comm.token'
+  else if Sender = MemoCommMsg then Id := 'comm.msg'
+  else if Sender = EditPushTitle then Id := 'push.title'
+  else if Sender = MemoPushText then Id := 'push.text'
+  else if Sender = EditContactName then Id := 'contact.name'
+  else if Sender = EditContactEmail then Id := 'contact.email'
+  else if Sender = EditContactSubject then Id := 'contact.subject'
+  else if Sender = MemoContactMsg then Id := 'contact.msg';
+  if Id <> '' then
+    FShellUI.SetActiveInput(Id);
+end;
+
+procedure TZStudioMainForm.ShellEditBlur(Sender: TObject);
+begin
+  { keep active input indicator until another edit or shell action takes over }
+end;
+
+procedure TZStudioMainForm.SearchEditChange(Sender: TObject);
+begin
+  if FSuppressSearchChange or FShellClosing then
+    Exit;
+  FSearchQuery := EditSearch.Text;
+  ApplySearch;
+  if FShellUI <> nil then
+    FShellUI.ResetScroll;
+  ShellRepaint;
+end;
+
+procedure TZStudioMainForm.SearchEditKeyDown(Sender: TObject; var Key: Word;
+  Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    Self.SetFocus;
+    if FShellUI <> nil then
+      FShellUI.SetActiveInput('');
+    Key := 0;
+  end
+  else if Key = VK_DOWN then
+  begin
+    Self.SetFocus;
+    FormKeyDown(Self, Key, Shift);
+    Key := 0;
+  end;
+end;
+
 procedure TZStudioMainForm.ApplyTheme;
 begin
   SetZTheme(FThemeLight);
@@ -733,6 +1870,11 @@ begin
   GridResults.Invalidate;
   MemoDetail.Invalidate;
   UpdateButtons;
+  if FShellUI <> nil then
+  begin
+    ApplyShellEditTheme;
+    ShellRepaint;
+  end;
 end;
 
 function TZStudioMainForm.SyncRuntimeNow(Quiet: Boolean): Boolean;
@@ -797,6 +1939,8 @@ begin
     PanelStartupSync.Visible := True;
     PanelStartupSync.BringToFront;
   end;
+  if ShellHost <> nil then
+    ShellHost.BringToFront;
   LblListHint.Caption := '正在从网站读取数据…';
   UpdateStatusText;
   UpdateButtons;
@@ -867,6 +2011,8 @@ begin
   end;
   UpdateButtons;
   UpdateStatusText;
+  BuildShellTicker;
+  ShellRepaint;
 end;
 
 function TZStudioMainForm.CompareSearchRows(A, B: TSearchItem): Integer;
@@ -1036,6 +2182,7 @@ begin
   FSmokeWizardOpened := False;
   FSmokeIntegrateOk := False;
   FSmokeDepsOk := False;
+  FSmokeCommunityOk := False;
   FSmokeRepoDir := '';
   FSmokeProjDir := '';
   FSmokeShareChecked := '';
@@ -1050,6 +2197,18 @@ begin
   FSearchQuery := '';
   FRepoMenuGithub := '';
   FRepoMenuGitee := '';
+  FShellClosing := False;
+  FSuppressSearchChange := False;
+  FToastText := '';
+  FToastTone := 0;
+  FToastTick := 0;
+  FShellTickerBuilt := False;
+  FShellRowsSrc := nil;
+  FShellRowsN := -1;
+  FShellDataGen := 0;
+  FShellGalleryKey := '';
+  SetLength(FShellGalleryFiles, 0);
+  SetLength(FShellTicker, 0);
 
   FDownloadSource := LoadDownloadSource;
   if FDownloadSource = '' then
@@ -1079,6 +2238,27 @@ begin
     MiRepoGithub.Enabled := False;
   if MiRepoGitee <> nil then
     MiRepoGitee.Enabled := False;
+
+  FCommunity := TZCommunity.Create(@CommunityChanged);
+  FillChar(FShellModel, SizeOf(FShellModel), 0);
+  FShellModel.Community := FCommunity;
+  FShellModel.Version := ZSTUDIO_UI_VERSION;
+  FShellModel.ThemeLight := FThemeLight;
+  FShellUI := TZShellUI.Create;
+  FShellUI.OnAction := @ShellAction;
+  FShellUI.OnNeedRepaint := @ShellRepaint;
+  FShellUI.OnLayoutInputs := @ShellLayoutInputs;
+  if TimerAnim <> nil then
+  begin
+    TimerAnim.Interval := 70;
+    TimerAnim.Enabled := True;
+  end;
+  ApplyShellEditTheme;
+  if ShellHost <> nil then
+  begin
+    ShellHost.SetBounds(0, 0, ClientWidth, ClientHeight);
+    ShellHost.BringToFront;
+  end;
   ApplyTheme;
 
   try
@@ -1109,19 +2289,34 @@ begin
   LayoutDetail;
   if FSmokeMode then
     SetBounds(30, 24, 1340, 880);
+  if ShellHost <> nil then
+  begin
+    ShellHost.SetBounds(0, 0, ClientWidth, ClientHeight);
+    ShellHost.BringToFront;
+    if PaintShell <> nil then
+      PaintShell.Invalidate;
+  end;
   if FStore <> nil then
   begin
     RefreshStats;
     StartStartupSync;
   end;
+  BuildShellTicker;
+  if (FCommunity <> nil) and FCommunity.LoggedInWithToken then
+    FCommunity.RefreshBootstrap;
+  ShellRepaint;
   if FSmokeMode then
     StartSmoke;
 end;
 
 procedure TZStudioMainForm.FormDestroy(Sender: TObject);
 begin
+  FShellClosing := True;
+  TimerAnim.Enabled := False;
   TimerPoll.Enabled := False;
   TimerSmoke.Enabled := False;
+  if FShellUI <> nil then
+    FreeAndNil(FShellUI);
   if FWorker <> nil then
   begin
     try
@@ -1235,6 +2430,7 @@ var
   I: Integer;
   It: TSearchItem;
 begin
+  Inc(FShellDataGen);
   if FLoading or (FStore = nil) then
     Exit;
   K := KindCodeForIndex(FKindIndex);
@@ -1260,6 +2456,7 @@ begin
     FSelectedIndex := -1;
     ShowEmptyDetail;
     GridResults.Invalidate;
+    ShellRepaint;
     Exit;
   end;
   SortResults;
@@ -1289,6 +2486,7 @@ begin
     FLastActivity := '没有匹配的结果';
   UpdateStatusText;
   GridResults.Invalidate;
+  ShellRepaint;
 end;
 
 function TZStudioMainForm.GalleryTile(Index: Integer): TImage;
@@ -1500,6 +2698,13 @@ begin
     LayoutDetail;
   if (PanelStartupSync <> nil) and PanelStartupSync.Visible and (PanelContent <> nil) then
     PanelStartupSync.SetBounds(0, 0, PanelContent.ClientWidth, PanelContent.ClientHeight);
+  if ShellHost <> nil then
+  begin
+    ShellHost.SetBounds(0, 0, ClientWidth, ClientHeight);
+    ShellHost.BringToFront;
+    if PaintShell <> nil then
+      PaintShell.Invalidate;
+  end;
 end;
 
 procedure TZStudioMainForm.GalleryImageClick(Sender: TObject);
@@ -1581,6 +2786,7 @@ begin
   FSelected := Full;
   UpdateDetail;
   GridResults.Invalidate;
+  ShellRepaint;
 end;
 
 function TZStudioMainForm.RepoPathFor(const RepoId: string): string;
@@ -2219,11 +3425,26 @@ begin
 end;
 
 procedure TZStudioMainForm.Notify(const Msg: string; Kind: Integer);
+var
+  Tone: Integer;
 begin
   FLastActivity := Msg;
   UpdateStatusText;
   if (Kind = 2) and (FSelected <> nil) then
     LblRunNotice.Caption := Msg;
+  Tone := Kind;
+  if Tone < 0 then
+    Tone := 0;
+  if Tone > 3 then
+    Tone := 0;
+  if Msg <> '' then
+  begin
+    FToastText := Msg;
+    FToastTone := Tone;
+    FToastTick := GetTickCount64;
+  end;
+  if FShellUI <> nil then
+    ShellRepaint;
 end;
 
 procedure TZStudioMainForm.CopyText(const BodyText, Confirm: string);
@@ -2613,6 +3834,8 @@ begin
   TimerPoll.Enabled := True;
   UpdateButtons;
   SetActivity('后台任务进行中：' + EntityId + '（可继续浏览或搜索）');
+  ShellRepaint;
+  UpdateTaskUI;
 end;
 
 procedure TZStudioMainForm.StartRepoWorker(const RepoId, RepoUrl, GiteeUrl: string; Force: Boolean);
@@ -2673,6 +3896,16 @@ begin
   ProgressTask.Position := FTaskPercent;
   if (FDepsForm <> nil) and FDepsForm.Visible then
     FDepsForm.UpdateTaskProgress(FTaskPercent, S);
+  if (FShellUI <> nil) and (not FShellClosing) then
+  begin
+    FShellModel.Busy := FBusy;
+    FShellModel.TaskTitle := FTaskTitle;
+    FShellModel.TaskStage := S;
+    FShellModel.TaskPercent := FTaskPercent;
+    FShellModel.TaskCanCancel := FBusy and (FWorker <> nil) and (not FTaskCancelPending);
+    if PaintShell <> nil then
+      PaintShell.Invalidate;
+  end;
 end;
 
 procedure TZStudioMainForm.TimerPollTimer(Sender: TObject);
@@ -3779,6 +5012,46 @@ begin
     SmokeFail('screenshot failed: ' + FileName);
 end;
 
+function TZStudioMainForm.ShotForm(AForm: TCustomForm; const FileName: string): Boolean;
+var
+  Path: string;
+  Bmp: Graphics.TBitmap;
+  Png: TPortableNetworkGraphic;
+begin
+  Result := False;
+  if Trim(FSmokeShotDir) = '' then
+    Exit;
+  if AForm = nil then
+  begin
+    SmokeFail('screenshot failed: ' + FileName);
+    Exit;
+  end;
+  Path := IncludeTrailingPathDelimiter(FSmokeShotDir) + FileName;
+  SettleUI(200);
+  Bmp := nil;
+  try
+    Bmp := AForm.GetFormImage;
+    if (Bmp = nil) or (Bmp.Width < 8) or (Bmp.Height < 8) then
+      Result := ShotWindow(AForm.Handle, FileName)
+    else
+    begin
+      Png := TPortableNetworkGraphic.Create;
+      try
+        Png.Assign(Bmp);
+        Png.SaveToFile(Path);
+      finally
+        Png.Free;
+      end;
+      Result := FileExists(Path);
+    end;
+  except
+    Result := False;
+  end;
+  Bmp.Free;
+  if (not Result) and (not FileExists(Path)) then
+    SmokeFail('screenshot failed: ' + FileName);
+end;
+
 procedure TZStudioMainForm.SmokeFail(const Msg: string);
 begin
   if FSmokeErrors <> nil then
@@ -3802,6 +5075,7 @@ var
   AiBmp: Graphics.TBitmap;
   AiPng: TPortableNetworkGraphic;
   AiShotPath: string;
+  WaitStart: QWord;
 begin
   if FSmokeInTick then
     Exit;
@@ -3915,7 +5189,7 @@ begin
             SettleUI(320);
             FSmokeViewerOk := (FViewer <> nil) and FViewer.Visible and FViewer.HasPicture;
             if FSmokeViewerOk then
-              ShotWindow(FViewer.Handle, 'zstudio_image_viewer.png')
+              ShotForm(FViewer, 'zstudio_image_viewer.png')
             else
               SmokeFail('demo image viewer not displayed (online image)');
             if FViewer <> nil then
@@ -4027,7 +5301,7 @@ begin
           OpenSettings;
           FSmokeSettingsOpened := FSettingsForm <> nil;
           if FSmokeSettingsOpened then
-            ShotWindow(FSettingsForm.Handle, 'zstudio_settings.png');
+            ShotForm(FSettingsForm, 'zstudio_settings.png');
           if FSettingsForm <> nil then
             FSettingsForm.Hide;
           try
@@ -4084,7 +5358,7 @@ begin
           FSmokeWizardOpened := FWizardForm <> nil;
           try
             if FSmokeWizardOpened then
-              ShotWindow(FWizardForm.Handle, 'zstudio_wizard.png');
+              ShotForm(FWizardForm, 'zstudio_wizard.png');
           except
             on E: Exception do
               SmokeFail('wizard shot failed: ' + E.Message);
@@ -4098,17 +5372,17 @@ begin
           OpenDeps(0);
           FSmokeDepsOk := FDepsForm <> nil;
           if FSmokeDepsOk then
-            ShotWindow(FDepsForm.Handle, 'zstudio_deps_lingo.png');
+            ShotForm(FDepsForm, 'zstudio_deps_lingo.png');
           if FDepsForm <> nil then
             FDepsForm.SelectTab(1);
           SettleUI(150);
           if FDepsForm <> nil then
-            ShotWindow(FDepsForm.Handle, 'zstudio_deps_python.png');
+            ShotForm(FDepsForm, 'zstudio_deps_python.png');
           if FDepsForm <> nil then
             FDepsForm.SelectTab(2);
           SettleUI(150);
           if FDepsForm <> nil then
-            ShotWindow(FDepsForm.Handle, 'zstudio_deps_url.png');
+            ShotForm(FDepsForm, 'zstudio_deps_url.png');
           if FDepsForm <> nil then
             FDepsForm.Hide;
           SmokeGo(11);
@@ -4125,6 +5399,25 @@ begin
           FSmokeShareChecked := FLastShareMessage;
           if not FLastShareOk then
             SmokeFail('one-click share failed');
+          { Community center: login card, public announcements/feed, contact form }
+          OpenCommunityCenter(0);
+          SettleUI(450);
+          Shot('zstudio_community_login.png');
+          ShellAction('comm.tab', 1, '');
+          WaitStart := GetTickCount64;
+          while ((GetTickCount64 - WaitStart) < 40000) and (FCommunity <> nil) and FCommunity.Busy do
+            SettleUI(120);
+          SettleUI(200);
+          Shot('zstudio_community_feed.png');
+          FSmokeCommunityOk := (FCommunity <> nil) and FCommunity.FeedLoaded and
+            (Length(FCommunity.Feed) > 0);
+          if not FSmokeCommunityOk then
+            SmokeFail('community public feed not loaded from zpascal.net');
+          ShellAction('comm.tab', 2, '');
+          SettleUI(250);
+          Shot('zstudio_community_contact.png');
+          CloseCommunityCenter;
+          SettleUI(150);
           SmokeGo(12);
         end;
       12:
@@ -4154,7 +5447,7 @@ begin
               ExcludeTrailingPathDelimiter(FSmokeRepoDir));
             FWizardForm.Show;
             FWizardForm.BringToFront;
-            ShotWindow(FWizardForm.Handle, 'zstudio_integrate_wizard.png');
+            ShotForm(FWizardForm, 'zstudio_integrate_wizard.png');
           end;
           FSmokeWizardOpened := FWizardForm <> nil;
           if ResolvePmmakeExe(FPaths) = '' then
@@ -4195,7 +5488,7 @@ begin
               SmokeFail('project integration failed: files=' + BoolToStr(FilesOk, True) +
                 ' db=' + BoolToStr(DbOk, True) + ' msg=' + FLastIntegration.Message);
             if (FWizardForm <> nil) and FWizardForm.Visible then
-              ShotWindow(FWizardForm.Handle, 'zstudio_integrate_result.png');
+              ShotForm(FWizardForm, 'zstudio_integrate_result.png');
             if FWizardForm <> nil then
               FWizardForm.Hide;
             SmokeGo(14);
@@ -4237,7 +5530,7 @@ begin
     Obj.Add('ok', FSmokeErrors.Count = 0);
     Obj.Add('command', 'smoke');
     Obj.Add('version', ZSTUDIO_UI_VERSION);
-    Obj.Add('ui_toolkit', 'LCL .lfm + .pas');
+    Obj.Add('ui_toolkit', 'LCL .lfm host + GDI+ rendered shell');
     Obj.Add('repo_count', FSmokeRepos);
     Obj.Add('demo_count', FSmokeDemos);
     Obj.Add('model_count', FSmokeModels);
@@ -4278,6 +5571,7 @@ begin
     Obj.Add('integrate_wizard_opened', FSmokeWizardOpened);
     Obj.Add('integrate_ok', FSmokeIntegrateOk);
     Obj.Add('deps_center_opened', FSmokeDepsOk);
+    Obj.Add('community_center_ok', FSmokeCommunityOk);
     if FLastShareError <> '' then
       Obj.Add('share_error', StrToU8(FLastShareError));
     ErrArr := TJSONArray.Create;

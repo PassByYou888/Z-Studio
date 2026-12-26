@@ -106,6 +106,7 @@ function GdipDrawRectangle(graphics: GPGRAPHICS; pen: GPPEN; x, y, width, height
 function GdipFillEllipse(graphics: GPGRAPHICS; brush: GPBRUSH; x, y, width, height: Single): GPSTATUS; stdcall; external gdiplusdll;
 function GdipDrawEllipse(graphics: GPGRAPHICS; pen: GPPEN; x, y, width, height: Single): GPSTATUS; stdcall; external gdiplusdll;
 function GdipDrawLine(graphics: GPGRAPHICS; pen: GPPEN; x1, y1, x2, y2: Single): GPSTATUS; stdcall; external gdiplusdll;
+function GdipDrawArc(graphics: GPGRAPHICS; pen: GPPEN; x, y, width, height, startAngle, sweepAngle: Single): GPSTATUS; stdcall; external gdiplusdll;
 
 function GdipCreateFontFamilyFromName(name: PWideChar; fontCollection: Pointer; out family: GPFONTFAMILY): GPSTATUS; stdcall; external gdiplusdll;
 function GdipDeleteFontFamily(family: GPFONTFAMILY): GPSTATUS; stdcall; external gdiplusdll;

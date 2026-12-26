@@ -31,13 +31,15 @@ type
     FFamilyName: string;
     FBrushes: array of record Color: ARGB; Handle: GPBRUSH; end;
     FFonts: array of record SizeKey: Integer; Handle: GPFONT; end;
-    FImagePath: string;
-    FImage: GPIMAGE;
-    FImageW, FImageH: Integer;
+    FImages: array of record
+      Path: string;
+      Handle: GPIMAGE;
+      W, H: Integer;
+    end;
     FLastError: string;
     procedure EnsureGraphics;
     procedure ReleaseBitmap;
-    procedure ReleaseImage;
+    function GetImage(const FileName: string): Integer;
     function GetFamily: GPFONTFAMILY;
     function GetBrush(Color: ARGB): GPBRUSH;
     function GetFont(SizePx: Single; Bold: Boolean): GPFONT;
@@ -60,6 +62,8 @@ type
     procedure FillCircle(CX, CY, R: Single; Color: TZColor);
     procedure StrokeCircle(CX, CY, R: Single; Color: TZColor; LineWidth: Single = 1);
     procedure Line(X1, Y1, X2, Y2: Single; Color: TZColor; LineWidth: Single = 1);
+    procedure Arc(CX, CY, R, StartAngle, SweepAngle: Single; Color: TZColor; LineWidth: Single = 1.5);
+    procedure StrokeLine(X1, Y1, X2, Y2: Single; Color: TZColor; LineWidth: Single = 1);
     procedure PushClipRect(X, Y, W, H: Single);
     procedure PushClipRound(X, Y, W, H, R: Single);
     procedure ResetClip;
@@ -71,6 +75,7 @@ type
     function Paragraph(const S: string; X, Y, MaxWidth, SizePx: Single; Color: TZColor;
       Bold: Boolean = False; LineSpacing: Single = 1.55; Align: TZTextAlign = zaLeft): Single;
     function DrawImage(const FileName: string; X, Y, W, H, R: Single): Boolean;
+    procedure ClearImageCache;
     property Width: Integer read FWidth;
     property Height: Integer read FHeight;
     property LastError: string read FLastError;
@@ -133,9 +138,6 @@ begin
   FToken := 0;
   FGdiplusReady := False;
   FFamily := nil;
-  FImage := nil;
-  FImageW := 0;
-  FImageH := 0;
   FillChar(Input, SizeOf(Input), 0);
   Input.GdiplusVersion := 1;
   if GdiplusStartup(FToken, @Input, nil) = Ok then
@@ -149,7 +151,7 @@ destructor TZSurface.Destroy;
 var
   I: Integer;
 begin
-  ReleaseImage;
+  ClearImageCache;
   if FFamily <> nil then
     GdipDeleteFontFamily(FFamily);
   for I := 0 to High(FFonts) do
@@ -193,16 +195,55 @@ begin
   FHeight := 0;
 end;
 
-procedure TZSurface.ReleaseImage;
+procedure TZSurface.ClearImageCache;
+var
+  I: Integer;
 begin
-  if FImage <> nil then
+  for I := 0 to High(FImages) do
+    if FImages[I].Handle <> nil then
+      GdipDisposeImage(FImages[I].Handle);
+  SetLength(FImages, 0);
+end;
+
+function TZSurface.GetImage(const FileName: string): Integer;
+var
+  I, N: Integer;
+  U: UnicodeString;
+  Img: GPIMAGE;
+  IW, IH: Cardinal;
+begin
+  Result := -1;
+  for I := 0 to High(FImages) do
+    if FImages[I].Path = FileName then
+      Exit(I);
+  U := ToWide(FileName);
+  Img := nil;
+  if GdipLoadImageFromFile(PWideChar(U), Img) <> Ok then
+    Exit;
+  GdipGetImageWidth(Img, IW);
+  GdipGetImageHeight(Img, IH);
+  if (IW = 0) or (IH = 0) then
   begin
-    GdipDisposeImage(FImage);
-    FImage := nil;
+    GdipDisposeImage(Img);
+    Exit;
   end;
-  FImagePath := '';
-  FImageW := 0;
-  FImageH := 0;
+  { Keep the cache bounded: drop the oldest entry instead of leaking
+    gallery thumbnails while the user browses many demos. }
+  if Length(FImages) >= 48 then
+  begin
+    if FImages[0].Handle <> nil then
+      GdipDisposeImage(FImages[0].Handle);
+    for I := 1 to High(FImages) do
+      FImages[I - 1] := FImages[I];
+    SetLength(FImages, Length(FImages) - 1);
+  end;
+  N := Length(FImages);
+  SetLength(FImages, N + 1);
+  FImages[N].Path := FileName;
+  FImages[N].Handle := Img;
+  FImages[N].W := IW;
+  FImages[N].H := IH;
+  Result := N;
 end;
 
 procedure TZSurface.Resize(AWidth, AHeight: Integer);
@@ -613,6 +654,26 @@ begin
   end;
 end;
 
+procedure TZSurface.Arc(CX, CY, R, StartAngle, SweepAngle: Single; Color: TZColor; LineWidth: Single);
+var
+  P: GPPEN;
+begin
+  if (FGraphics = nil) or (R <= 0) then
+    Exit;
+  P := nil;
+  if GdipCreatePen1(Color, LineWidth, UnitPixel, P) = Ok then
+  try
+    GdipDrawArc(FGraphics, P, CX - R, CY - R, R * 2, R * 2, StartAngle, SweepAngle);
+  finally
+    GdipDeletePen(P);
+  end;
+end;
+
+procedure TZSurface.StrokeLine(X1, Y1, X2, Y2: Single; Color: TZColor; LineWidth: Single);
+begin
+  Line(X1, Y1, X2, Y2, Color, LineWidth);
+end;
+
 procedure TZSurface.PushClipRect(X, Y, W, H: Single);
 begin
   if FGraphics = nil then
@@ -794,8 +855,9 @@ end;
 function TZSurface.DrawImage(const FileName: string; X, Y, W, H, R: Single): Boolean;
 var
   F: string;
-  U: UnicodeString;
-  IW, IH: Cardinal;
+  Idx: Integer;
+  Img: GPIMAGE;
+  FImageW, FImageH: Integer;
   SrcX, SrcY, SrcW, SrcH: Single;
   DestAspect, SrcAspect: Single;
   Path: GPPATH;
@@ -806,21 +868,12 @@ begin
   F := Trim(FileName);
   if (F = '') or (not FileExists(F)) then
     Exit;
-  if (F <> FImagePath) or (FImage = nil) then
-  begin
-    ReleaseImage;
-    U := ToWide(F);
-    if GdipLoadImageFromFile(PWideChar(U), FImage) <> Ok then
-    begin
-      FImage := nil;
-      Exit;
-    end;
-    GdipGetImageWidth(FImage, IW);
-    GdipGetImageHeight(FImage, IH);
-    FImageW := IW;
-    FImageH := IH;
-    FImagePath := F;
-  end;
+  Idx := GetImage(F);
+  if Idx < 0 then
+    Exit;
+  Img := FImages[Idx].Handle;
+  FImageW := FImages[Idx].W;
+  FImageH := FImages[Idx].H;
   if (FImageW <= 0) or (FImageH <= 0) then
     Exit;
   DestAspect := W / H;
@@ -846,7 +899,7 @@ begin
       Exit;
     try
       GdipSetClipPath(FGraphics, Path, CombineModeIntersect);
-      Result := GdipDrawImageRectRect(FGraphics, FImage, X, Y, W, H, SrcX, SrcY, SrcW, SrcH,
+      Result := GdipDrawImageRectRect(FGraphics, Img, X, Y, W, H, SrcX, SrcY, SrcW, SrcH,
         UnitPixel, nil, nil, nil) = Ok;
       GdipResetClip(FGraphics);
     finally
@@ -856,7 +909,7 @@ begin
   else
   begin
     GdipSetClipRect(FGraphics, X, Y, W, H, CombineModeIntersect);
-    Result := GdipDrawImageRectRect(FGraphics, FImage, X, Y, W, H, SrcX, SrcY, SrcW, SrcH,
+    Result := GdipDrawImageRectRect(FGraphics, Img, X, Y, W, H, SrcX, SrcY, SrcW, SrcH,
       UnitPixel, nil, nil, nil) = Ok;
     GdipResetClip(FGraphics);
   end;
