@@ -10,7 +10,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 if ($OutDir -eq "") { $OutDir = Join-Path $Root "dist" }
 if ($ToolsDir -eq "") { $ToolsDir = Join-Path $Root "dist\bundle-tools" }
 
-$AppVersion = "2.13.0"
+$AppVersion = "2.14.0"
 $SetupName = "ZStudio-Setup-$AppVersion.exe"
 
 $Required = @(
