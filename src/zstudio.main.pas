@@ -1,6 +1,6 @@
 unit ZStudio.Main;
 
-{ Z-Studio 2.13 main window — standard LCL controls defined in zstudio.main.lfm.
+{ Z-Studio 2.14 main window — standard LCL controls defined in zstudio.main.lfm.
 
   All visible widgets live in the .lfm form (panels, labels, edits, grid,
   buttons, status bar). The .pas unit contains only event handlers, data
@@ -122,6 +122,11 @@ type
     EditContactEmail: TEdit;
     EditContactSubject: TEdit;
     MemoContactMsg: TMemo;
+    EditCommSearch: TEdit;
+    EditShareTitle: TEdit;
+    MemoShareText: TMemo;
+    EditShareLink: TEdit;
+    TimerCommunity: TTimer;
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
     procedure FormMouseWheel(Sender: TObject; Shift: TShiftState; WheelDelta: Integer;
       MousePos: TPoint; var Handled: Boolean);
@@ -132,6 +137,7 @@ type
     procedure PaintShellMouseUp(Sender: TObject; Button: TMouseButton;
       Shift: TShiftState; X, Y: Integer);
     procedure TimerAnimTimer(Sender: TObject);
+    procedure TimerCommunityTimer(Sender: TObject);
     procedure ShellEditFocus(Sender: TObject);
     procedure ShellEditBlur(Sender: TObject);
     procedure SearchEditChange(Sender: TObject);
@@ -256,7 +262,7 @@ type
     FSmokeTaskShotTaken: Boolean;
     FSmokeStartupShotTaken: Boolean;
 
-    { 2.13 rendered shell + zpascal.net community integration }
+    { 2.14 rendered shell + zpascal.net community integration }
     FShellUI: TZShellUI;
     FShellModel: TZShellModel;
     FCommunity: TZCommunity;
@@ -385,7 +391,7 @@ implementation
 {$R *.lfm}
 
 const
-  ZSTUDIO_UI_VERSION = '2.13.0';
+  ZSTUDIO_UI_VERSION = '2.14.0';
 
 { TZStartupSyncThread }
 
@@ -841,7 +847,7 @@ begin
     Exit;
   AEdit.BorderStyle := bsNone;
   AEdit.Font.Name := 'Microsoft YaHei UI';
-  AEdit.Font.Size := 10;
+  AEdit.Font.Size := ZFontSizeBody;
   AEdit.Font.Color := ZShellTextColor(FThemeLight);
   AEdit.Color := BgColor;
 end;
@@ -864,6 +870,10 @@ begin
   StyleShellEdit(EditContactEmail, AltBg);
   StyleShellEdit(EditContactSubject, AltBg);
   StyleShellEdit(MemoContactMsg, AltBg);
+  StyleShellEdit(EditCommSearch, AltBg);
+  StyleShellEdit(EditShareTitle, AltBg);
+  StyleShellEdit(MemoShareText, AltBg);
+  StyleShellEdit(EditShareLink, AltBg);
 end;
 
 function TZStudioMainForm.PlaceShellEdit(AEdit: TCustomEdit; const Id: string;
@@ -897,6 +907,7 @@ var
   C: TZCommunity;
   NormalBg, AltBg: TColor;
   ShowSearch: Boolean;
+  LoginTabs: Boolean;
 begin
   if FShellClosing or (FShellUI = nil) then
     Exit;
@@ -909,38 +920,56 @@ begin
   else
     EditSearch.Visible := False;
 
-  { Messages tab inputs }
-  if (C <> nil) and C.Open and (C.Tab = 0) and (not C.LoggedIn) then
+  { Login form (messages / friends / online tabs share one login card) }
+  LoginTabs := (C <> nil) and C.Open and (not C.LoggedIn) and (C.Tab >= 0) and (C.Tab <= 2);
+  if LoginTabs and (not C.TokenMode) then
   begin
-    if not C.TokenMode then
-    begin
-      PlaceShellEdit(EditCommUser, 'comm.user', AltBg);
-      PlaceShellEdit(EditCommPass, 'comm.pass', AltBg);
-    end
-    else
-    begin
-      EditCommUser.Visible := False;
-      EditCommPass.Visible := False;
-    end;
-    if C.TokenMode then
-      PlaceShellEdit(EditCommToken, 'comm.token', AltBg)
-    else
-      EditCommToken.Visible := False;
+    PlaceShellEdit(EditCommUser, 'comm.user', AltBg);
+    PlaceShellEdit(EditCommPass, 'comm.pass', AltBg);
   end
   else
   begin
     EditCommUser.Visible := False;
     EditCommPass.Visible := False;
+  end;
+  if LoginTabs and C.TokenMode then
+    PlaceShellEdit(EditCommToken, 'comm.token', AltBg)
+  else
     EditCommToken.Visible := False;
+
+  { Messages tab: compose box + optional push card compose }
+  if (C <> nil) and C.Open and C.LoggedIn and (C.Tab = 0) and (C.ActivePeer > 0) then
+  begin
+    PlaceShellEdit(MemoCommMsg, 'comm.msg', AltBg);
+    if C.PushCompose then
+    begin
+      PlaceShellEdit(EditShareTitle, 'share.title', AltBg);
+      PlaceShellEdit(MemoShareText, 'share.summary', AltBg);
+      PlaceShellEdit(EditShareLink, 'share.link', AltBg);
+    end
+    else
+    begin
+      EditShareTitle.Visible := False;
+      MemoShareText.Visible := False;
+      EditShareLink.Visible := False;
+    end;
+  end
+  else
+  begin
+    MemoCommMsg.Visible := False;
+    EditShareTitle.Visible := False;
+    MemoShareText.Visible := False;
+    EditShareLink.Visible := False;
   end;
 
-  if (C <> nil) and C.Open and (C.Tab = 0) and C.LoggedIn and (C.ActivePeer > 0) then
-    PlaceShellEdit(MemoCommMsg, 'comm.msg', AltBg)
+  { Friends tab: search box }
+  if (C <> nil) and C.Open and C.LoggedIn and (C.Tab = 1) then
+    PlaceShellEdit(EditCommSearch, 'comm.search', AltBg)
   else
-    MemoCommMsg.Visible := False;
+    EditCommSearch.Visible := False;
 
-  { Push tab inputs }
-  if (C <> nil) and C.Open and (C.Tab = 1) and C.LoggedIn then
+  { Dynamic feed tab: official push submission form }
+  if (C <> nil) and C.Open and C.LoggedIn and (C.Tab = 3) and C.PushAgreementAccepted then
   begin
     PlaceShellEdit(EditPushTitle, 'push.title', AltBg);
     PlaceShellEdit(MemoPushText, 'push.text', AltBg);
@@ -951,8 +980,8 @@ begin
     MemoPushText.Visible := False;
   end;
 
-  { Contact tab inputs }
-  if (C <> nil) and C.Open and (C.Tab = 2) then
+  { Contact tab }
+  if (C <> nil) and C.Open and (C.Tab = 4) then
   begin
     PlaceShellEdit(EditContactName, 'contact.name', AltBg);
     PlaceShellEdit(EditContactEmail, 'contact.email', AltBg);
@@ -1176,7 +1205,7 @@ begin
   if FStore = nil then
   begin
     SetLength(FShellTicker, 1);
-    FShellTicker[0] := 'Z-Studio 2.13 · 渲染式界面与社区消息中心已上线';
+    FShellTicker[0] := 'Z-Studio 2.14 · 联系人中心上线：站内消息、好友、在线用户、文件与推送卡片';
     Exit;
   end;
   Tmp := nil;
@@ -1208,7 +1237,7 @@ begin
   if Length(FShellTicker) = 0 then
   begin
     SetLength(FShellTicker, 1);
-    FShellTicker[0] := 'Z-Studio 2.13 · 渲染式界面与社区消息中心已上线';
+    FShellTicker[0] := 'Z-Studio 2.14 · 联系人中心上线：站内消息、好友、在线用户、文件与推送卡片';
   end;
 end;
 
@@ -1340,8 +1369,9 @@ procedure TZStudioMainForm.ShellAction(const ActionId: string; AInt: Integer;
   const AStr: string);
 var
   Idx, I, PID: Integer;
-  PeerName, U: string;
+  PeerName, U, FileId, FileName, TitleV, SumV, LinkV, Q: string;
   R: Boolean;
+  OpenDlg: TOpenDialog;
 begin
   if FShellClosing then
     Exit;
@@ -1389,9 +1419,9 @@ begin
   end
   else if ActionId = 'comm.open' then
   begin
-    if AStr = 'profile' then
+    if Trim(AStr) = 'profile' then
       OpenExternalUrl('https://zpascal.net/me.html')
-    else if AStr = 'pushpage' then
+    else if Trim(AStr) = 'pushpage' then
       OpenExternalUrl('https://zpascal.net/im.html?push=1')
     else if Copy(Trim(AStr), 1, 4) = 'http' then
       OpenExternalUrl(Trim(AStr))
@@ -1399,7 +1429,7 @@ begin
       OpenCommunityCenter(0);
   end
   else if ActionId = 'comm.feed' then
-    OpenCommunityCenter(1)
+    OpenCommunityCenter(3)
   else if (ActionId = 'comm.close') or (ActionId = 'comm.scrim') then
     CloseCommunityCenter
   else if ActionId = 'sort' then
@@ -1492,12 +1522,19 @@ begin
   begin
     if FCommunity <> nil then
     begin
+      if (AInt < 0) or (AInt > 4) then Exit;
       FCommunity.Tab := AInt;
       FCommunity.Error := '';
-      if AInt = 1 then
-        FCommunity.EnsurePublicFeed;
+      FCommunity.Info := '';
+      if AInt = 3 then
+        FCommunity.EnsurePublicFeed
+      else if (AInt = 2) and FCommunity.LoggedIn then
+        FCommunity.RefreshOnline;
       if FShellUI <> nil then
+      begin
+        FShellUI.SetActiveInput('');
         FShellUI.ResetCommunityScroll;
+      end;
     end;
     ShellLayoutInputs;
     ShellRepaint;
@@ -1516,6 +1553,7 @@ begin
   begin
     if FCommunity <> nil then
       FCommunity.LoginPassword(Trim(EditCommUser.Text), EditCommPass.Text);
+    EditCommPass.Text := '';
     ShellRepaint;
   end
   else if ActionId = 'comm.login.token' then
@@ -1540,6 +1578,11 @@ begin
   begin
     if FCommunity <> nil then
       FCommunity.Logout;
+    if FShellUI <> nil then
+      FShellUI.ResetCommunityScroll;
+    EditShareTitle.Text := '';
+    MemoShareText.Text := '';
+    EditShareLink.Text := '';
     ShellLayoutInputs;
     ShellRepaint;
   end
@@ -1547,13 +1590,22 @@ begin
   begin
     if FCommunity <> nil then
     begin
-      if FCommunity.Tab = 1 then
+      if FCommunity.Tab = 3 then
       begin
         FCommunity.FeedLoaded := False;
         FCommunity.EnsurePublicFeed;
       end
+      else if FCommunity.Tab = 2 then
+        FCommunity.RefreshOnline
+      else if FCommunity.Tab = 1 then
+      begin
+        if FCommunity.LoggedIn then
+          FCommunity.RefreshBootstrap
+        else
+          FCommunity.RefreshCurrent;
+      end
       else
-        FCommunity.RefreshBootstrap;
+        FCommunity.RefreshCurrent;
     end;
     ShellRepaint;
   end
@@ -1562,18 +1614,90 @@ begin
     if FCommunity <> nil then
     begin
       PID := AInt;
-      PeerName := '';
-      for I := 0 to High(FCommunity.Threads) do
-        if FCommunity.Threads[I].PeerId = PID then
-        begin
-          PeerName := FCommunity.Threads[I].Name;
-          Break;
-        end;
+      PeerName := AStr;
+      if PeerName = '' then
+        for I := 0 to High(FCommunity.Threads) do
+          if FCommunity.Threads[I].PeerId = PID then
+          begin
+            PeerName := FCommunity.Threads[I].Name;
+            Break;
+          end;
       FCommunity.OpenThread(PID, PeerName);
       if FShellUI <> nil then
         FShellUI.ResetCommunityScroll;
     end;
     ShellLayoutInputs;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.selectuser' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.SelectUser(AInt);
+    ShellLayoutInputs;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.message' then
+  begin
+    if FCommunity <> nil then
+    begin
+      FCommunity.OpenConversation(AInt, AStr);
+      if FShellUI <> nil then
+        FShellUI.ResetCommunityScroll;
+    end;
+    ShellLayoutInputs;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.addfriend' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.RequestFriend(AInt);
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.acceptfriend' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.RespondFriend(AInt, True);
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.rejectfriend' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.RespondFriend(AInt, False);
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.removefriend' then
+  begin
+    if (FCommunity <> nil) and
+       (MessageDlg('移除好友', '确定移除这位好友吗？移除后将不能互发文件与推送卡片。', mtConfirmation,
+         [mbYes, mbNo], 0) = mrYes) then
+    begin
+      if FCommunity.SelectedUserId = AInt then
+        FCommunity.SelectedUserId := 0;
+      FCommunity.RemoveFriend(AInt);
+    end;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.search' then
+  begin
+    if FCommunity <> nil then
+    begin
+      Q := Trim(EditCommSearch.Text);
+      if Q = '' then
+        FCommunity.ClearSearch
+      else
+        FCommunity.SearchUsers(Q);
+      if FShellUI <> nil then
+        FShellUI.ResetCommunityScroll;
+    end;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.clearsearch' then
+  begin
+    EditCommSearch.Text := '';
+    if FCommunity <> nil then
+      FCommunity.ClearSearch;
+    if FShellUI <> nil then
+      FShellUI.ResetCommunityScroll;
     ShellRepaint;
   end
   else if ActionId = 'comm.send' then
@@ -1587,6 +1711,76 @@ begin
         MemoCommMsg.Lines.Clear;
       end;
     end;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.sendfile' then
+  begin
+    if (FCommunity <> nil) and FCommunity.LoggedIn and (FCommunity.ActiveRelation = 'friends') then
+    begin
+      OpenDlg := TOpenDialog.Create(nil);
+      try
+        OpenDlg.Title := '选择要发送给好友的文件（最大 20 MB）';
+        OpenDlg.Filter := '所有文件 (*.*)|*.*';
+        OpenDlg.Options := [ofFileMustExist, ofEnableSizing];
+        if OpenDlg.Execute then
+          FCommunity.SendFile(OpenDlg.FileName);
+      finally
+        OpenDlg.Free;
+      end;
+    end;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.download' then
+  begin
+    if (FCommunity <> nil) and (AStr <> '') then
+    begin
+      FileName := '';
+      for I := 0 to High(FCommunity.Messages) do
+        if FCommunity.Messages[I].FileId = AStr then
+        begin
+          FileName := FCommunity.Messages[I].FileName;
+          Break;
+        end;
+      FileId := AStr;
+      FCommunity.DownloadFile(FileId, FileName);
+    end;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.pushcompose' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.PushCompose := not FCommunity.PushCompose;
+    Self.SetFocus;
+    ShellLayoutInputs;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.pushcard' then
+  begin
+    if FCommunity <> nil then
+    begin
+      TitleV := Trim(EditShareTitle.Text);
+      SumV := Trim(MemoShareText.Lines.Text);
+      LinkV := Trim(EditShareLink.Text);
+      if TitleV = '' then
+      begin
+        FCommunity.Error := '推送卡片需要填写标题。';
+        FCommunity.Info := '';
+      end
+      else
+      begin
+        FCommunity.SendPushCard(TitleV, SumV, LinkV);
+        EditShareTitle.Text := '';
+        MemoShareText.Text := '';
+        EditShareLink.Text := '';
+      end;
+    end;
+    ShellRepaint;
+  end
+  else if ActionId = 'comm.agree' then
+  begin
+    if FCommunity <> nil then
+      FCommunity.AcceptPushAgreement;
+    ShellLayoutInputs;
     ShellRepaint;
   end
   else if ActionId = 'comm.push' then
@@ -1671,6 +1865,14 @@ begin
   PaintShell.Repaint;
 end;
 
+procedure TZStudioMainForm.TimerCommunityTimer(Sender: TObject);
+begin
+  if FShellClosing or FSmokeMode then
+    Exit;
+  if FCommunity <> nil then
+    FCommunity.Poll;
+end;
+
 procedure TZStudioMainForm.FormMouseWheel(Sender: TObject; Shift: TShiftState;
   WheelDelta: Integer; MousePos: TPoint; var Handled: Boolean);
 var
@@ -1704,7 +1906,9 @@ begin
        (ActiveControl = MemoCommMsg) or (ActiveControl = EditPushTitle) or
        (ActiveControl = MemoPushText) or (ActiveControl = EditContactName) or
        (ActiveControl = EditContactEmail) or (ActiveControl = EditContactSubject) or
-       (ActiveControl = MemoContactMsg) then
+       (ActiveControl = MemoContactMsg) or (ActiveControl = EditCommSearch) or
+       (ActiveControl = EditShareTitle) or (ActiveControl = MemoShareText) or
+       (ActiveControl = EditShareLink) then
     begin
       Self.SetFocus;
       FShellUI.SetActiveInput('');
@@ -1774,7 +1978,11 @@ begin
   else if Sender = EditContactName then Id := 'contact.name'
   else if Sender = EditContactEmail then Id := 'contact.email'
   else if Sender = EditContactSubject then Id := 'contact.subject'
-  else if Sender = MemoContactMsg then Id := 'contact.msg';
+  else if Sender = MemoContactMsg then Id := 'contact.msg'
+  else if Sender = EditCommSearch then Id := 'comm.search'
+  else if Sender = EditShareTitle then Id := 'share.title'
+  else if Sender = MemoShareText then Id := 'share.summary'
+  else if Sender = EditShareLink then Id := 'share.link';
   if Id <> '' then
     FShellUI.SetActiveInput(Id);
 end;
@@ -2253,6 +2461,11 @@ begin
     TimerAnim.Interval := 70;
     TimerAnim.Enabled := True;
   end;
+  if TimerCommunity <> nil then
+  begin
+    TimerCommunity.Interval := 15000;
+    TimerCommunity.Enabled := not FSmokeMode;
+  end;
   ApplyShellEditTheme;
   if ShellHost <> nil then
   begin
@@ -2302,8 +2515,8 @@ begin
     StartStartupSync;
   end;
   BuildShellTicker;
-  if (FCommunity <> nil) and FCommunity.LoggedInWithToken then
-    FCommunity.RefreshBootstrap;
+  if FCommunity <> nil then
+    FCommunity.RestoreSession;
   ShellRepaint;
   if FSmokeMode then
     StartSmoke;
@@ -2315,6 +2528,8 @@ begin
   TimerAnim.Enabled := False;
   TimerPoll.Enabled := False;
   TimerSmoke.Enabled := False;
+  if TimerCommunity <> nil then
+    TimerCommunity.Enabled := False;
   if FShellUI <> nil then
     FreeAndNil(FShellUI);
   if FWorker <> nil then
@@ -4646,8 +4861,8 @@ begin
   GridResults.Canvas.FillRect(Rect);
   GridResults.Canvas.Font.Color := Fg;
   GridResults.Canvas.Font.Name := 'Microsoft YaHei UI';
-  if GridResults.Canvas.Font.Size < 10 then
-    GridResults.Canvas.Font.Size := 10;
+  if GridResults.Canvas.Font.Size < ZFontSizeBody then
+    GridResults.Canvas.Font.Size := ZFontSizeBody;
   if (Ready or Selected) then
     GridResults.Canvas.Font.Style := [fsBold]
   else
@@ -4664,7 +4879,7 @@ begin
       RLine.Bottom := Rect.Top + 22;
       DrawTextW(GridResults.Canvas.Handle, PWideChar(W), Length(W), RLine,
         DT_SINGLELINE or DT_VCENTER or DT_END_ELLIPSIS or DT_NOPREFIX or DT_LEFT);
-      GridResults.Canvas.Font.Size := 8;
+      GridResults.Canvas.Font.Size := ZFontSizeCaption;
       GridResults.Canvas.Font.Style := [];
       if not Selected then
         GridResults.Canvas.Font.Color := GZPalette.Muted;
@@ -5399,21 +5614,58 @@ begin
           FSmokeShareChecked := FLastShareMessage;
           if not FLastShareOk then
             SmokeFail('one-click share failed');
-          { Community center: login card, public announcements/feed, contact form }
+          { Contact centre workspace: login card, public announcements/feed, contact form }
           OpenCommunityCenter(0);
-          SettleUI(450);
+          WaitStart := GetTickCount64;
+          while ((GetTickCount64 - WaitStart) < 15000) and (FCommunity <> nil) and FCommunity.Busy do
+            SettleUI(120);
+          SettleUI(300);
           Shot('zstudio_community_login.png');
-          ShellAction('comm.tab', 1, '');
+          if (FCommunity <> nil) and FCommunity.LoggedIn then
+          begin
+            if Length(FCommunity.Threads) > 0 then
+            begin
+              ShellAction('comm.thread', FCommunity.Threads[0].PeerId, FCommunity.Threads[0].Name);
+              WaitStart := GetTickCount64;
+              while ((GetTickCount64 - WaitStart) < 15000) and FCommunity.Busy do
+                SettleUI(120);
+              SettleUI(250);
+            end;
+            Shot('zstudio_community_messages.png');
+            ShellAction('comm.tab', 1, '');
+            if Length(FCommunity.IncomingRequests) > 0 then
+              ShellAction('comm.selectuser', FCommunity.IncomingRequests[0].Id, '')
+            else if Length(FCommunity.Friends) > 0 then
+              ShellAction('comm.selectuser', FCommunity.Friends[0].Id, '');
+            SettleUI(280);
+            Shot('zstudio_community_friends.png');
+            EditCommSearch.Text := 'zcoo';
+            ShellAction('comm.search', 0, '');
+            WaitStart := GetTickCount64;
+            while ((GetTickCount64 - WaitStart) < 15000) and FCommunity.Busy do
+              SettleUI(120);
+            SettleUI(250);
+            Shot('zstudio_community_search.png');
+            ShellAction('comm.clearsearch', 0, '');
+            SettleUI(120);
+            ShellAction('comm.tab', 2, '');
+            WaitStart := GetTickCount64;
+            while ((GetTickCount64 - WaitStart) < 15000) and FCommunity.Busy do
+              SettleUI(120);
+            SettleUI(280);
+            Shot('zstudio_community_online.png');
+          end;
+          ShellAction('comm.tab', 3, '');
           WaitStart := GetTickCount64;
           while ((GetTickCount64 - WaitStart) < 40000) and (FCommunity <> nil) and FCommunity.Busy do
             SettleUI(120);
-          SettleUI(200);
+          SettleUI(220);
           Shot('zstudio_community_feed.png');
           FSmokeCommunityOk := (FCommunity <> nil) and FCommunity.FeedLoaded and
             (Length(FCommunity.Feed) > 0);
           if not FSmokeCommunityOk then
             SmokeFail('community public feed not loaded from zpascal.net');
-          ShellAction('comm.tab', 2, '');
+          ShellAction('comm.tab', 4, '');
           SettleUI(250);
           Shot('zstudio_community_contact.png');
           CloseCommunityCenter;

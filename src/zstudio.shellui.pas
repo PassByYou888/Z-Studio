@@ -1,6 +1,6 @@
 unit ZStudio.ShellUI;
 
-{ Z-Studio 2.13 rendered shell: a vector-drawn, animation-aware desktop UI
+{ Z-Studio 2.14 rendered shell: a vector-drawn, animation-aware desktop UI
   painted by TZSurface (GDI+) over the LCL host form. The host keeps native
   LCL TEdit/TMemo overlays for IME, clipboard and password input. }
 
@@ -134,11 +134,12 @@ type
     FModalRect: TRect;
     FModalContentRect: TRect;
     FFeedRect: TRect;
+    FCompListRect, FCompMainRect, FCompFeedRect, FCompRightRect: TRect;
     FInputRects: array of TZShellInputRect;
     FRegions: array of TZShellRegion;
     FHoverKey, FPressedKey, FActiveInput: string;
     FMouseX, FMouseY: Integer;
-    FListScroll, FDetailScroll, FFeedScroll, FThreadScroll, FMsgScroll: Single;
+    FListScroll, FDetailScroll, FFeedScroll, FThreadScroll, FMsgScroll, FFriendScroll, FOnlineScroll: Single;
     FBlocks: array of TZDetailBlock;
     FBlocksKey: string;
     FBodyTotalH: Single;
@@ -165,13 +166,20 @@ type
     procedure DrawTaskDock;
     procedure DrawToast;
     procedure DrawStartupOverlay;
-    procedure DrawCommunity;
+    procedure DrawCommunityWorkspace(const R: TRect);
+    procedure DrawCommunityHeader(const R: TRect);
+    procedure DrawCommunityNav(const R: TRect);
+    procedure DrawCommunityFooter(const R: TRect);
     procedure DrawCommunityMessages(const R: TRect);
-    procedure DrawCommunityLogin(const R: TRect);
+    procedure DrawCommunityFriends(const R: TRect);
+    procedure DrawCommunityOnline(const R: TRect);
+    procedure DrawCommunityLogin(const R: TRect; const Heading, Sub: string);
     procedure DrawCommunityFeed(const R: TRect);
     procedure DrawCommunityContact(const R: TRect);
-    procedure DrawModalHeader(const R: TRect);
-    procedure DrawModalFooterHint(const R: TRect);
+    procedure DrawAvatar(CX, CY, Radius: Integer; const Name: string; Online: Boolean;
+      Bg, Fg: TZColor; DotSize: Integer = 4);
+    procedure DrawEmptyState(const R: TRect; const Glyph, Title, Sub: string);
+    procedure DrawUserAction(const U: TZCommunityUser; RightX, Y: Integer);
     procedure BuildDetailBlocks(W: Integer);
     procedure WrapTo(const S: string; MaxW, SizePx: Single; Bold: Boolean; out OutLines: TStringArray);
     function Button(const Caption, Id: string; X, Y, W, H: Integer; Style: Integer;
@@ -246,6 +254,11 @@ begin
   if Cond then Result := ATrue else Result := AFalse;
 end;
 
+function PickStr(Cond: Boolean; const ATrue, AFalse: string): string; inline;
+begin
+  if Cond then Result := ATrue else Result := AFalse;
+end;
+
 function TZShellUI.AnimNow: QWord;
 begin
   Result := GetTickCount64 - FCreatedTick;
@@ -316,7 +329,7 @@ begin
     FPal.Accent := ZRGB($55, $8F, $FF);
     FPal.AccentHover := ZRGB($75, $A5, $FF);
     FPal.AccentSoft := ZRGB($17, $2A, $4D);
-    FPal.OnAccent := ZRGB($FF, $FF, $FF);
+    FPal.OnAccent := ZRGB($0B, $12, $20);
     FPal.Success := ZRGB($34, $D3, $99);
     FPal.SuccessSoft := ZRGB($11, $33, $28);
     FPal.Warning := ZRGB($FB, $BF, $24);
@@ -455,6 +468,8 @@ begin
   FFeedScroll := 0;
   FThreadScroll := 0;
   FMsgScroll := 0;
+  FFriendScroll := 0;
+  FOnlineScroll := 0;
 end;
 
 constructor TZShellUI.Create;
@@ -708,9 +723,9 @@ begin
   Comm := FModel^.Community;
   UnreadN := 0;
   if Comm <> nil then
-    UnreadN := Comm.Unread;
+    UnreadN := Comm.Unread + Comm.FriendRequests;
   X := X - 92;
-  Button('社区', 'comm.open', X, 14, 92, 32, 0, True, 0);
+  Button('联系人', 'comm.open', X, 14, 92, 32, 0, True, 0);
   if UnreadN > 0 then
   begin
     if UnreadN > 99 then
@@ -824,12 +839,12 @@ begin
   Labels[0] := '依赖库中心'; Codes[0] := 'deps'; Counts[0] := '';
   Labels[1] := '项目接入'; Codes[1] := 'wizard'; Counts[1] := '';
   Labels[2] := 'AI / MCP 助手'; Codes[2] := 'ai'; Counts[2] := '';
-  Labels[3] := '社区中心'; Codes[3] := 'community'; Counts[3] := '';
+  Labels[3] := '联系人中心'; Codes[3] := 'community'; Counts[3] := '';
   Labels[4] := '设置'; Codes[4] := 'settings'; Counts[4] := '';
   Comm := FModel^.Community;
   UnreadN := 0;
   if Comm <> nil then
-    UnreadN := Comm.Unread;
+    UnreadN := Comm.Unread + Comm.FriendRequests;
   if UnreadN > 0 then
   begin
     if UnreadN > 99 then Counts[3] := '99+' else Counts[3] := IntToStr(UnreadN);
@@ -1782,227 +1797,414 @@ begin
     FSurface.Text(FModel^.StartupDetail, X + 24, Y + 134, W - 48, 10.5, FPal.Muted, False, zaCenter, True);
 end;
 
-{ ---------------- Community centre ---------------- }
+{ ---------------- Community centre (2.14 full workspace) ---------------- }
 
-procedure TZShellUI.DrawModalHeader(const R: TRect);
+function ZRelLabel(const Rel: string): string;
+begin
+  if Rel = 'friends' then Result := '好友'
+  else if Rel = 'incoming' then Result := '待你处理'
+  else if Rel = 'outgoing' then Result := '等待通过'
+  else if Rel = 'self' then Result := '自己'
+  else Result := '非好友';
+end;
+
+procedure ZSplitUrlHost(const Url: string; out Host: string);
 var
-  Tabs: array[0..2] of string;
-  I, TX, TW: Integer;
-  Active: Boolean;
+  S: string;
+  P: Integer;
+begin
+  S := Trim(Url);
+  P := Pos('://', S);
+  if P > 0 then
+    S := Copy(S, P + 3, MaxInt);
+  P := Pos('/', S);
+  if P > 0 then
+    S := Copy(S, 1, P - 1);
+  Host := S;
+end;
+
+procedure TZShellUI.DrawAvatar(CX, CY, Radius: Integer; const Name: string; Online: Boolean;
+  Bg, Fg: TZColor; DotSize: Integer);
+var
+  AV: string;
+begin
+  AV := '';
+  if Name <> '' then
+    AV := UTF8Copy(Trim(Name), 1, 1);
+  if AV = '' then
+    AV := 'Z';
+  FSurface.FillCircle(CX, CY, Radius, Bg);
+  FSurface.Text(AV, CX - Radius, CY - Round(Radius * 0.70), Radius * 2,
+    Radius * 0.70, Fg, True, zaCenter, False);
+  if Online then
+  begin
+    FSurface.FillCircle(CX + Radius * 0.68, CY + Radius * 0.68, DotSize + 1.8, FPal.Surface);
+    FSurface.FillCircle(CX + Radius * 0.68, CY + Radius * 0.68, DotSize, FPal.Success);
+  end;
+end;
+
+procedure TZShellUI.DrawEmptyState(const R: TRect; const Glyph, Title, Sub: string);
+var
+  CX, CY, W: Integer;
+  Wrapped: TStringArray;
+  I: Integer;
+  Y: Integer;
+begin
+  CX := R.Left + (R.Right - R.Left) div 2;
+  CY := R.Top + Min(90, (R.Bottom - R.Top) div 4) + 22;
+  W := Min(440, R.Right - R.Left - 48);
+  if W < 160 then W := R.Right - R.Left - 24;
+  FSurface.FillCircle(CX, CY, 30, FPal.AccentSoft);
+  FSurface.Text(Glyph, CX - 30, CY - 15, 60, 23, FPal.Accent, True, zaCenter, False);
+  FSurface.Text(Title, R.Left + 20, CY + 46, R.Right - R.Left - 40, 14, FPal.Text, True, zaCenter, False);
+  if Sub = '' then Exit;
+  WrapTo(Sub, W, 11.5, False, Wrapped);
+  Y := CY + 72;
+  for I := 0 to High(Wrapped) do
+  begin
+    if Y + 18 > R.Bottom - 8 then Break;
+    FSurface.Text(Wrapped[I], CX - W div 2, Y, W, 11.5, FPal.Muted, False, zaCenter, False);
+    Inc(Y, 19);
+  end;
+end;
+
+procedure TZShellUI.DrawCommunityHeader(const R: TRect);
+var
   Comm: TZCommunity;
+  X, PillW: Integer;
+  S: string;
 begin
   Comm := FModel^.Community;
   if Comm = nil then Exit;
-  FSurface.FillRoundRect(R.Left, R.Top, R.Right - R.Left, 64, 16, FPal.Surface);
-  FSurface.Text('社区中心', R.Left + 24, R.Top + 14, 140, 19, FPal.Text, True, zaLeft, False);
-  FSurface.Text('zpascal.net 账号、站内消息与官方动态', R.Left + 24, R.Top + 40, 260, 11, FPal.Muted, False, zaLeft, False);
-  Tabs[0] := '消息'; Tabs[1] := '动态推送'; Tabs[2] := '联系老张';
-  TX := R.Left + R.Right - R.Left - 500;
-  if TX < R.Left + 250 then TX := R.Left + 250;
-  for I := 0 to 2 do
+  FSurface.Text('联系人', R.Left + 22, R.Top + 10, 120, 18, FPal.Text, True, zaLeft, False);
+  FSurface.Text('zpascal.net 站内消息 · 好友 · 在线 · 文件与推送', R.Left + 22, R.Top + 34,
+    Min(380, R.Right - R.Left - 380), 10.5, FPal.Muted, False, zaLeft, True);
+  X := R.Right - 18;
+  Button('返回应用', 'comm.close', X - 82, R.Top + 14, 82, 30, 0);
+  Dec(X, 82 + 8);
+  Button('刷新', 'comm.refresh', X - 54, R.Top + 14, 54, 30, 0, not Comm.Busy);
+  Dec(X, 54 + 6);
+  Button('网页版 ↗', 'comm.open', X - 78, R.Top + 14, 78, 30, 2, True, 0,
+    'https://zpascal.net/im.html');
+  Dec(X, 78 + 10);
+  if X - (R.Left + 250) > 70 then
   begin
-    Active := Comm.Tab = I;
-    TW := 88;
-    if (I = 0) and (Comm.Unread > 0) then
-      Tabs[I] := '消息 ' + IntToStr(Comm.Unread);
-    if Active then
+    PillW := Min(200, X - (R.Left + 250));
+    if PillW >= 86 then
     begin
-      FSurface.FillRoundRect(TX, R.Top + 16, TW, 32, 9, FPal.AccentSoft);
-      FSurface.Text(Tabs[I], TX, R.Top + 24, TW, 12, FPal.Accent, True, zaCenter, False);
-    end
-    else
-    begin
-      if Hover('comm.tab', I) then
-        FSurface.FillRoundRect(TX, R.Top + 16, TW, 32, 9, FPal.Hover);
-      FSurface.Text(Tabs[I], TX, R.Top + 24, TW, 12, FPal.Text2, False, zaCenter, False);
+      FSurface.FillRoundRect(X - PillW, R.Top + 15, PillW, 28, 14, FPal.Surface2);
+      if Comm.LoggedIn then
+      begin
+        FSurface.FillCircle(X - PillW + 15, R.Top + 29, 3.8, FPal.Success);
+        S := '已登录 · ' + Comm.DisplayName;
+        FSurface.Text(S, X - PillW + 25, R.Top + 22, PillW - 33, 10.5, FPal.Text2, False, zaLeft, True);
+      end
+      else
+      begin
+        FSurface.FillCircle(X - PillW + 15, R.Top + 29, 3.8, FPal.Muted);
+        FSurface.Text('未登录', X - PillW + 25, R.Top + 22, PillW - 33, 10.5, FPal.Muted, False, zaLeft, False);
+      end;
     end;
-    AddRegion('comm.tab', TX, R.Top + 16, TW, 32, I, '', True, True);
-    Inc(TX, TW + 4);
   end;
-  { Close button right }
-  if Hover('comm.close') then
-    FSurface.FillRoundRect(R.Right - 46, R.Top + 16, 32, 32, 8, FPal.Hover);
-  FSurface.Text('×', R.Right - 46, R.Top + 20, 32, 18, FPal.Text2, False, zaCenter, False);
-  AddRegion('comm.close', R.Right - 48, R.Top + 14, 36, 36, 0, '', True, True);
-  FSurface.Line(R.Left + 1, R.Top + 63.5, R.Right - 1, R.Top + 63.5, FPal.BorderSoft, 1);
+  FSurface.Line(R.Left + 1, R.Top + 57.5, R.Right - 1, R.Top + 57.5, FPal.BorderSoft, 1);
 end;
 
-procedure TZShellUI.DrawModalFooterHint(const R: TRect);
+procedure TZShellUI.DrawCommunityNav(const R: TRect);
 var
   Comm: TZCommunity;
+  I, X, Y, W, ItemH: Integer;
+  Labels: array[0..4] of string;
+  Active, Hov: Boolean;
+  BadgeW: Integer;
+  Badge: string;
+  C: string;
+  CW: Integer;
+  CardY: Integer;
+begin
+  Comm := FModel^.Community;
+  if Comm = nil then Exit;
+  FSurface.FillRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 12, FPal.Surface2);
+  FSurface.StrokeRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 12, FPal.BorderSoft, 1);
+  X := R.Left + 8;
+  W := R.Right - R.Left - 16;
+  Y := R.Top + 10;
+  ItemH := 40;
+  Labels[0] := '消息'; Labels[1] := '好友'; Labels[2] := '在线';
+  Labels[3] := '动态推送'; Labels[4] := '联系老张';
+  for I := 0 to 4 do
+  begin
+    Active := Comm.Tab = I;
+    Hov := Hover('comm.tab', I);
+    if Active then
+      FSurface.FillRoundRect(X, Y, W, ItemH, 9, FPal.AccentSoft)
+    else if Hov then
+      FSurface.FillRoundRect(X, Y, W, ItemH, 9, FPal.Hover);
+    if Active then
+      FSurface.FillRoundRect(X, Y + 10, 3, 20, 2, FPal.Accent);
+    FSurface.Text(Labels[I], X + 14, Y + 12, W - 46, 12.5,
+      PickColor(Active, FPal.Accent, FPal.Text2), Active, zaLeft, False);
+    Badge := '';
+    CW := 0;
+    if (I = 0) and (Comm.Unread > 0) then
+    begin
+      if Comm.Unread > 99 then Badge := '99+' else Badge := IntToStr(Comm.Unread);
+      CW := 1;
+    end
+    else if (I = 1) and (Comm.FriendRequests > 0) then
+    begin
+      if Comm.FriendRequests > 99 then Badge := '99+' else Badge := IntToStr(Comm.FriendRequests);
+      CW := 1;
+    end
+    else if (I = 2) and Comm.OnlineLoaded and (Comm.OnlineTotal > 0) then
+    begin
+      if Comm.OnlineTotal > 99 then Badge := '99+' else Badge := IntToStr(Comm.OnlineTotal);
+      CW := 2;
+    end;
+    if Badge <> '' then
+    begin
+      BadgeW := PillWidth(Badge, 9.5) + 4;
+      if CW = 1 then
+      begin
+        FSurface.FillRoundRect(X + W - BadgeW - 8, Y + 11, BadgeW, 18, 9, FPal.Danger);
+        FSurface.Text(Badge, X + W - BadgeW - 8, Y + 13, BadgeW, 9.5, FPal.OnAccent, True, zaCenter, False);
+      end
+      else
+      begin
+        FSurface.FillRoundRect(X + W - BadgeW - 8, Y + 11, BadgeW, 18, 9, FPal.AccentSoft);
+        FSurface.Text(Badge, X + W - BadgeW - 8, Y + 13, BadgeW, 9.5, FPal.Accent, True, zaCenter, False);
+      end;
+    end;
+    AddRegion('comm.tab', X, Y, W, ItemH, I, '', True, True);
+    Inc(Y, ItemH + 4);
+  end;
+
+  CardY := R.Bottom - 96;
+  if CardY < Y + 8 then
+    Exit;
+  FSurface.FillRoundRect(X, CardY, W, 86, 10, FPal.Surface);
+  FSurface.StrokeRoundRect(X, CardY, W, 86, 10, FPal.BorderSoft, 1);
+  if Comm.LoggedIn then
+  begin
+    DrawAvatar(X + 24, CardY + 24, 15, Comm.DisplayName, False, FPal.AccentSoft, FPal.Accent);
+    FSurface.Text(Comm.DisplayName, X + 46, CardY + 11, W - 52, 11.5, FPal.Text, True, zaLeft, True);
+    FSurface.Text('@' + Comm.UserName, X + 46, CardY + 29, W - 52, 9.5, FPal.Muted, False, zaLeft, True);
+    if Comm.IdentityStatus = 'verified' then
+      C := '身份已核验'
+    else if Comm.IdentityStatus = 'unverified' then
+      C := '身份待补全'
+    else
+      C := Comm.IdentityLabel;
+    if C = '' then C := '已连接 zpascal.net';
+    FSurface.Text(C, X + 12, CardY + 50, W - 64, 10,
+      PickColor(Comm.IdentityStatus = 'verified', FPal.Success, FPal.Warning), False, zaLeft, True);
+    if Hover('comm.logout') then
+      FSurface.FillRoundRect(X + W - 54, CardY + 45, 44, 22, 6, FPal.Hover);
+    FSurface.Text('退出', X + W - 54, CardY + 49, 44, 10, FPal.Muted, False, zaCenter, False);
+    AddRegion('comm.logout', X + W - 56, CardY + 43, 48, 26, 0, '', True, True);
+  end
+  else
+  begin
+    FSurface.Text('未登录', X + 12, CardY + 12, W - 24, 11.5, FPal.Text2, True, zaLeft, False);
+    FSurface.Text('登录后同步消息、好友与文件', X + 12, CardY + 31, W - 20, 9.5, FPal.Muted, False, zaLeft, True);
+    Button('去登录', 'comm.loginprompt', X + 10, CardY + 52, W - 20, 26, 1, True, 0);
+  end;
+end;
+
+procedure TZShellUI.DrawCommunityFooter(const R: TRect);
+var
+  Comm: TZCommunity;
+  X, Y, W: Integer;
   C: string;
 begin
   Comm := FModel^.Community;
   if Comm = nil then Exit;
-  FSurface.Line(R.Left + 1, R.Bottom - 40.5, R.Right - 1, R.Bottom - 40.5, FPal.BorderSoft, 1);
+  FSurface.Line(R.Left + 1, R.Bottom - 32.5, R.Right - 1, R.Bottom - 32.5, FPal.BorderSoft, 1);
+  X := R.Left + 18;
+  Y := R.Bottom - 25;
+  W := R.Right - R.Left - 36;
   if Comm.Busy then
   begin
-    DrawSpinner(R.Left + 28, R.Bottom - 21, 6, FPal.Accent);
+    DrawSpinner(X + 6, Y + 7, 5, FPal.Accent);
     C := Comm.BusyText;
     if C = '' then C := '正在连接…';
+    FSurface.Text(C, X + 18, Y, W - 18, 10.5, FPal.Accent, False, zaLeft, True);
   end
   else if Comm.Error <> '' then
-    C := '⚠ ' + Comm.Error
+    FSurface.Text('⚠ ' + Comm.Error, X, Y, W - 140, 10.5, FPal.Danger, False, zaLeft, True)
   else if Comm.Info <> '' then
-    C := '✓ ' + Comm.Info
+    FSurface.Text('✓ ' + Comm.Info, X, Y, W - 140, 10.5, FPal.Success, False, zaLeft, True)
   else if Comm.LoggedIn then
-    C := '已登录：' + Comm.DisplayName + '（' + Comm.UserName + '）'
+  begin
+    if Comm.IdentityStatus = 'unverified' then
+      FSurface.Text('已连接 · @' + Comm.UserName + ' · 身份待补全（请到网站填写 QQ 或微信号）',
+        X, Y, W - 150, 10.5, FPal.Warning, False, zaLeft, True)
+    else
+      FSurface.Text('已连接 zpascal.net · @' + Comm.UserName + ' · 每 15 秒自动刷新',
+        X, Y, W - 150, 10.5, FPal.Muted, False, zaLeft, True);
+    FSurface.Text('联系人 · 渲染主壳 v2.14', R.Right - 170, Y, 152, 10, FPal.Muted, False, zaRight, False);
+  end
   else
-    C := '登录后可收发站内消息与推送投稿；联系老张无需登录';
-  if (not Comm.Busy) and (Comm.Error <> '') then
-    FSurface.Text(C, R.Left + 24, R.Bottom - 27, R.Right - R.Left - 48, 11, FPal.Danger, False, zaLeft, True)
-  else if (not Comm.Busy) and (Comm.Info <> '') then
-    FSurface.Text(C, R.Left + 24, R.Bottom - 27, R.Right - R.Left - 48, 11, FPal.Success, False, zaLeft, True)
-  else
-    FSurface.Text(C, R.Left + 42, R.Bottom - 27, R.Right - R.Left - 60, 11, FPal.Muted, False, zaLeft, True);
+    FSurface.Text('登录后可收发站内消息、管理好友与在线用户；联系老张与动态推送无需登录即可浏览',
+      X, Y, W - 8, 10.5, FPal.Muted, False, zaLeft, True);
 end;
 
-procedure TZShellUI.DrawCommunity;
-var
-  ScrimR, R, Content: TRect;
-begin
-  if (FModel^.Community = nil) or (not FModel^.Community.Open) then
-    Exit;
-  FSurface.FillRect(0, 0, FWidth, FHeight, FPal.Scrim);
-  AddRegion('comm.scrim', 0, 0, FWidth, FHeight, 0, '', False, True);
-  R := FModalRect;
-  FModalRect := R;
-  FSurface.FillRoundRect(R.Left + 4, R.Top + 8, R.Right - R.Left, R.Bottom - R.Top, 16, FPal.Shadow);
-  FSurface.FillRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 16, FPal.Surface);
-  FSurface.StrokeRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 16, FPal.Border, 1);
-  DrawModalHeader(R);
-  Content := ZR(R.Left + 20, R.Top + 78, R.Right - 20, R.Bottom - 52);
-  FModalContentRect := Content;
-  FFeedRect := Content;
-  case FModel^.Community.Tab of
-    0: DrawCommunityMessages(Content);
-    1: DrawCommunityFeed(Content);
-    2: DrawCommunityContact(Content);
-  end;
-  DrawModalFooterHint(R);
-end;
-
-procedure TZShellUI.DrawCommunityLogin(const R: TRect);
+procedure TZShellUI.DrawCommunityWorkspace(const R: TRect);
 var
   Comm: TZCommunity;
-  X, Y, W: Integer;
+  Body, NavR, Content: TRect;
+  NavW: Integer;
+begin
+  Comm := FModel^.Community;
+  if (Comm = nil) or (not Comm.Open) then Exit;
+  FSurface.FillRoundRect(R.Left + 4, R.Top + 7, R.Right - R.Left, R.Bottom - R.Top, 16, FPal.Shadow);
+  FSurface.FillRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 16, FPal.Surface);
+  FSurface.StrokeRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 16, FPal.Border, 1);
+  DrawCommunityHeader(R);
+  NavW := 146;
+  if R.Right - R.Left < 900 then
+    NavW := 130;
+  Body := ZR(R.Left + 10, R.Top + 64, R.Right - 10, R.Bottom - 38);
+  NavR := ZR(Body.Left, Body.Top, Body.Left + NavW, Body.Bottom);
+  Content := ZR(NavR.Right + 10, Body.Top, Body.Right, Body.Bottom);
+  FModalContentRect := Content;
+  FCompListRect := ZR(0, 0, 0, 0);
+  FCompMainRect := ZR(0, 0, 0, 0);
+  FCompFeedRect := ZR(0, 0, 0, 0);
+  FCompRightRect := ZR(0, 0, 0, 0);
+  DrawCommunityNav(NavR);
+  case Comm.Tab of
+    0: DrawCommunityMessages(Content);
+    1: DrawCommunityFriends(Content);
+    2: DrawCommunityOnline(Content);
+    3: DrawCommunityFeed(Content);
+    4: DrawCommunityContact(Content);
+  else
+    DrawCommunityMessages(Content);
+  end;
+  DrawCommunityFooter(R);
+end;
+
+procedure TZShellUI.DrawCommunityLogin(const R: TRect; const Heading, Sub: string);
+var
+  Comm: TZCommunity;
+  X, Y, W, H: Integer;
   Mode: Boolean;
 begin
   Comm := FModel^.Community;
-  X := R.Left + (R.Right - R.Left - 520) div 2;
-  Y := R.Top + 28;
+  if Comm = nil then Exit;
   W := 520;
-  FSurface.FillRoundRect(X, Y, W, 356, 14, FPal.Surface2);
-  FSurface.StrokeRoundRect(X, Y, W, 356, 14, FPal.Border, 1);
-  FSurface.Text('登录 zpascal.net', X + 28, Y + 22, W - 56, 17, FPal.Text, True, zaLeft, False);
-  FSurface.Text('登录成功后会自动创建仅保存在本机的 Z-Studio 专用访问令牌。', X + 28, Y + 50, W - 56, 11.5, FPal.Muted, False, zaLeft, True);
+  if W > R.Right - R.Left - 24 then W := R.Right - R.Left - 24;
+  H := 356;
+  X := R.Left + (R.Right - R.Left - W) div 2;
+  Y := R.Top + Max(12, (R.Bottom - R.Top - H) div 2 - 6);
+  FSurface.FillRoundRect(X, Y, W, H, 14, FPal.Surface2);
+  FSurface.StrokeRoundRect(X, Y, W, H, 14, FPal.Border, 1);
+  FSurface.Text(Heading, X + 28, Y + 20, W - 56, 17, FPal.Text, True, zaLeft, True);
+  FSurface.Text(Sub, X + 28, Y + 48, W - 56, 11, FPal.Muted, False, zaLeft, True);
 
-  { mode toggle }
   Mode := Comm.TokenMode;
   if Mode then
   begin
-    FSurface.FillRoundRect(X + 28, Y + 78, 116, 30, 8, FPal.AccentSoft);
-    FSurface.Text('应用令牌', X + 28, Y + 86, 116, 11.5, FPal.Accent, True, zaCenter, False);
-    FSurface.Text('账号密码', X + 148, Y + 86, 116, 11.5, FPal.Text2, False, zaCenter, False);
-    AddRegion('comm.mode', X + 146, Y + 76, 118, 34, 0, '', True, True);
+    FSurface.FillRoundRect(X + 28, Y + 76, 116, 30, 8, FPal.AccentSoft);
+    FSurface.Text('应用令牌', X + 28, Y + 84, 116, 11, FPal.Accent, True, zaCenter, False);
+    FSurface.Text('账号密码', X + 148, Y + 84, 116, 11, FPal.Text2, False, zaCenter, False);
+    AddRegion('comm.mode', X + 146, Y + 74, 118, 34, 0, '', True, True);
   end
   else
   begin
-    FSurface.FillRoundRect(X + 28, Y + 78, 116, 30, 8, FPal.AccentSoft);
-    FSurface.FillRoundRect(X + 148, Y + 78, 116, 30, 8, FPal.Surface3);
-    FSurface.Text('账号密码', X + 28, Y + 86, 116, 11.5, FPal.Accent, True, zaCenter, False);
-    FSurface.Text('应用令牌', X + 148, Y + 86, 116, 11.5, FPal.Text2, False, zaCenter, False);
-    AddRegion('comm.mode', X + 146, Y + 76, 118, 34, 1, '', True, True);
+    FSurface.FillRoundRect(X + 28, Y + 76, 116, 30, 8, FPal.AccentSoft);
+    FSurface.FillRoundRect(X + 148, Y + 76, 116, 30, 8, FPal.Surface3);
+    FSurface.Text('账号密码', X + 28, Y + 84, 116, 11, FPal.Accent, True, zaCenter, False);
+    FSurface.Text('应用令牌', X + 148, Y + 84, 116, 11, FPal.Text2, False, zaCenter, False);
+    AddRegion('comm.mode', X + 146, Y + 74, 118, 34, 1, '', True, True);
   end;
 
   if not Mode then
   begin
-    FSurface.Text('网站账号 / 邮箱', X + 28, Y + 126, 200, 11, FPal.Muted, False, zaLeft, False);
-    FSurface.FillRoundRect(X + 28, Y + 146, W - 56, 38, 9, FPal.Surface);
-    FSurface.StrokeRoundRect(X + 28, Y + 146, W - 56, 38, 9, FPal.Border, 1);
-    SetInputRect('comm.user', X + 38, Y + 154, W - 76, 22);
+    FSurface.Text('网站账号 / 邮箱', X + 28, Y + 122, 200, 10.5, FPal.Muted, False, zaLeft, False);
+    FSurface.FillRoundRect(X + 28, Y + 142, W - 56, 38, 9, FPal.Surface);
+    FSurface.StrokeRoundRect(X + 28, Y + 142, W - 56, 38, 9, FPal.Border, 1);
+    SetInputRect('comm.user', X + 38, Y + 150, W - 76, 22);
 
-    FSurface.Text('密码', X + 28, Y + 194, 200, 11, FPal.Muted, False, zaLeft, False);
-    FSurface.FillRoundRect(X + 28, Y + 214, W - 56, 38, 9, FPal.Surface);
-    FSurface.StrokeRoundRect(X + 28, Y + 214, W - 56, 38, 9, FPal.Border, 1);
-    SetInputRect('comm.pass', X + 38, Y + 222, W - 76, 22);
+    FSurface.Text('密码', X + 28, Y + 190, 200, 10.5, FPal.Muted, False, zaLeft, False);
+    FSurface.FillRoundRect(X + 28, Y + 210, W - 56, 38, 9, FPal.Surface);
+    FSurface.StrokeRoundRect(X + 28, Y + 210, W - 56, 38, 9, FPal.Border, 1);
+    SetInputRect('comm.pass', X + 38, Y + 218, W - 76, 22);
   end
   else
   begin
-    FSurface.Text('应用令牌（在网站个人中心生成，zsim_ 开头）', X + 28, Y + 126, W - 56, 11, FPal.Muted, False, zaLeft, False);
-    FSurface.FillRoundRect(X + 28, Y + 146, W - 56, 38, 9, FPal.Surface);
-    FSurface.StrokeRoundRect(X + 28, Y + 146, W - 56, 38, 9, FPal.Border, 1);
-    SetInputRect('comm.token', X + 38, Y + 154, W - 76, 22);
-    FSurface.Text('令牌只保存在当前 Windows 用户的应用数据目录中。', X + 28, Y + 198, W - 56, 11, FPal.Muted, False, zaLeft, True);
+    FSurface.Text('应用令牌（在网站个人中心生成，zsim_ 开头）', X + 28, Y + 122, W - 56, 10.5, FPal.Muted, False, zaLeft, True);
+    FSurface.FillRoundRect(X + 28, Y + 142, W - 56, 38, 9, FPal.Surface);
+    FSurface.StrokeRoundRect(X + 28, Y + 142, W - 56, 38, 9, FPal.Border, 1);
+    SetInputRect('comm.token', X + 38, Y + 150, W - 76, 22);
+    FSurface.Text('令牌只保存在当前 Windows 用户的应用数据目录中。', X + 28, Y + 192, W - 56, 10.5, FPal.Muted, False, zaLeft, True);
   end;
 
   if Mode then
-    Button('使用令牌登录', 'comm.login.token', X + 28, Y + 268, 160, 38, 1)
+    Button('使用令牌登录', 'comm.login.token', X + 28, Y + 266, 160, 38, 1, not Comm.Busy)
   else
-    Button('登录并连接', 'comm.login.pwd', X + 28, Y + 268, 160, 38, 1);
-  Button('打开网站个人中心生成令牌', 'comm.open', X + 200, Y + 268, 220, 38, 0, True, 0, 'profile');
-  FSurface.Text('账号与令牌由 zpascal.net 统一管理；Z-Studio 不保存你的网站密码。', X + 28, Y + 320, W - 56, 10.5, FPal.Muted, False, zaLeft, True);
+    Button('登录并连接', 'comm.login.pwd', X + 28, Y + 266, 160, 38, 1, not Comm.Busy);
+  Button('打开网站个人中心生成令牌', 'comm.open', X + 200, Y + 266, 220, 38, 0, True, 0, 'profile');
+  FSurface.Text('账号与令牌由 zpascal.net 统一管理；Z-Studio 不保存你的网站密码。', X + 28, Y + 320, W - 56, 10, FPal.Muted, False, zaLeft, True);
 end;
 
 procedure TZShellUI.DrawCommunityMessages(const R: TRect);
 var
   Comm: TZCommunity;
-  LX, LY, LW, RX, RY, RW, RH, I, RowY, MsgY, BubbleW, BubbleX, InnerW: Integer;
-  Wrapped: TStringArray;
+  LW, LPX, LPW, I, J, RowY, WrappedCount: Integer;
+  LP, Chat, Clip, MsgClip: TRect;
+  Hov, Sel: Boolean;
   TH: TZCommunityThread;
   M: TZCommunityMsg;
-  Hov, Sel: Boolean;
-  C: string;
-  AV: string;
-  MaxScroll, MsgH, VisH: Single;
-  Clip: TRect;
+  AV, C, RelTxt, Txt, Ext, Host, UrlShort: string;
+  MaxScroll, MsgH: Single;
+  Wrapped, PushLines: TStringArray;
+  W, X, Y, BubbleW, BubbleH, InnerW, CardW, CardH, ComposeTop, LinesH, HdrH, CW: Integer;
+  Bg, Bd, Fg: TZColor;
+  StartY, TotalH: Integer;
+  Heights: array of Integer;
+  LineW: Single;
+  TimeX, TextY, H: Integer;
 begin
   Comm := FModel^.Community;
   if Comm = nil then Exit;
   if not Comm.LoggedIn then
   begin
-    DrawCommunityLogin(R);
+    if Comm.Tab = 0 then
+      DrawCommunityLogin(R, '登录 zpascal.net', '登录后即可收发站内消息、查看好友在线状态并发送文件。')
+    else if Comm.Tab = 1 then
+      DrawCommunityLogin(R, '登录后管理好友与联系人', '搜索 zpascal.net 用户、发送好友请求、接受或拒绝请求。')
+    else
+      DrawCommunityLogin(R, '登录后查看在线用户', '查看站内当前在线用户，并快速发起聊天或加好友。');
     Exit;
   end;
 
-  { Left: profile + conversation list }
-  LX := R.Left;
-  LY := R.Top;
-  LW := 268;
-  FSurface.FillRoundRect(LX, LY, LW, R.Bottom - R.Top, 12, FPal.Surface2);
-  FSurface.StrokeRoundRect(LX, LY, LW, R.Bottom - R.Top, 12, FPal.BorderSoft, 1);
-  { Profile header }
-  FSurface.FillCircle(LX + 30, LY + 30, 16, FPal.AccentSoft);
-  if Comm.DisplayName <> '' then AV := UTF8Copy(Comm.DisplayName, 1, 1) else AV := 'Z';
-  FSurface.Text(AV, LX + 14, LY + 21, 32, 13, FPal.Accent, True, zaCenter, False);
-  FSurface.Text(Comm.DisplayName, LX + 54, LY + 16, LW - 110, 12.5, FPal.Text, True, zaLeft, True);
-  if Comm.IdentityStatus = 'verified' then
-    C := '身份已核验'
-  else if Comm.IdentityStatus = 'unverified' then
-    C := '身份待补全'
-  else
-    C := Comm.IdentityLabel;
-  if C = '' then C := Comm.UserName;
-  FSurface.Text(C, LX + 54, LY + 35, LW - 110, 10.5,
-    PickColor(Comm.IdentityStatus = 'verified', FPal.Success, FPal.Warning), False, zaLeft, True);
-  if Hover('comm.logout') then
-    FSurface.FillRoundRect(LX + LW - 58, LY + 18, 44, 24, 7, FPal.Hover);
-  FSurface.Text('退出', LX + LW - 58, LY + 22, 44, 10.5, FPal.Muted, False, zaCenter, False);
-  AddRegion('comm.logout', LX + LW - 60, LY + 16, 48, 28, 0, '', True, True);
-  FSurface.Line(LX + 14, LY + 58.5, LX + LW - 14, LY + 58.5, FPal.BorderSoft, 1);
-
-  FSurface.Text('最近会话', LX + 16, LY + 68, 120, 10.5, FPal.Muted, True, zaLeft, False);
+  { Left: conversation list }
+  LW := ClampI(Round((R.Right - R.Left) * 0.31), 226, 316);
+  if R.Right - R.Left - LW - 10 < 320 then
+    LW := R.Right - R.Left - 330;
+  if LW < 190 then LW := 190;
+  LP := ZR(R.Left, R.Top, R.Left + LW, R.Bottom);
+  Chat := ZR(LP.Right + 10, R.Top, R.Right, R.Bottom);
+  FCompListRect := LP;
+  FCompMainRect := Chat;
+  FSurface.FillRoundRect(LP.Left, LP.Top, LP.Right - LP.Left, LP.Bottom - LP.Top, 12, FPal.Surface2);
+  FSurface.StrokeRoundRect(LP.Left, LP.Top, LP.Right - LP.Left, LP.Bottom - LP.Top, 12, FPal.BorderSoft, 1);
+  FSurface.Text('最近会话', LP.Left + 14, LP.Top + 12, 120, 13, FPal.Text, True, zaLeft, False);
+  FSurface.Text(IntToStr(Length(Comm.Threads)), LP.Left + 88, LP.Top + 15, 40, 10, FPal.Muted, False, zaLeft, False);
   if Hover('comm.refresh') then
-    FSurface.FillRoundRect(LX + LW - 58, LY + 64, 44, 22, 6, FPal.Hover);
-  FSurface.Text('刷新', LX + LW - 58, LY + 68, 44, 10.5, FPal.Accent, False, zaCenter, False);
-  AddRegion('comm.refresh', LX + LW - 60, LY + 62, 48, 26, 0, '', True, True);
+    FSurface.FillRoundRect(LP.Right - 54, LP.Top + 8, 44, 24, 7, FPal.Hover);
+  FSurface.Text('刷新', LP.Right - 54, LP.Top + 12, 44, 10, FPal.Accent, False, zaCenter, False);
+  AddRegion('comm.refresh', LP.Right - 56, LP.Top + 6, 48, 28, 0, '', True, True);
+  FSurface.Text('好友与有过消息的用户都会出现在这里', LP.Left + 14, LP.Top + 35,
+    (LP.Right - LP.Left) - 28, 10, FPal.Muted, False, zaLeft, True);
+  FSurface.Line(LP.Left + 1, LP.Top + 55.5, LP.Right - 1, LP.Top + 55.5, FPal.BorderSoft, 1);
 
-  Clip := ZR(LX + 8, LY + 94, LX + LW - 8, R.Bottom - 8);
+  Clip := ZR(LP.Left + 8, LP.Top + 62, LP.Right - 8, LP.Bottom - 8);
   FSurface.PushClipRect(Clip.Left, Clip.Top, Clip.Right - Clip.Left, Clip.Bottom - Clip.Top);
   if Length(Comm.Threads) = 0 then
   begin
-    FSurface.Text('暂无会话', LX + 16, Clip.Top + 26, LW - 32, 12, FPal.Muted, False, zaCenter, False);
-    FSurface.Text('登录网站后可在 im.html 添加好友并发起私信', LX + 20, Clip.Top + 48, LW - 40, 10.5, FPal.Muted, False, zaCenter, True);
+    DrawEmptyState(Clip, '信', '暂无会话', '到「好友」或「在线」找到一位用户，即可开始站内私聊。');
   end
   else
   begin
@@ -2013,175 +2215,738 @@ begin
     begin
       TH := Comm.Threads[I];
       RowY := Clip.Top + I * 62 - Round(FThreadScroll);
-      if (RowY + 58 < Clip.Top) or (RowY > Clip.Bottom) then Continue;
+      if (RowY + 60 < Clip.Top) or (RowY > Clip.Bottom) then Continue;
       Sel := TH.PeerId = Comm.ActivePeer;
       Hov := Hover('comm.thread', I);
       if Sel then
         FSurface.FillRoundRect(Clip.Left, RowY, Clip.Right - Clip.Left, 58, 9, FPal.Selection)
       else if Hov then
         FSurface.FillRoundRect(Clip.Left, RowY, Clip.Right - Clip.Left, 58, 9, FPal.Hover);
-      FSurface.FillCircle(Clip.Left + 24, RowY + 29, 15, FPal.Surface3);
-      if TH.Name <> '' then AV := UTF8Copy(TH.Name, 1, 1) else AV := '?';
-      FSurface.Text(AV, Clip.Left + 9, RowY + 20, 30, 12, FPal.Text2, True, zaCenter, False);
-      if TH.Online then
-      begin
-        FSurface.FillCircle(Clip.Left + 35, RowY + 40, 4, FPal.Surface);
-        FSurface.FillCircle(Clip.Left + 35, RowY + 40, 2.8, FPal.Success);
-      end;
-      FSurface.Text(TH.Name, Clip.Left + 48, RowY + 10, Clip.Right - Clip.Left - 92, 12, FPal.Text, True, zaLeft, True);
+      DrawAvatar(Clip.Left + 25, RowY + 29, 15, TH.Name, TH.Online,
+        PickColor(Sel, FPal.Surface, FPal.Surface3), FPal.Text2, 4);
+      FSurface.Text(TH.Name, Clip.Left + 48, RowY + 9, Clip.Right - Clip.Left - 100, 11.5,
+        FPal.Text, True, zaLeft, True);
       if TH.LastText <> '' then
-        FSurface.Text(TH.LastText, Clip.Left + 48, RowY + 30, Clip.Right - Clip.Left - 56, 10.5, FPal.Muted, False, zaLeft, True);
+        FSurface.Text(TH.LastText, Clip.Left + 48, RowY + 30, Clip.Right - Clip.Left - 58, 10,
+          FPal.Muted, False, zaLeft, True)
+      else
+        FSurface.Text('还没有消息，打个招呼吧', Clip.Left + 48, RowY + 30, Clip.Right - Clip.Left - 58, 10,
+          FPal.Muted, False, zaLeft, True);
       if TH.LastTime <> '' then
-        FSurface.Text(TH.LastTime, Clip.Right - 48, RowY + 12, 44, 9.5, FPal.Muted, False, zaRight, False);
+        FSurface.Text(TH.LastTime, Clip.Right - 48, RowY + 11, 44, 9, FPal.Muted, False, zaRight, False);
       if TH.Unread > 0 then
       begin
-        C := IntToStr(TH.Unread);
-        FSurface.FillRoundRect(Clip.Right - 34, RowY + 30, 24, 17, 8, FPal.Danger);
-        FSurface.Text(C, Clip.Right - 34, RowY + 32, 24, 9.5, FPal.OnAccent, True, zaCenter, False);
+        if TH.Unread > 99 then C := '99+' else C := IntToStr(TH.Unread);
+        W := PillWidth(C, 9) + 4;
+        FSurface.FillRoundRect(Clip.Right - W - 6, RowY + 29, W, 17, 8, FPal.Danger);
+        FSurface.Text(C, Clip.Right - W - 6, RowY + 31, W, 9, FPal.OnAccent, True, zaCenter, False);
       end;
       AddRegion('comm.thread', Clip.Left, RowY, Clip.Right - Clip.Left, 58, TH.PeerId, '', True, True);
     end;
   end;
   FSurface.ResetClip;
 
-  { Right: active thread }
-  RX := LX + LW + 12;
-  RY := LY;
-  RW := R.Right - RX;
-  RH := R.Bottom - RY;
-  FSurface.FillRoundRect(RX, RY, RW, RH, 12, FPal.Surface2);
-  FSurface.StrokeRoundRect(RX, RY, RW, RH, 12, FPal.BorderSoft, 1);
+  { Right: active conversation }
+  FSurface.FillRoundRect(Chat.Left, Chat.Top, Chat.Right - Chat.Left, Chat.Bottom - Chat.Top, 12, FPal.Surface2);
+  FSurface.StrokeRoundRect(Chat.Left, Chat.Top, Chat.Right - Chat.Left, Chat.Bottom - Chat.Top, 12, FPal.BorderSoft, 1);
   if Comm.ActivePeer <= 0 then
   begin
-    FSurface.Text('选择一个会话查看消息', RX + 20, RY + RH div 2 - 20, RW - 40, 14, FPal.Text2, True, zaCenter, False);
-    FSurface.Text('消息通过 zpascal.net 站内消息系统同步；发送前请先在网站补全 QQ 或微信号。', RX + 40, RY + RH div 2 + 8, RW - 80, 11, FPal.Muted, False, zaCenter, True);
+    DrawEmptyState(ZR(Chat.Left, Chat.Top + 40, Chat.Right, Chat.Bottom), '聊',
+      '选择一位好友或会话开始聊天',
+      '站内消息通过 zpascal.net 同步；成为好友后可发文件（单个最大 20 MB）和推送卡片。');
+    Button('去好友列表', 'comm.tab', Chat.Left + (Chat.Right - Chat.Left) div 2 - 142, Chat.Top + (Chat.Bottom - Chat.Top) div 2 + 74, 132, 34, 1, True, 1);
+    Button('查看在线用户', 'comm.tab', Chat.Left + (Chat.Right - Chat.Left) div 2 + 10, Chat.Top + (Chat.Bottom - Chat.Top) div 2 + 74, 132, 34, 0, True, 2);
     Exit;
   end;
-  FSurface.Text(Comm.ActivePeerName, RX + 18, RY + 16, RW - 120, 14, FPal.Text, True, zaLeft, True);
-  FSurface.Text('站内消息', RX + 18, RY + 38, 120, 10.5, FPal.Muted, False, zaLeft, False);
-  FSurface.Line(RX + 1, RY + 60.5, RX + RW - 1, RY + 60.5, FPal.BorderSoft, 1);
-
-  { Messages area + composer }
-  VisH := RH - 60 - 70 - 8;
-  Clip := ZR(RX + 10, RY + 68, RX + RW - 10, Round(RY + 68 + VisH));
-  FSurface.PushClipRect(Clip.Left, Clip.Top, Clip.Right - Clip.Left, Clip.Bottom - Clip.Top);
-  { compute heights simply by rendering from bottom: build heights on the fly from wrapped lines }
-  MsgH := 0;
-  for I := 0 to High(Comm.Messages) do
+  HdrH := 62;
+  DrawAvatar(Chat.Left + 30, Chat.Top + 31, 17, Comm.ActivePeerName, Comm.ActivePeerOnline, FPal.AccentSoft, FPal.Accent, 4);
+  FSurface.Text(Comm.ActivePeerName, Chat.Left + 56, Chat.Top + 11, (Chat.Right - Chat.Left) - 280, 14, FPal.Text, True, zaLeft, True);
+  RelTxt := ZRelLabel(Comm.ActiveRelation);
+  C := '@' + Comm.ActivePeerUsername;
+  if C = '@' then C := '站内用户';
+  C := C + ' · ' + RelTxt + ' · ';
+  if Comm.ActivePeerOnline then C := C + '在线' else C := C + '离线';
+  if (Comm.ActiveRelation <> 'friends') then
+    C := C + ' · 成为好友后可发文件'
+  else if Comm.ActivePeerBio <> '' then
+    C := C + ' · ' + Comm.ActivePeerBio;
+  FSurface.Text(C, Chat.Left + 56, Chat.Top + 33, (Chat.Right - Chat.Left) - 270, 10, FPal.Muted, False, zaLeft, True);
+  W := Chat.Right - 12;
+  if Comm.PushCompose then
   begin
-    InnerW := RW - 110;
-    if InnerW < 120 then InnerW := 120;
-    WrapTo(Comm.Messages[I].Body, InnerW, 12, False, Wrapped);
-    MsgH := MsgH + (Length(Wrapped) * 19 + 20 + 22);
-  end;
-  MaxScroll := MsgH - (Clip.Bottom - Clip.Top);
-  if MaxScroll < 0 then MaxScroll := 0;
-  FMsgScroll := ClampF(FMsgScroll, 0, MaxScroll);
-  if (not Comm.ActiveThreadLoaded) and (Length(Comm.Messages) = 0) then
-  begin
-    FSurface.Text('正在准备会话…', Clip.Left, Clip.Top + 26, Clip.Right - Clip.Left, 11.5, FPal.Muted, False, zaCenter, False);
-  end
-  else if Length(Comm.Messages) = 0 then
-  begin
-    FSurface.Text('还没有消息，发一条打个招呼吧', Clip.Left, Clip.Top + 26, Clip.Right - Clip.Left, 11.5, FPal.Muted, False, zaCenter, False);
+    Button('收起推送', 'comm.pushcompose', W - 86, Chat.Top + 16, 86, 30, 1);
+    Dec(W, 86 + 6);
   end
   else
   begin
-    MsgY := Clip.Top + Round(MsgH - FMsgScroll);
-    { if the content is shorter than the viewport, align to top }
-    if MsgH < Clip.Bottom - Clip.Top then
-      MsgY := Clip.Top + 8;
+    Button('推送卡片', 'comm.pushcompose', W - 86, Chat.Top + 16, 86, 30, 0);
+    Dec(W, 86 + 6);
+  end;
+  if Comm.ActiveRelation = 'friends' then
+    Button('发文件', 'comm.sendfile', W - 76, Chat.Top + 16, 76, 30, 0, not Comm.Busy)
+  else
+    Button('发文件（需好友）', 'comm.sendfile', W - 124, Chat.Top + 16, 124, 30, 0, False);
+  FSurface.Line(Chat.Left + 1, Chat.Top + HdrH + 0.5, Chat.Right - 1, Chat.Top + HdrH + 0.5, FPal.BorderSoft, 1);
+
+  if Comm.PushCompose then ComposeTop := Chat.Bottom - 170 else ComposeTop := Chat.Bottom - 62;
+  MsgClip := ZR(Chat.Left + 10, Chat.Top + HdrH + 8, Chat.Right - 10, ComposeTop - 6);
+  FSurface.PushClipRect(MsgClip.Left, MsgClip.Top, MsgClip.Right - MsgClip.Left, MsgClip.Bottom - MsgClip.Top);
+
+  SetLength(Heights, Length(Comm.Messages));
+  TotalH := 0;
+  InnerW := MsgClip.Right - MsgClip.Left - 108;
+  if InnerW < 140 then InnerW := 140;
+  for I := 0 to High(Comm.Messages) do
+  begin
+    M := Comm.Messages[I];
+    if M.Kind = 'file' then H := 62 + 24
+    else if M.Kind = 'push' then
+    begin
+      CardW := Min(380, MsgClip.Right - MsgClip.Left - 70);
+      if CardW < 240 then CardW := MsgClip.Right - MsgClip.Left - 40;
+      if CardW < 180 then CardW := 180;
+      WrapTo(M.PushText, CardW - 28, 10.5, False, PushLines);
+      LinesH := Length(PushLines) * 16;
+      H := 55 + LinesH + PickInt(M.PushUrl <> '', 24, 10) + 10 + 24;
+    end
+    else
+    begin
+      WrapTo(M.Body, InnerW, 11.5, False, Wrapped);
+      H := Length(Wrapped) * 19 + 18 + 24;
+    end;
+    Heights[I] := H;
+    Inc(TotalH, H);
+  end;
+  if (not Comm.ActiveThreadLoaded) and (Length(Comm.Messages) = 0) then
+  begin
+    FSurface.Text('正在准备会话…', MsgClip.Left, MsgClip.Top + 40, (MsgClip.Right - MsgClip.Left), 11.5, FPal.Muted, False, zaCenter, False);
+  end
+  else if Length(Comm.Messages) = 0 then
+  begin
+    FSurface.Text('还没有消息，发一条打个招呼吧', MsgClip.Left, MsgClip.Top + 40, (MsgClip.Right - MsgClip.Left), 11.5, FPal.Muted, False, zaCenter, False);
+  end
+  else
+  begin
+    MaxScroll := TotalH - (MsgClip.Bottom - MsgClip.Top);
+    if MaxScroll < 0 then MaxScroll := 0;
+    FMsgScroll := ClampF(FMsgScroll, 0, MaxScroll);
+    StartY := MsgClip.Bottom - TotalH + Round(FMsgScroll);
+    if TotalH <= MsgClip.Bottom - MsgClip.Top then
+      StartY := MsgClip.Top + 6;
+    Y := StartY;
     for I := 0 to High(Comm.Messages) do
     begin
       M := Comm.Messages[I];
-      InnerW := RW - 110;
-      if InnerW < 120 then InnerW := 120;
-      WrapTo(M.Body, InnerW, 12, False, Wrapped);
-      BubbleW := 0;
-      for RowY := 0 to High(Wrapped) do
-        BubbleW := Max(BubbleW, Round(FSurface.TextWidth(Wrapped[RowY], 12, False)));
-      BubbleW := BubbleW + 24;
-      if BubbleW > RW - 80 then BubbleW := RW - 80;
-      RH := Length(Wrapped) * 19 + 18;
-      if M.Mine then
-        BubbleX := Clip.Right - BubbleW - 10
-      else
-        BubbleX := Clip.Left + 10;
-      if (MsgY + RH + 22 > Clip.Top) and (MsgY < Clip.Bottom) then
+      if (Y + Heights[I] >= MsgClip.Top) and (Y <= MsgClip.Bottom) then
       begin
-        if M.Mine then
-          FSurface.FillRoundRect(BubbleX, MsgY, BubbleW, RH, 11, FPal.Accent)
+        if M.Kind = 'file' then
+        begin
+          CardW := Min(300, (MsgClip.Right - MsgClip.Left) - 76);
+          if CardW < 190 then CardW := (MsgClip.Right - MsgClip.Left) - 36;
+          if CardW < 170 then CardW := 170;
+          CardH := 62;
+          if M.Mine then X := MsgClip.Right - CardW - 10 else X := MsgClip.Left + 10;
+          Bg := PickColor(M.Mine, FPal.AccentSoft, FPal.Surface);
+          Bd := PickColor(M.Mine, FPal.AccentSoft, FPal.BorderSoft);
+          FSurface.FillRoundRect(X, Y, CardW, CardH, 12, Bg);
+          FSurface.StrokeRoundRect(X, Y, CardW, CardH, 12, Bd, 1);
+          FSurface.FillRoundRect(X + 10, Y + 12, 38, 38, 9, FPal.Surface);
+          FSurface.StrokeRoundRect(X + 10, Y + 12, 38, 38, 9, FPal.BorderSoft, 1);
+          Ext := UpperCase(ExtractFileExt(M.FileName));
+          if Copy(Ext, 1, 1) = '.' then Ext := Copy(Ext, 2, 4);
+          if Ext = '' then Ext := 'FILE';
+          if Length(Ext) > 4 then Ext := Copy(Ext, 1, 4);
+          FSurface.Text(Ext, X + 10, Y + 26, 38, 9, FPal.Accent, True, zaCenter, False);
+          FSurface.Text(M.FileName, X + 58, Y + 10, CardW - 70, 11.5, FPal.Text, True, zaLeft, True);
+          C := ZFormatFileSize(M.FileSize);
+          if M.FileExpiresAt <> '' then
+          begin
+            Txt := Copy(M.FileExpiresAt, 1, 10);
+            if Txt <> '' then C := C + ' · 有效期至 ' + Txt;
+          end;
+          FSurface.Text(C, X + 58, Y + 32, CardW - 70, 9.5, FPal.Muted, False, zaLeft, True);
+          FSurface.Text('下载', X + CardW - 52, Y + 38, 40, 10.5, FPal.Accent, True, zaRight, False);
+          if M.FileId <> '' then
+            AddRegion('comm.download', X, Y, CardW, CardH, 0, M.FileId, True, True);
+          FSurface.Text(M.TimeText, PickInt(M.Mine, X + CardW - 96, X + 4), Y + CardH + 4, 88,
+            9.5, FPal.Muted, False, PickAlign(M.Mine, zaRight, zaLeft), False);
+        end
+        else if M.Kind = 'push' then
+        begin
+          CardW := Min(380, (MsgClip.Right - MsgClip.Left) - 70);
+          if CardW < 240 then CardW := (MsgClip.Right - MsgClip.Left) - 40;
+          if CardW < 180 then CardW := 180;
+          WrapTo(M.PushText, CardW - 28, 10.5, False, PushLines);
+          LinesH := Length(PushLines) * 16;
+          CardH := 55 + LinesH + PickInt(M.PushUrl <> '', 24, 10) + 10;
+          if M.Mine then X := MsgClip.Right - CardW - 10 else X := MsgClip.Left + 10;
+          FSurface.FillRoundRect(X, Y, CardW, CardH, 12, FPal.Surface);
+          FSurface.StrokeRoundRect(X, Y, CardW, CardH, 12, PickColor(M.Mine, FPal.Accent, FPal.Border), 1.2);
+          FSurface.FillRoundRect(X, Y + 12, 3, CardH - 24, 2, FPal.Accent);
+          DrawPill(X + 14, Y + 10, 'Z 推送', FPal.AccentSoft, FPal.Accent, 9.5);
+          FSurface.Text(M.PushTitle, X + 14, Y + 33, CardW - 28, 12, FPal.Text, True, zaLeft, True);
+          TextY := Y + 54;
+          for J := 0 to High(PushLines) do
+          begin
+            if PushLines[J] <> '' then
+              FSurface.Text(PushLines[J], X + 14, TextY, CardW - 28, 10.5, FPal.Text2, False, zaLeft, False);
+            Inc(TextY, 16);
+          end;
+          if M.PushUrl <> '' then
+          begin
+            ZSplitUrlHost(M.PushUrl, Host);
+            UrlShort := Host;
+            if Length(UrlShort) > 28 then UrlShort := Copy(UrlShort, 1, 26) + '…';
+            FSurface.Text(UrlShort, X + 14, TextY + 5, CardW - 76, 9.5, FPal.Muted, False, zaLeft, True);
+            FSurface.Text('打开 ↗', X + CardW - 62, TextY + 4, 50, 10.5, FPal.Accent, True, zaRight, False);
+            if (Copy(M.PushUrl, 1, 7) = 'http://') or (Copy(M.PushUrl, 1, 8) = 'https://') then
+              AddRegion('comm.open', X, Y, CardW, CardH, 0, M.PushUrl, True, True);
+          end;
+          FSurface.Text(M.TimeText, PickInt(M.Mine, X + CardW - 96, X + 4), Y + CardH + 4, 88,
+            9.5, FPal.Muted, False, PickAlign(M.Mine, zaRight, zaLeft), False);
+        end
         else
-          FSurface.FillRoundRect(BubbleX, MsgY, BubbleW, RH, 11, FPal.Surface);
-        if not M.Mine then
-          FSurface.StrokeRoundRect(BubbleX, MsgY, BubbleW, RH, 11, FPal.BorderSoft, 1);
-        for RowY := 0 to High(Wrapped) do
-          FSurface.Text(Wrapped[RowY], BubbleX + 12, MsgY + 8 + RowY * 19, BubbleW - 24, 12,
-            PickColor(M.Mine, FPal.OnAccent, FPal.Text2), False, zaLeft, False);
-        FSurface.Text(M.TimeText, PickInt(M.Mine, BubbleX + BubbleW - 92, BubbleX + BubbleW + 2), MsgY + RH + 4, 88,
-          9.5, FPal.Muted, False, PickAlign(M.Mine, zaRight, zaLeft), False);
+        begin
+          InnerW := (MsgClip.Right - MsgClip.Left) - 108;
+          if InnerW < 140 then InnerW := 140;
+          WrapTo(M.Body, InnerW, 11.5, False, Wrapped);
+          BubbleW := 0;
+          for J := 0 to High(Wrapped) do
+          begin
+            LineW := FSurface.TextWidth(Wrapped[J], 11.5, False);
+            if Round(LineW) > BubbleW then BubbleW := Round(LineW);
+          end;
+          BubbleW := BubbleW + 24;
+          if BubbleW > (MsgClip.Right - MsgClip.Left) - 76 then BubbleW := (MsgClip.Right - MsgClip.Left) - 76;
+          if BubbleW < 42 then BubbleW := 42;
+          BubbleH := Length(Wrapped) * 19 + 18;
+          if M.Mine then
+          begin
+            X := MsgClip.Right - BubbleW - 10;
+            FSurface.FillRoundRect(X, Y, BubbleW, BubbleH, 11, FPal.Accent);
+            Fg := FPal.OnAccent;
+          end
+          else
+          begin
+            X := MsgClip.Left + 10;
+            FSurface.FillRoundRect(X, Y, BubbleW, BubbleH, 11, FPal.Surface);
+            FSurface.StrokeRoundRect(X, Y, BubbleW, BubbleH, 11, FPal.BorderSoft, 1);
+            Fg := FPal.Text2;
+          end;
+          for J := 0 to High(Wrapped) do
+            FSurface.Text(Wrapped[J], X + 12, Y + 8 + J * 19, BubbleW - 24, 11.5, Fg, False, zaLeft, False);
+          if M.Mine then TimeX := X + BubbleW - 96 else TimeX := X + 4;
+          FSurface.Text(M.TimeText, TimeX, Y + BubbleH + 4, 88, 9.5, FPal.Muted, False,
+            PickAlign(M.Mine, zaRight, zaLeft), False);
+        end;
       end;
-      Inc(MsgY, RH + 24);
+      Inc(Y, Heights[I]);
     end;
   end;
   FSurface.ResetClip;
 
-  { Composer }
-  FSurface.Line(RX + 1, R.Bottom - 70.5, RX + RW - 1, R.Bottom - 70.5, FPal.BorderSoft, 1);
-  FSurface.FillRoundRect(RX + 12, R.Bottom - 58, RW - 104, 44, 9, FPal.Surface);
-  FSurface.StrokeRoundRect(RX + 12, R.Bottom - 58, RW - 104, 44, 9, FPal.Border, 1);
-  SetInputRect('comm.msg', RX + 20, R.Bottom - 50, RW - 120, 28);
-  Button('发送', 'comm.send', RX + RW - 84, R.Bottom - 52, 72, 34, 1, not Comm.Busy);
+  if Comm.PushCompose then
+  begin
+    Y := Chat.Bottom - 168;
+    X := Chat.Left + 8;
+    W := (Chat.Right - Chat.Left) - 16;
+    FSurface.FillRoundRect(X, Y, W, 162, 12, FPal.Surface);
+    FSurface.StrokeRoundRect(X, Y, W, 162, 12, FPal.Border, 1);
+    FSurface.Text('发送推送卡片', X + 14, Y + 9, 130, 12, FPal.Text, True, zaLeft, False);
+    FSurface.Text('标题必填 · 可附链接 · 好友在聊天中看到卡片', X + 112, Y + 11, W - 126, 10, FPal.Muted, False, zaLeft, True);
+    CW := (W - 38) * 45 div 100;
+    if CW < 130 then CW := 130;
+    FSurface.FillRoundRect(X + 14, Y + 34, CW, 30, 8, FPal.Surface2);
+    FSurface.StrokeRoundRect(X + 14, Y + 34, CW, 30, 8, FPal.Border, 1);
+    SetInputRect('share.title', X + 22, Y + 38, CW - 16, 22);
+    FSurface.FillRoundRect(X + 24 + CW, Y + 34, W - 38 - CW, 30, 8, FPal.Surface2);
+    FSurface.StrokeRoundRect(X + 24 + CW, Y + 34, W - 38 - CW, 30, 8, FPal.Border, 1);
+    SetInputRect('share.link', X + 32 + CW, Y + 38, W - 54 - CW, 22);
+    FSurface.FillRoundRect(X + 14, Y + 70, W - 28, 30, 8, FPal.Surface2);
+    FSurface.StrokeRoundRect(X + 14, Y + 70, W - 28, 30, 8, FPal.Border, 1);
+    SetInputRect('share.summary', X + 22, Y + 74, W - 44, 22);
+    Button('发送推送卡片', 'comm.pushcard', X + 14, Y + 110, 126, 32, 1, not Comm.Busy);
+    Button('取消', 'comm.pushcompose', X + 150, Y + 110, 70, 32, 0);
+    FSurface.Text('以站内消息发送，网页版与 Z-Studio 都能查看', X + 232, Y + 119, W - 244, 9.5, FPal.Muted, False, zaRight, True);
+  end
+  else
+  begin
+    Y := Chat.Bottom - 54;
+    X := Chat.Left + 12;
+    W := (Chat.Right - Chat.Left) - 24;
+    FSurface.FillRoundRect(X, Y, W - 84, 44, 9, FPal.Surface);
+    FSurface.StrokeRoundRect(X, Y, W - 84, 44, 9, FPal.Border, 1);
+    SetInputRect('comm.msg', X + 8, Y + 8, W - 84 - 16, 28);
+    Button('发送', 'comm.send', X + W - 76, Y + 5, 76, 34, 1, not Comm.Busy);
+  end;
+end;
+
+procedure TZShellUI.DrawUserAction(const U: TZCommunityUser; RightX, Y: Integer);
+var
+  W: Integer;
+begin
+  if U.Relation = 'friends' then
+    Button('发消息', 'comm.message', RightX - 76, Y, 76, 30, 0, True, U.Id, U.Name)
+  else if U.Relation = 'incoming' then
+  begin
+    Button('拒绝', 'comm.rejectfriend', RightX - 50, Y, 50, 30, 0, True, U.Id);
+    Button('接受', 'comm.acceptfriend', RightX - 106, Y, 52, 30, 1, True, U.Id);
+  end
+  else if U.Relation = 'outgoing' then
+  begin
+    W := PillWidth('已发送', 10);
+    DrawPill(RightX - W, Y + 5, '已发送', FPal.Surface3, FPal.Muted, 10);
+  end
+  else
+    Button('加好友', 'comm.addfriend', RightX - 76, Y, 76, 30, 1, True, U.Id);
+end;
+
+procedure TZShellUI.DrawCommunityFriends(const R: TRect);
+var
+  Comm: TZCommunity;
+  LW, LeftW, RightW, I, Y, RowH, X, W, ContentH, TX, TY, AW, NoteY: Integer;
+  LP, RP, Clip: TRect;
+  U: TZCommunityUser;
+  Sel, Hov: Boolean;
+  S, C, Txt: string;
+  Lines: TStringArray;
+  MaxScroll: Single;
+  RelBg, RelFg: TZColor;
+  BtnY: Integer;
+begin
+  Comm := FModel^.Community;
+  if Comm = nil then Exit;
+  if not Comm.LoggedIn then
+  begin
+    DrawCommunityLogin(R, '登录后管理好友与联系人', '搜索 zpascal.net 用户、发送好友请求、接受或拒绝请求。');
+    Exit;
+  end;
+  LW := R.Right - R.Left;
+  LeftW := ClampI(Round(LW * 0.46), 330, 520);
+  if LW - LeftW - 12 < 270 then LeftW := LW - 284;
+  if LeftW < 260 then LeftW := 260;
+  LP := ZR(R.Left, R.Top, R.Left + LeftW, R.Bottom);
+  RP := ZR(LP.Right + 12, R.Top, R.Right, R.Bottom);
+  FCompListRect := LP;
+  FCompRightRect := RP;
+
+  FSurface.FillRoundRect(LP.Left, LP.Top, (LP.Right - LP.Left), (LP.Bottom - LP.Top), 12, FPal.Surface2);
+  FSurface.StrokeRoundRect(LP.Left, LP.Top, (LP.Right - LP.Left), (LP.Bottom - LP.Top), 12, FPal.BorderSoft, 1);
+  FSurface.Text('好友与用户搜索', LP.Left + 14, LP.Top + 12, 180, 13, FPal.Text, True, zaLeft, False);
+  FSurface.Text('搜索 zpascal.net 用户；处理好友请求、发消息或加好友', LP.Left + 14, LP.Top + 33,
+    (LP.Right - LP.Left) - 28, 10, FPal.Muted, False, zaLeft, True);
+  X := LP.Left + 14;
+  W := (LP.Right - LP.Left) - 28 - 80;
+  FSurface.FillRoundRect(X, LP.Top + 56, W, 34, 9, FPal.Surface);
+  FSurface.StrokeRoundRect(X, LP.Top + 56, W, 34, 9, FPal.Border, 1);
+  SetInputRect('comm.search', X + 9, LP.Top + 62, W - 18, 22);
+  Button('搜索', 'comm.search', LP.Right - 14 - 72, LP.Top + 56, 72, 34, 1, not Comm.Busy);
+  FSurface.Line(LP.Left + 1, LP.Top + 100.5, LP.Right - 1, LP.Top + 100.5, FPal.BorderSoft, 1);
+
+  Clip := ZR(LP.Left + 8, LP.Top + 106, LP.Right - 8, LP.Bottom - 8);
+  FSurface.PushClipRect(Clip.Left, Clip.Top, Clip.Right - Clip.Left, Clip.Bottom - Clip.Top);
+  Y := Clip.Top - Round(FFriendScroll);
+  ContentH := 0;
+
+  { Incoming friend requests }
+  if Length(Comm.IncomingRequests) > 0 then
+  begin
+    FSurface.Text('好友请求 · 待处理 ' + IntToStr(Length(Comm.IncomingRequests)), Clip.Left + 6, Y + 4, 220, 10.5, FPal.Warning, True, zaLeft, False);
+    Inc(Y, 26); Inc(ContentH, 26);
+    for I := 0 to High(Comm.IncomingRequests) do
+    begin
+      U := Comm.IncomingRequests[I];
+      RowH := 58;
+      Sel := U.Id = Comm.SelectedUserId;
+      FSurface.FillRoundRect(Clip.Left, Y, Clip.Right - Clip.Left, RowH, 10,
+        PickColor(Sel, FPal.Selection, FPal.Surface));
+      FSurface.StrokeRoundRect(Clip.Left, Y, Clip.Right - Clip.Left, RowH, 10, FPal.BorderSoft, 1);
+      DrawAvatar(Clip.Left + 26, Y + 29, 15, U.Name, U.Online, FPal.WarningSoft, FPal.Warning, 4);
+      FSurface.Text(U.Name, Clip.Left + 48, Y + 9, Clip.Right - Clip.Left - 170, 11.5, FPal.Text, True, zaLeft, True);
+      S := '@' + U.Username;
+      if U.Note <> '' then S := S + ' · ' + U.Note + ' 请求加你为好友' else S := S + ' 请求加你为好友';
+      FSurface.Text(S, Clip.Left + 48, Y + 31, Clip.Right - Clip.Left - 170, 10, FPal.Muted, False, zaLeft, True);
+      DrawUserAction(U, Clip.Right - 8, Y + 14);
+      AddRegion('comm.selectuser', Clip.Left, Y, Clip.Right - Clip.Left, RowH, U.Id, '', True, True);
+      DrawUserAction(U, Clip.Right - 8, Y + 14);
+      Inc(Y, RowH + 6); Inc(ContentH, RowH + 6);
+    end;
+    Inc(Y, 4); Inc(ContentH, 4);
+  end;
+
+  { Outgoing requests }
+  if Length(Comm.OutgoingRequests) > 0 then
+  begin
+    FSurface.Text('已发送的请求 ' + IntToStr(Length(Comm.OutgoingRequests)), Clip.Left + 6, Y + 4, 220, 10.5, FPal.Muted, True, zaLeft, False);
+    Inc(Y, 26); Inc(ContentH, 26);
+    for I := 0 to High(Comm.OutgoingRequests) do
+    begin
+      U := Comm.OutgoingRequests[I];
+      RowH := 48;
+      Sel := U.Id = Comm.SelectedUserId;
+      FSurface.FillRoundRect(Clip.Left, Y, Clip.Right - Clip.Left, RowH, 9, PickColor(Sel, FPal.Selection, FPal.Surface));
+      FSurface.StrokeRoundRect(Clip.Left, Y, Clip.Right - Clip.Left, RowH, 9, FPal.BorderSoft, 1);
+      DrawAvatar(Clip.Left + 24, Y + 24, 13, U.Name, U.Online, FPal.Surface3, FPal.Text2, 3);
+      FSurface.Text(U.Name, Clip.Left + 44, Y + 7, Clip.Right - Clip.Left - 130, 11, FPal.Text, True, zaLeft, True);
+      FSurface.Text('等待对方通过，可先继续发消息', Clip.Left + 44, Y + 25, Clip.Right - Clip.Left - 130, 9.5, FPal.Muted, False, zaLeft, True);
+      DrawUserAction(U, Clip.Right - 8, Y + 9);
+      AddRegion('comm.selectuser', Clip.Left, Y, Clip.Right - Clip.Left, RowH, U.Id, '', True, True);
+      DrawUserAction(U, Clip.Right - 8, Y + 9);
+      Inc(Y, RowH + 4); Inc(ContentH, RowH + 4);
+    end;
+    Inc(Y, 4); Inc(ContentH, 4);
+  end;
+
+  { Search results }
+  if Comm.SearchActive then
+  begin
+    FSurface.Text('搜索结果 · “' + Comm.SearchQuery + '” ' + IntToStr(Length(Comm.SearchUsersArr)),
+      Clip.Left + 6, Y + 4, Clip.Right - Clip.Left - 60, 10.5, FPal.Accent, True, zaLeft, True);
+    if Hover('comm.clearsearch') then
+      FSurface.FillRoundRect(Clip.Right - 48, Y + 1, 42, 20, 6, FPal.Hover);
+    FSurface.Text('清除', Clip.Right - 48, Y + 5, 42, 10, FPal.Muted, False, zaCenter, False);
+    AddRegion('comm.clearsearch', Clip.Right - 50, Y, 46, 22, 0, '', True, True);
+    Inc(Y, 26); Inc(ContentH, 26);
+    if Length(Comm.SearchUsersArr) = 0 then
+    begin
+      FSurface.Text('没有找到匹配的用户，换个关键词试试。', Clip.Left + 6, Y + 6, Clip.Right - Clip.Left - 12, 11, FPal.Muted, False, zaLeft, True);
+      Inc(Y, 34); Inc(ContentH, 34);
+    end
+    else
+    begin
+      for I := 0 to High(Comm.SearchUsersArr) do
+      begin
+        U := Comm.SearchUsersArr[I];
+        RowH := 58;
+        Sel := U.Id = Comm.SelectedUserId;
+        Hov := Hover('comm.searchrow', U.Id);
+        FSurface.FillRoundRect(Clip.Left, Y, Clip.Right - Clip.Left, RowH, 10,
+          PickColor(Sel or Hov, PickColor(Sel, FPal.Selection, FPal.Hover), FPal.Surface));
+        FSurface.StrokeRoundRect(Clip.Left, Y, Clip.Right - Clip.Left, RowH, 10, FPal.BorderSoft, 1);
+        DrawAvatar(Clip.Left + 26, Y + 29, 15, U.Name, U.Online, FPal.AccentSoft, FPal.Accent, 4);
+        FSurface.Text(U.Name, Clip.Left + 48, Y + 8, Clip.Right - Clip.Left - 150, 11.5, FPal.Text, True, zaLeft, True);
+        S := '@' + U.Username;
+        if U.Bio <> '' then S := S + ' · ' + U.Bio;
+        FSurface.Text(S, Clip.Left + 48, Y + 30, Clip.Right - Clip.Left - 150, 10, FPal.Muted, False, zaLeft, True);
+        DrawUserAction(U, Clip.Right - 8, Y + 14);
+        AddRegion('comm.selectuser', Clip.Left, Y, Clip.Right - Clip.Left, RowH, U.Id, '', True, True);
+        DrawUserAction(U, Clip.Right - 8, Y + 14);
+        Inc(Y, RowH + 5); Inc(ContentH, RowH + 5);
+      end;
+    end;
+    Inc(Y, 4); Inc(ContentH, 4);
+  end;
+
+  { Friends }
+  FSurface.Text('我的好友 ' + IntToStr(Length(Comm.Friends)), Clip.Left + 6, Y + 4, 220, 10.5, FPal.Muted, True, zaLeft, False);
+  Inc(Y, 26); Inc(ContentH, 26);
+  if Length(Comm.Friends) = 0 then
+  begin
+    if (not Comm.SearchActive) and (Length(Comm.IncomingRequests) = 0) and (Length(Comm.OutgoingRequests) = 0) then
+      FSurface.Text('还没有好友：在上方搜索用户名或昵称，发送第一条好友请求。', Clip.Left + 6, Y + 6,
+        Clip.Right - Clip.Left - 12, 11, FPal.Muted, False, zaLeft, True);
+    Inc(Y, 32); Inc(ContentH, 32);
+  end
+  else
+  begin
+    for I := 0 to High(Comm.Friends) do
+    begin
+      U := Comm.Friends[I];
+      RowH := 62;
+      Sel := U.Id = Comm.SelectedUserId;
+      Hov := Hover('comm.friendrow', U.Id);
+      if Sel then
+        FSurface.FillRoundRect(Clip.Left, Y, Clip.Right - Clip.Left, RowH, 10, FPal.Selection)
+      else if Hov then
+        FSurface.FillRoundRect(Clip.Left, Y, Clip.Right - Clip.Left, RowH, 10, FPal.Hover);
+      DrawAvatar(Clip.Left + 26, Y + 31, 16, U.Name, U.Online, FPal.AccentSoft, FPal.Accent, 4);
+      FSurface.Text(U.Name, Clip.Left + 50, Y + 9, Clip.Right - Clip.Left - 150, 11.5, FPal.Text, True, zaLeft, True);
+      S := '@' + U.Username;
+      if U.ActivityText <> '' then S := S + ' · ' + U.ActivityText
+      else if U.Bio <> '' then S := S + ' · ' + U.Bio;
+      FSurface.Text(S, Clip.Left + 50, Y + 31, Clip.Right - Clip.Left - 140, 10, FPal.Muted, False, zaLeft, True);
+      if U.Unread > 0 then
+      begin
+        if U.Unread > 99 then C := '99+' else C := IntToStr(U.Unread);
+        AW := PillWidth(C, 9) + 4;
+        FSurface.FillRoundRect(Clip.Left + 50, Y + 44, AW, 14, 7, FPal.Danger);
+        FSurface.Text(C, Clip.Left + 50, Y + 45, AW, 8.5, FPal.OnAccent, True, zaCenter, False);
+      end;
+      Button('发消息', 'comm.message', Clip.Right - 78, Y + 16, 72, 30, 0, True, U.Id, U.Name);
+      AddRegion('comm.selectuser', Clip.Left, Y, Clip.Right - Clip.Left, RowH, U.Id, '', True, True);
+      AddRegion('comm.message', Clip.Right - 78, Y + 16, 72, 30, U.Id, U.Name, True, True);
+      Inc(Y, RowH + 4); Inc(ContentH, RowH + 4);
+    end;
+  end;
+  FSurface.ResetClip;
+
+  MaxScroll := ContentH - (Clip.Bottom - Clip.Top);
+  if MaxScroll < 0 then MaxScroll := 0;
+  FFriendScroll := ClampF(FFriendScroll, 0, MaxScroll);
+
+  { Right detail pane }
+  FSurface.FillRoundRect(RP.Left, RP.Top, (RP.Right - RP.Left), (RP.Bottom - RP.Top), 12, FPal.Surface2);
+  FSurface.StrokeRoundRect(RP.Left, RP.Top, (RP.Right - RP.Left), (RP.Bottom - RP.Top), 12, FPal.BorderSoft, 1);
+  if not Comm.FindUser(Comm.SelectedUserId, U) then
+  begin
+    DrawEmptyState(ZR(RP.Left, RP.Top + 40, RP.Right, RP.Bottom), '友', '选择或搜索一位用户',
+      '在左侧搜索用户名或昵称，发送好友请求；接受请求后即可发消息、发文件与推送卡片。');
+    Exit;
+  end;
+  X := RP.Left + 24;
+  DrawAvatar(X + 32, RP.Top + 42, 30, U.Name, U.Online, FPal.AccentSoft, FPal.Accent, 6);
+  FSurface.Text(U.Name, X + 76, RP.Top + 18, (RP.Right - RP.Left) - 100, 17, FPal.Text, True, zaLeft, True);
+  FSurface.Text('@' + U.Username, X + 76, RP.Top + 45, (RP.Right - RP.Left) - 100, 10.5, FPal.Muted, False, zaLeft, True);
+  if U.Relation = 'friends' then
+  begin
+    RelBg := FPal.SuccessSoft; RelFg := FPal.Success;
+  end
+  else if U.Relation = 'incoming' then
+  begin
+    RelBg := FPal.WarningSoft; RelFg := FPal.Warning;
+  end
+  else
+  begin
+    RelBg := FPal.Surface3; RelFg := FPal.Text2;
+  end;
+  S := ZRelLabel(U.Relation);
+  if U.Online then S := S + ' · 在线' else S := S + ' · 离线';
+  AW := PillWidth(S, 10);
+  DrawPill(X, RP.Top + 86, S, RelBg, RelFg, 10);
+  Y := RP.Top + 120;
+  if U.Relation = 'friends' then
+  begin
+    Button('发消息', 'comm.message', X, Y, 92, 36, 1, True, U.Id, U.Name);
+    Button('移除好友', 'comm.removefriend', X + 100, Y, 92, 36, 3, not Comm.Busy, U.Id);
+  end
+  else if U.Relation = 'incoming' then
+  begin
+    Button('接受请求', 'comm.acceptfriend', X, Y, 98, 36, 1, True, U.Id);
+    Button('拒绝', 'comm.rejectfriend', X + 106, Y, 76, 36, 0, True, U.Id);
+  end
+  else if U.Relation = 'outgoing' then
+  begin
+    DrawPill(X, Y + 6, '等待对方通过', FPal.Surface3, FPal.Muted, 10.5);
+    Button('发消息', 'comm.message', X + 120, Y, 92, 36, 0, True, U.Id, U.Name);
+  end
+  else
+  begin
+    Button('加为好友', 'comm.addfriend', X, Y, 104, 36, 1, True, U.Id);
+    Button('发消息', 'comm.message', X + 112, Y, 92, 36, 0, True, U.Id, U.Name);
+  end;
+  Y := Y + 54;
+  if U.Note <> '' then
+  begin
+    FSurface.FillRoundRect(X, Y, (RP.Right - RP.Left) - 48, 48, 9, FPal.WarningSoft);
+    FSurface.Text('好友请求留言：' + U.Note, X + 12, Y + 14, (RP.Right - RP.Left) - 72, 10.5, FPal.Warning, False, zaLeft, True);
+    Inc(Y, 58);
+  end;
+  if U.Bio <> '' then
+  begin
+    FSurface.Text('个人简介', X, Y, 120, 10.5, FPal.Muted, True, zaLeft, False);
+    Inc(Y, 22);
+    WrapTo(U.Bio, (RP.Right - RP.Left) - 48, 11, False, Lines);
+    for I := 0 to High(Lines) do
+    begin
+      if Y + 17 > RP.Bottom - 14 then Break;
+      FSurface.Text(Lines[I], X, Y, (RP.Right - RP.Left) - 48, 11, FPal.Text2, False, zaLeft, False);
+      Inc(Y, 18);
+    end;
+    Inc(Y, 8);
+  end;
+  if U.ActivityText <> '' then
+  begin
+    if Y + 52 < RP.Bottom - 14 then
+    begin
+      FSurface.FillRoundRect(X, Y, (RP.Right - RP.Left) - 48, 50, 9, FPal.Surface);
+      FSurface.StrokeRoundRect(X, Y, (RP.Right - RP.Left) - 48, 50, 9, FPal.BorderSoft, 1);
+      FSurface.Text('最近动态', X + 12, Y + 8, 100, 9.5, FPal.Muted, True, zaLeft, False);
+      FSurface.Text(U.ActivityText, X + 12, Y + 25, (RP.Right - RP.Left) - 72, 10.5, FPal.Text2, False, zaLeft, True);
+      Inc(Y, 60);
+    end;
+  end;
+  NoteY := RP.Bottom - 98;
+  if NoteY > Y + 8 then
+  begin
+    FSurface.Line(X, NoteY - 10, RP.Right - 24, NoteY - 10, FPal.BorderSoft, 1);
+    FSurface.Text('站内文件与推送', X, NoteY, (RP.Right - RP.Left) - 48, 10.5, FPal.Muted, True, zaLeft, False);
+    FSurface.Text('• 文件：仅好友可发，单个最大 20 MB，中转保存 5 天', X, NoteY + 22, (RP.Right - RP.Left) - 48, 10, FPal.Muted, False, zaLeft, True);
+    FSurface.Text('• 推送卡片：在「消息」会话顶部点击「推送卡片」', X, NoteY + 40, (RP.Right - RP.Left) - 48, 10, FPal.Muted, False, zaLeft, True);
+    FSurface.Text('• 好友请求：每 10 分钟最多向同一用户发送 6 次', X, NoteY + 58, (RP.Right - RP.Left) - 48, 10, FPal.Muted, False, zaLeft, True);
+  end;
+end;
+
+procedure TZShellUI.DrawCommunityOnline(const R: TRect);
+var
+  Comm: TZCommunity;
+  RPW, LW, I, Y, RowH, ContentH, X, W, OnlineFriends, CW: Integer;
+  LP, RP, Clip: TRect;
+  U: TZCommunityUser;
+  S: string;
+  MaxScroll: Single;
+  Rows: TZCommunityUserArray;
+begin
+  Comm := FModel^.Community;
+  if Comm = nil then Exit;
+  if not Comm.LoggedIn then
+  begin
+    DrawCommunityLogin(R, '登录后查看在线用户', '查看站内当前在线用户，并快速发起聊天或加好友。');
+    Exit;
+  end;
+  RPW := 0;
+  if (R.Right - R.Left) >= 840 then RPW := 270;
+  LW := (R.Right - R.Left) - RPW - PickInt(RPW > 0, 12, 0);
+  LP := ZR(R.Left, R.Top, R.Left + LW, R.Bottom);
+  RP := ZR(LP.Right + 12, R.Top, R.Right, R.Bottom);
+  FCompListRect := LP;
+  FCompRightRect := RP;
+  FSurface.FillRoundRect(LP.Left, LP.Top, (LP.Right - LP.Left), (LP.Bottom - LP.Top), 12, FPal.Surface2);
+  FSurface.StrokeRoundRect(LP.Left, LP.Top, (LP.Right - LP.Left), (LP.Bottom - LP.Top), 12, FPal.BorderSoft, 1);
+  FSurface.Text('当前在线', LP.Left + 14, LP.Top + 12, 100, 13, FPal.Text, True, zaLeft, False);
+  S := IntToStr(Comm.OnlineTotal) + ' 人';
+  DrawPill(LP.Left + 86, LP.Top + 11, S, FPal.SuccessSoft, FPal.Success, 10);
+  if Hover('comm.refresh') then
+    FSurface.FillRoundRect(LP.Right - 54, LP.Top + 8, 44, 24, 7, FPal.Hover);
+  FSurface.Text('刷新', LP.Right - 54, LP.Top + 12, 44, 10, FPal.Accent, False, zaCenter, False);
+  AddRegion('comm.refresh', LP.Right - 56, LP.Top + 6, 48, 28, 0, '', True, True);
+  FSurface.Text('最近 70 秒内活跃的 zpascal.net 用户；每 15 秒自动刷新', LP.Left + 14, LP.Top + 36,
+    (LP.Right - LP.Left) - 28, 10, FPal.Muted, False, zaLeft, True);
+  FSurface.Line(LP.Left + 1, LP.Top + 58.5, LP.Right - 1, LP.Top + 58.5, FPal.BorderSoft, 1);
+
+  Clip := ZR(LP.Left + 8, LP.Top + 64, LP.Right - 8, LP.Bottom - 8);
+  FSurface.PushClipRect(Clip.Left, Clip.Top, Clip.Right - Clip.Left, Clip.Bottom - Clip.Top);
+  SetLength(Rows, 0);
+  for I := 0 to High(Comm.OnlineUsers) do
+    if Comm.OnlineUsers[I].Id > 0 then
+    begin
+      SetLength(Rows, Length(Rows) + 1);
+      Rows[High(Rows)] := Comm.OnlineUsers[I];
+    end;
+  if (not Comm.OnlineLoaded) and (Length(Rows) = 0) then
+    FSurface.Text('正在读取在线用户…', Clip.Left, Clip.Top + 36, (Clip.Right - Clip.Left), 11.5, FPal.Muted, False, zaCenter, False)
+  else if Length(Rows) = 0 then
+    DrawEmptyState(Clip, '线', '当前没有其他在线用户', '站点用户打开 zpascal.net 或 Z-Studio 后会出现在这里。')
+  else
+  begin
+    RowH := 64;
+    ContentH := Length(Rows) * RowH;
+    MaxScroll := ContentH - (Clip.Bottom - Clip.Top);
+    if MaxScroll < 0 then MaxScroll := 0;
+    FOnlineScroll := ClampF(FOnlineScroll, 0, MaxScroll);
+    Y := Clip.Top - Round(FOnlineScroll);
+    for I := 0 to High(Rows) do
+    begin
+      U := Rows[I];
+      if (Y + RowH >= Clip.Top) and (Y <= Clip.Bottom) then
+      begin
+        if Hover('comm.onlinerow', U.Id) then
+          FSurface.FillRoundRect(Clip.Left, Y, (Clip.Right - Clip.Left), RowH - 4, 10, FPal.Hover)
+        else
+          FSurface.FillRoundRect(Clip.Left, Y, (Clip.Right - Clip.Left), RowH - 4, 10, FPal.Surface);
+        FSurface.StrokeRoundRect(Clip.Left, Y, (Clip.Right - Clip.Left), RowH - 4, 10, FPal.BorderSoft, 1);
+        DrawAvatar(Clip.Left + 26, Y + 30, 16, U.Name, True, FPal.AccentSoft, FPal.Accent, 4);
+        FSurface.Text(U.Name, Clip.Left + 50, Y + 9, (Clip.Right - Clip.Left) - 190, 11.5, FPal.Text, True, zaLeft, True);
+        S := '@' + U.Username;
+        if U.ActivityText <> '' then S := S + ' · ' + U.ActivityText
+        else if U.Bio <> '' then S := S + ' · ' + U.Bio;
+        FSurface.Text(S, Clip.Left + 50, Y + 31, (Clip.Right - Clip.Left) - 170, 10, FPal.Muted, False, zaLeft, True);
+        DrawUserAction(U, Clip.Right - 8, Y + 15);
+      end;
+      Inc(Y, RowH);
+    end;
+  end;
+  FSurface.ResetClip;
+
+  if RPW = 0 then Exit;
+  FSurface.FillRoundRect(RP.Left, RP.Top, (RP.Right - RP.Left), (RP.Bottom - RP.Top), 12, FPal.Surface2);
+  FSurface.StrokeRoundRect(RP.Left, RP.Top, (RP.Right - RP.Left), (RP.Bottom - RP.Top), 12, FPal.BorderSoft, 1);
+  X := RP.Left + 18;
+  W := (RP.Right - RP.Left) - 36;
+  FSurface.Text('在线概览', X, RP.Top + 14, W, 13, FPal.Text, True, zaLeft, False);
+  FSurface.Text(IntToStr(Comm.OnlineTotal), X, RP.Top + 38, W, 32, FPal.Accent, True, zaLeft, False);
+  FSurface.Text('位用户当前在线', X, RP.Top + 84, W, 10.5, FPal.Muted, False, zaLeft, False);
+  FSurface.Line(X, RP.Top + 112, RP.Right - 18, RP.Top + 112, FPal.BorderSoft, 1);
+  OnlineFriends := 0;
+  for I := 0 to High(Comm.Friends) do
+    if Comm.Friends[I].Online then Inc(OnlineFriends);
+  Y := RP.Top + 124;
+  FSurface.Text('站点总在线', X, Y, 110, 10.5, FPal.Muted, False, zaLeft, False);
+  FSurface.Text(IntToStr(Comm.SiteOnlineTotal), RP.Right - 100, Y, 82, 10.5, FPal.Text, True, zaRight, False);
+  Inc(Y, 24);
+  FSurface.Text('我的好友在线', X, Y, 110, 10.5, FPal.Muted, False, zaLeft, False);
+  FSurface.Text(IntToStr(OnlineFriends), RP.Right - 100, Y, 82, 10.5, FPal.Success, True, zaRight, False);
+  Inc(Y, 24);
+  FSurface.Text('最近刷新', X, Y, 110, 10.5, FPal.Muted, False, zaLeft, False);
+  FSurface.Text(Comm.OnlineUpdatedText, RP.Right - 150, Y, 132, 10, FPal.Text2, False, zaRight, True);
+  Inc(Y, 36);
+  Button('刷新在线列表', 'comm.refresh', X, Y, W, 34, 0, not Comm.Busy);
+  Inc(Y, 42);
+  Button('搜索并加好友', 'comm.tab', X, Y, W, 34, 1, True, 1);
+  Inc(Y, 42);
+  Button('打开网页版 im.html', 'comm.open', X, Y, W, 34, 2, True, 0, 'https://zpascal.net/im.html');
+  Inc(Y, 54);
+  if Y + 74 < RP.Bottom then
+  begin
+    FSurface.Line(X, Y - 8, RP.Right - 18, Y - 8, FPal.BorderSoft, 1);
+    FSurface.FillRoundRect(X, Y, W, 70, 9, FPal.Surface);
+    FSurface.StrokeRoundRect(X, Y, W, 70, 9, FPal.BorderSoft, 1);
+    FSurface.Text('提示', X + 12, Y + 9, 60, 10, FPal.Accent, True, zaLeft, False);
+    FSurface.Text('好友在线时可直接发消息；非好友可先加好友，通过后再发文件与推送卡片。',
+      X + 12, Y + 28, W - 24, 10, FPal.Muted, False, zaLeft, True);
+  end;
 end;
 
 procedure TZShellUI.DrawCommunityFeed(const R: TRect);
 var
   Comm: TZCommunity;
-  LX, LY, LW, RX, RY, RW, I, LI, RowY, TextW, SumW, H: Integer;
-  MetaText: string;
+  LX, LY, LW, RX, RY, RW, I, LI, RowY, TextW, SumW, H, Y, FieldsW, CW2: Integer;
+  MetaText, S: string;
   FI: TZCommunityFeedItem;
   Clip: TRect;
   MaxScroll: Single;
   CardH: Integer;
   Lines: TStringArray;
+  Tw: Integer;
 begin
   Comm := FModel^.Community;
   if Comm = nil then Exit;
-  { Left: official feed }
   LX := R.Left;
   LY := R.Top;
-  LW := Round((R.Right - R.Left) * 0.56) - 8;
+  LW := Round((R.Right - R.Left) * 0.56) - 6;
+  if R.Right - R.Left < 760 then LW := R.Right - R.Left - 330;
+  if LW < 320 then LW := 320;
   FSurface.FillRoundRect(LX, LY, LW, R.Bottom - R.Top, 12, FPal.Surface2);
   FSurface.StrokeRoundRect(LX, LY, LW, R.Bottom - R.Top, 12, FPal.BorderSoft, 1);
-  FSurface.Text('官方公告与动态', LX + 16, LY + 14, 200, 13.5, FPal.Text, True, zaLeft, False);
+  FSurface.Text('官方公告与动态', LX + 16, LY + 13, 200, 13, FPal.Text, True, zaLeft, False);
   if Hover('comm.refresh') then
-    FSurface.FillRoundRect(LX + LW - 62, LY + 10, 48, 24, 7, FPal.Hover);
-  FSurface.Text('刷新', LX + LW - 62, LY + 15, 48, 10.5, FPal.Accent, False, zaCenter, False);
-  AddRegion('comm.refresh', LX + LW - 64, LY + 8, 52, 28, 0, '', True, True);
+    FSurface.FillRoundRect(LX + LW - 60, LY + 9, 46, 24, 7, FPal.Hover);
+  FSurface.Text('刷新', LX + LW - 60, LY + 13, 46, 10, FPal.Accent, False, zaCenter, False);
+  AddRegion('comm.refresh', LX + LW - 62, LY + 7, 50, 28, 0, '', True, True);
 
-  Clip := ZR(LX + 8, LY + 46, LX + LW - 8, R.Bottom - 8);
-  FSurface.PushClipRect(Clip.Left, Clip.Top, Clip.Right - Clip.Left, Clip.Bottom - Clip.Top);
+  Clip := ZR(LX + 8, LY + 44, LX + LW - 8, R.Bottom - 8);
+  FFeedRect := Clip;
+  FCompFeedRect := Clip;
+  FSurface.PushClipRect(Clip.Left, Clip.Top, (Clip.Right - Clip.Left), (Clip.Bottom - Clip.Top));
   if Length(Comm.Feed) = 0 then
   begin
     if Comm.Busy then
-      FSurface.Text('正在读取最新公告与动态…', Clip.Left, Clip.Top + 30, Clip.Right - Clip.Left, 12, FPal.Muted, False, zaCenter, False)
+      FSurface.Text('正在读取最新公告与动态…', Clip.Left, Clip.Top + 30, (Clip.Right - Clip.Left), 11.5, FPal.Muted, False, zaCenter, False)
     else
     begin
-      FSurface.Text('暂无动态或当前网络不可用', Clip.Left, Clip.Top + 30, Clip.Right - Clip.Left, 12, FPal.Muted, False, zaCenter, False);
+      FSurface.Text('暂无动态或当前网络不可用', Clip.Left, Clip.Top + 30, (Clip.Right - Clip.Left), 11.5, FPal.Muted, False, zaCenter, False);
       Button('重新加载', 'comm.refresh', Clip.Left + (Clip.Right - Clip.Left) div 2 - 52, Clip.Top + 62, 104, 32, 0);
     end;
   end
   else
   begin
-    { Precompute total height with fixed card height based on wrapped summary }
     TextW := LW - 46;
     SumW := TextW - 74;
     if SumW < 160 then SumW := 160;
     MaxScroll := 0;
     for I := 0 to High(Comm.Feed) do
     begin
-      WrapTo(Comm.Feed[I].Summary, SumW, 11.5, False, Lines);
-      CardH := 46 + Length(Lines) * 18 + 12;
+      WrapTo(Comm.Feed[I].Summary, SumW, 11, False, Lines);
+      CardH := 44 + Length(Lines) * 17 + 12;
       MaxScroll := MaxScroll + CardH + 8;
     end;
     MaxScroll := MaxScroll - (Clip.Bottom - Clip.Top);
@@ -2191,16 +2956,16 @@ begin
     for I := 0 to High(Comm.Feed) do
     begin
       FI := Comm.Feed[I];
-      WrapTo(FI.Summary, SumW, 11.5, False, Lines);
-      H := 46 + Length(Lines) * 18 + 12;
+      WrapTo(FI.Summary, SumW, 11, False, Lines);
+      H := 44 + Length(Lines) * 17 + 12;
       if (RowY + H >= Clip.Top) and (RowY <= Clip.Bottom) then
       begin
-        FSurface.FillRoundRect(Clip.Left, RowY, Clip.Right - Clip.Left, H, 10, FPal.Surface);
-        FSurface.StrokeRoundRect(Clip.Left, RowY, Clip.Right - Clip.Left, H, 10, FPal.BorderSoft, 1);
-        DrawPill(Clip.Left + 12, RowY + 12, FI.Tag, FPal.AccentSoft, FPal.Accent, 10);
-        FSurface.Text(FI.Title, Clip.Left + 12, RowY + 36, TextW, 12.5, FPal.Text, True, zaLeft, True);
+        FSurface.FillRoundRect(Clip.Left, RowY, (Clip.Right - Clip.Left), H, 10, FPal.Surface);
+        FSurface.StrokeRoundRect(Clip.Left, RowY, (Clip.Right - Clip.Left), H, 10, FPal.BorderSoft, 1);
+        DrawPill(Clip.Left + 12, RowY + 10, FI.Tag, FPal.AccentSoft, FPal.Accent, 9.5);
+        FSurface.Text(FI.Title, Clip.Left + 12, RowY + 32, TextW, 12, FPal.Text, True, zaLeft, True);
         for LI := 0 to High(Lines) do
-          FSurface.Text(Lines[LI], Clip.Left + 12, RowY + 58 + LI * 18, SumW, 11.5, FPal.Text2, False, zaLeft, False);
+          FSurface.Text(Lines[LI], Clip.Left + 12, RowY + 52 + LI * 17, SumW, 11, FPal.Text2, False, zaLeft, False);
         if FI.Meta <> '' then
         begin
           MetaText := FI.Meta;
@@ -2209,12 +2974,12 @@ begin
             MetaText := Copy(MetaText, 1, 16);
             MetaText[11] := ' ';
           end;
-          FSurface.Text(MetaText, Clip.Right - 176, RowY + 14, 164, 10, FPal.Muted, False, zaRight, True);
+          FSurface.Text(MetaText, Clip.Right - 156, RowY + 12, 142, 9.5, FPal.Muted, False, zaRight, True);
         end;
         if FI.Url <> '' then
         begin
-          FSurface.Text('查看 ↗', Clip.Right - 72, RowY + H - 24, 60, 10.5, FPal.Accent, True, zaRight, False);
-          AddRegion('comm.open', Clip.Left, RowY, Clip.Right - Clip.Left, H, 0, FI.Url, True, True);
+          FSurface.Text('查看 ↗', Clip.Right - 66, RowY + H - 22, 54, 10, FPal.Accent, True, zaRight, False);
+          AddRegion('comm.open', Clip.Left, RowY, (Clip.Right - Clip.Left), H, 0, FI.Url, True, True);
         end;
       end;
       Inc(RowY, H + 8);
@@ -2226,43 +2991,84 @@ begin
   RX := LX + LW + 12;
   RY := LY;
   RW := R.Right - RX;
+  FCompRightRect := ZR(RX, RY, R.Right, R.Bottom);
   FSurface.FillRoundRect(RX, RY, RW, R.Bottom - RY, 12, FPal.Surface2);
   FSurface.StrokeRoundRect(RX, RY, RW, R.Bottom - RY, 12, FPal.BorderSoft, 1);
-  FSurface.Text('推送到 Z-Studio', RX + 18, RY + 14, RW - 36, 13.5, FPal.Text, True, zaLeft, False);
-  FSurface.Text('把 Demo、工具或文章推荐给运营团队，审核后进入网站与客户端。', RX + 18, RY + 40, RW - 36, 11, FPal.Muted, False, zaLeft, True);
+  FieldsW := RW - 36;
+  FSurface.Text('推送到 Z-Studio', RX + 18, RY + 13, RW - 36, 13, FPal.Text, True, zaLeft, False);
+  FSurface.Text('把 Demo、工具或文章推荐给 Z 系 COO，审核后进入网站与客户端。',
+    RX + 18, RY + 34, RW - 36, 10.5, FPal.Muted, False, zaLeft, True);
 
   if not Comm.LoggedIn then
   begin
-    FSurface.Text('登录网站账号后即可推送投稿', RX + 18, RY + 96, RW - 36, 12, FPal.Text2, True, zaLeft, False);
-    Button('登录网站账号', 'comm.loginprompt', RX + 18, RY + 128, 140, 36, 1);
+    FSurface.Text('登录网站账号后即可查看协议并推送。', RX + 18, RY + 78, RW - 36, 11.5, FPal.Text2, True, zaLeft, True);
+    Button('登录网站账号', 'comm.loginprompt', RX + 18, RY + 108, 140, 36, 1);
+    Button('打开网站推送页', 'comm.open', RX + 18, RY + 152, 150, 36, 0, True, 0, 'https://zpascal.net/im.html?push=1');
+    Exit;
+  end;
+
+  if not Comm.PushAgreementAccepted then
+  begin
+    Y := RY + 64;
+    FSurface.FillRoundRect(RX + 18, Y, RW - 36, 148, 10, FPal.WarningSoft);
+    DrawPill(RX + 30, Y + 12, '需要同意协议', FPal.Surface, FPal.Warning, 9.5);
+    S := '《' + Comm.PushAgreementTitle + '》';
+    FSurface.Text(S, RX + 30, Y + 38, RW - 60, 12, FPal.Text, True, zaLeft, True);
+    if Comm.PushAgreementVersion <> '' then
+      FSurface.Text('版本 ' + Comm.PushAgreementVersion, RX + 30, Y + 58, RW - 60, 9.5, FPal.Warning, False, zaLeft, False);
+    FSurface.Text('所有注册用户默认都可以推送，但提交前必须阅读并同意推送许可协议；提交后由 Z 系 COO 每小时审核一次。',
+      RX + 30, Y + 76, RW - 60, 10, FPal.Text2, False, zaLeft, True);
+    Button('同意协议并继续', 'comm.agree', RX + 18, Y + 162, 144, 36, 1, not Comm.Busy);
+    Button('查看协议全文 ↗', 'comm.open', RX + 170, Y + 162, 142, 36, 0, True, 0, 'https://zpascal.net/push.html');
+    FSurface.Text('同意后会记录到你的网站账号，可随时在网页版查看协议版本。',
+      RX + 18, Y + 212, RW - 36, 10, FPal.Muted, False, zaLeft, True);
   end
   else
   begin
-    if Comm.IdentityStatus <> 'verified' then
-    begin
-      FSurface.FillRoundRect(RX + 18, RY + 78, RW - 36, 64, 9, FPal.WarningSoft);
-      FSurface.Text('推送需要先完成社区身份核验', RX + 30, RY + 88, RW - 60, 11.5, FPal.Warning, True, zaLeft, False);
-      FSurface.Text('请先在网站补全 QQ 号并绑定社区人物画像。', RX + 30, RY + 108, RW - 60, 10.5, FPal.Warning, False, zaLeft, True);
-      Button('打开个人中心', 'comm.open', RX + 18, RY + 152, 128, 32, 0, True, 0, 'profile');
-    end;
-    FSurface.Text('标题', RX + 18, RY + 90, 120, 11, FPal.Muted, False, zaLeft, False);
-    FSurface.FillRoundRect(RX + 18, RY + 110, RW - 36, 36, 9, FPal.Surface);
-    FSurface.StrokeRoundRect(RX + 18, RY + 110, RW - 36, 36, 9, FPal.Border, 1);
-    SetInputRect('push.title', RX + 28, RY + 118, RW - 56, 22);
-
-    FSurface.Text('内容描述', RX + 18, RY + 158, 120, 11, FPal.Muted, False, zaLeft, False);
-    FSurface.FillRoundRect(RX + 18, RY + 178, RW - 36, 120, 9, FPal.Surface);
-    FSurface.StrokeRoundRect(RX + 18, RY + 178, RW - 36, 120, 9, FPal.Border, 1);
-    SetInputRect('push.text', RX + 26, RY + 186, RW - 52, 104);
-
-    Button('推送到 Z-Studio', 'comm.push', RX + 18, RY + 312, 150, 36, 1, not Comm.Busy);
-    Button('打开网站推送页', 'comm.open', RX + 178, RY + 312, 150, 36, 0, True, 0, 'pushpage');
+    Y := RY + 62;
+    DrawPill(RX + 18, Y, '✓ 已同意协议 · 可推送', FPal.SuccessSoft, FPal.Success, 9.5);
+    Y := Y + 28;
+    FSurface.Text('标题', RX + 18, Y, 120, 10.5, FPal.Muted, False, zaLeft, False);
+    FSurface.FillRoundRect(RX + 18, Y + 18, RW - 36, 34, 8, FPal.Surface);
+    FSurface.StrokeRoundRect(RX + 18, Y + 18, RW - 36, 34, 8, FPal.Border, 1);
+    SetInputRect('push.title', RX + 27, Y + 24, RW - 54, 22);
+    Y := Y + 62;
+    FSurface.Text('内容描述', RX + 18, Y, 120, 10.5, FPal.Muted, False, zaLeft, False);
+    H := R.Bottom - (Y + 18) - 128;
+    if H > 150 then H := 150;
+    if H < 82 then H := 82;
+    FSurface.FillRoundRect(RX + 18, Y + 18, RW - 36, H, 8, FPal.Surface);
+    FSurface.StrokeRoundRect(RX + 18, Y + 18, RW - 36, H, 8, FPal.Border, 1);
+    SetInputRect('push.text', RX + 26, Y + 24, RW - 52, H - 12);
+    Y := Y + 18 + H + 10;
+    Button('推送到 Z-Studio', 'comm.push', RX + 18, Y, 148, 34, 1, not Comm.Busy);
+    CW2 := RW - 36 - 156;
+    if CW2 >= 110 then
+      Button('打开推送页', 'comm.open', RX + 174, Y, CW2, 34, 0, True, 0, 'https://zpascal.net/im.html?push=1')
+    else
+      Button('推送页', 'comm.open', RX + 174, Y, 68, 34, 0, True, 0, 'https://zpascal.net/im.html?push=1');
+    Y := Y + 42;
     if Comm.PushResult <> '' then
     begin
-      if Comm.PushOk then
-        FSurface.Text('✓ ' + Comm.PushResult, RX + 18, RY + 360, RW - 36, 11, FPal.Success, False, zaLeft, True)
-      else
-        FSurface.Text('⚠ ' + Comm.PushResult, RX + 18, RY + 360, RW - 36, 11, FPal.Danger, False, zaLeft, True);
+      WrapTo(Comm.PushResult, RW - 36, 10, False, Lines);
+      for LI := 0 to High(Lines) do
+      begin
+        if Y + 15 > R.Bottom - 8 then Break;
+        if Comm.PushOk then
+          FSurface.Text(PickStr(LI = 0, '✓ ', '') + Lines[LI], RX + 18, Y, RW - 36, 10, FPal.Success, False, zaLeft, True)
+        else
+          FSurface.Text(PickStr(LI = 0, '⚠ ', '') + Lines[LI], RX + 18, Y, RW - 36, 10, FPal.Danger, False, zaLeft, True);
+        Inc(Y, 15);
+      end;
+    end;
+    Y := Max(Y + 6, R.Bottom - 106);
+    if Y + 94 <= R.Bottom - 6 then
+    begin
+      FSurface.Line(RX + 18, Y - 8, RX + RW - 18, Y - 8, FPal.BorderSoft, 1);
+      FSurface.Text('与好友互推（推送卡片）', RX + 18, Y, RW - 36, 10.5, FPal.Text, True, zaLeft, False);
+      FSurface.Text('在「消息」进入任一好友会话，点击顶部「推送卡片」，把标题、摘要和链接作为卡片直接发给好友。',
+        RX + 18, Y + 20, RW - 36, 10, FPal.Muted, False, zaLeft, True);
+      Button('去消息发推送卡片', 'comm.tab', RX + 18, Y + 52, 140, 30, 0, True, 0);
     end;
   end;
 end;
@@ -2270,48 +3076,49 @@ end;
 procedure TZShellUI.DrawCommunityContact(const R: TRect);
 var
   Comm: TZCommunity;
-  X, Y, W: Integer;
+  X, Y, W, H: Integer;
 begin
   Comm := FModel^.Community;
   if Comm = nil then Exit;
-  W := 560;
-  if W > R.Right - R.Left then W := R.Right - R.Left;
-  X := R.Left + (R.Right - R.Left - W) div 2;
-  Y := R.Top;
-  FSurface.FillRoundRect(X, Y, W, R.Bottom - R.Top, 14, FPal.Surface2);
-  FSurface.StrokeRoundRect(X, Y, W, R.Bottom - R.Top, 14, FPal.BorderSoft, 1);
-  FSurface.Text('联系老张', X + 24, Y + 18, W - 48, 17, FPal.Text, True, zaLeft, False);
-  FSurface.Text('留言会直接投递到老张的站内消息和邮箱；请留下有效联系方式，方便回复。', X + 24, Y + 46, W - 48, 11.5, FPal.Muted, False, zaLeft, True);
+  W := 600;
+  if W > (R.Right - R.Left) - 16 then W := (R.Right - R.Left) - 16;
+  H := Min(470, (R.Bottom - R.Top) - 8);
+  X := R.Left + ((R.Right - R.Left) - W) div 2;
+  Y := R.Top + 4;
+  FSurface.FillRoundRect(X, Y, W, H, 14, FPal.Surface2);
+  FSurface.StrokeRoundRect(X, Y, W, H, 14, FPal.BorderSoft, 1);
+  FSurface.Text('联系老张', X + 24, Y + 16, W - 48, 17, FPal.Text, True, zaLeft, False);
+  FSurface.Text('留言会直接投递到老张的站内消息和邮箱；请留下有效联系方式，方便回复。', X + 24, Y + 44, W - 48, 11, FPal.Muted, False, zaLeft, True);
 
-  FSurface.Text('称呼', X + 24, Y + 88, 120, 11, FPal.Muted, False, zaLeft, False);
-  FSurface.FillRoundRect(X + 24, Y + 108, 250, 36, 9, FPal.Surface);
-  FSurface.StrokeRoundRect(X + 24, Y + 108, 250, 36, 9, FPal.Border, 1);
-  SetInputRect('contact.name', X + 34, Y + 116, 230, 22);
+  FSurface.Text('称呼', X + 24, Y + 80, 120, 10.5, FPal.Muted, False, zaLeft, False);
+  FSurface.FillRoundRect(X + 24, Y + 100, 250, 36, 9, FPal.Surface);
+  FSurface.StrokeRoundRect(X + 24, Y + 100, 250, 36, 9, FPal.Border, 1);
+  SetInputRect('contact.name', X + 34, Y + 108, 230, 22);
 
-  FSurface.Text('邮箱（选填，用于接收回执）', X + 286, Y + 88, 250, 11, FPal.Muted, False, zaLeft, False);
-  FSurface.FillRoundRect(X + 286, Y + 108, W - 310, 36, 9, FPal.Surface);
-  FSurface.StrokeRoundRect(X + 286, Y + 108, W - 310, 36, 9, FPal.Border, 1);
-  SetInputRect('contact.email', X + 296, Y + 116, W - 330, 22);
+  FSurface.Text('邮箱（选填，用于接收回执）', X + 286, Y + 80, 250, 10.5, FPal.Muted, False, zaLeft, False);
+  FSurface.FillRoundRect(X + 286, Y + 100, W - 310, 36, 9, FPal.Surface);
+  FSurface.StrokeRoundRect(X + 286, Y + 100, W - 310, 36, 9, FPal.Border, 1);
+  SetInputRect('contact.email', X + 296, Y + 108, W - 330, 22);
 
-  FSurface.Text('主题', X + 24, Y + 160, 120, 11, FPal.Muted, False, zaLeft, False);
-  FSurface.FillRoundRect(X + 24, Y + 180, W - 48, 36, 9, FPal.Surface);
-  FSurface.StrokeRoundRect(X + 24, Y + 180, W - 48, 36, 9, FPal.Border, 1);
-  SetInputRect('contact.subject', X + 34, Y + 188, W - 68, 22);
+  FSurface.Text('主题', X + 24, Y + 150, 120, 10.5, FPal.Muted, False, zaLeft, False);
+  FSurface.FillRoundRect(X + 24, Y + 170, W - 48, 36, 9, FPal.Surface);
+  FSurface.StrokeRoundRect(X + 24, Y + 170, W - 48, 36, 9, FPal.Border, 1);
+  SetInputRect('contact.subject', X + 34, Y + 178, W - 68, 22);
 
-  FSurface.Text('留言内容', X + 24, Y + 232, 120, 11, FPal.Muted, False, zaLeft, False);
-  FSurface.FillRoundRect(X + 24, Y + 252, W - 48, 112, 9, FPal.Surface);
-  FSurface.StrokeRoundRect(X + 24, Y + 252, W - 48, 112, 9, FPal.Border, 1);
-  SetInputRect('contact.msg', X + 32, Y + 260, W - 64, 96);
+  FSurface.Text('留言内容', X + 24, Y + 220, 120, 10.5, FPal.Muted, False, zaLeft, False);
+  FSurface.FillRoundRect(X + 24, Y + 240, W - 48, 112, 9, FPal.Surface);
+  FSurface.StrokeRoundRect(X + 24, Y + 240, W - 48, 112, 9, FPal.Border, 1);
+  SetInputRect('contact.msg', X + 32, Y + 248, W - 64, 96);
 
-  Button('发送留言', 'comm.contact', X + 24, Y + 380, 140, 38, 1, not Comm.Busy);
+  Button('发送留言', 'comm.contact', X + 24, Y + 366, 140, 38, 1, not Comm.Busy);
   if Comm.ContactResult <> '' then
   begin
     if Comm.ContactOk then
-      FSurface.Text('✓ ' + Comm.ContactResult, X + 176, Y + 390, W - 200, 11.5, FPal.Success, False, zaLeft, True)
+      FSurface.Text('✓ ' + Comm.ContactResult, X + 176, Y + 376, W - 200, 11, FPal.Success, False, zaLeft, True)
     else
-      FSurface.Text('⚠ ' + Comm.ContactResult, X + 176, Y + 390, W - 200, 11.5, FPal.Danger, False, zaLeft, True);
+      FSurface.Text('⚠ ' + Comm.ContactResult, X + 176, Y + 376, W - 200, 11, FPal.Danger, False, zaLeft, True);
   end;
-  FSurface.Text('公开留言接口限流：每 IP 每小时 12 次；请勿重复提交。', X + 24, Y + 430, W - 48, 10.5, FPal.Muted, False, zaLeft, True);
+  FSurface.Text('公开留言接口限流：每 IP 每小时 12 次；请勿重复提交。', X + 24, Y + 416, W - 48, 10, FPal.Muted, False, zaLeft, True);
 end;
 
 { ---------------- Input & paint engine ---------------- }
@@ -2361,13 +3168,11 @@ begin
 
   if (FModel^.Community <> nil) and FModel^.Community.Open then
   begin
-    FModalRect := ZR(0, 0, 0, 0);
-    { compute modal rect before DrawCommunity uses it }
-    FModalRect.Left := Max(40, (W - Min(W - 80, 1060)) div 2);
-    FModalRect.Top := Max(26, (H - Min(H - 52, 724)) div 2);
-    FModalRect.Right := FModalRect.Left + Min(W - 80, 1060);
-    FModalRect.Bottom := FModalRect.Top + Min(H - 52, 724);
-    DrawCommunity;
+    FModalRect.Left := 0;
+    FModalRect.Top := 0;
+    FModalRect.Right := W;
+    FModalRect.Bottom := H;
+    DrawCommunityWorkspace(FModalRect);
   end;
 
   FSurface.EndFrame(TargetDC, 0, 0);
@@ -2454,7 +3259,7 @@ begin
             IdStr := 'focus';
             SStr := 'search';
           end
-          else if (IdStr <> 'comm.tab') and (Copy(IdStr, 1, 5) <> 'comm.') then
+          else if Copy(IdStr, 1, 5) <> 'comm.' then
             FActiveInput := '';
           RequestRepaint;
           if Assigned(FOnAction) then
@@ -2480,15 +3285,24 @@ begin
   InModal := (FModel^.Community <> nil) and FModel^.Community.Open;
   if InModal then
   begin
-    if FModel^.Community.Tab = 0 then
-    begin
-      if X < FModalContentRect.Left + 272 then
-        FThreadScroll := Max(0, FThreadScroll + Step)
-      else
-        FMsgScroll := Max(0, FMsgScroll + Step);
-    end
-    else if FModel^.Community.Tab = 1 then
-      FFeedScroll := Max(0, FFeedScroll + Step);
+    case FModel^.Community.Tab of
+      0:
+        begin
+          if (X >= FCompListRect.Left) and (X < FCompListRect.Right) then
+            FThreadScroll := Max(0, FThreadScroll + Step)
+          else if (X >= FCompMainRect.Left) and (X < FCompMainRect.Right) and
+                  (Y < FCompMainRect.Top + FCompMainRect.Bottom - 50) then
+            FMsgScroll := Max(0, FMsgScroll + Step);
+        end;
+      1: FFriendScroll := Max(0, FFriendScroll + Step);
+      2:
+        if (FCompRightRect.Left = 0) or (X < FCompRightRect.Left) then
+          FOnlineScroll := Max(0, FOnlineScroll + Step);
+      3:
+        if (X >= FCompFeedRect.Left) and (X < FCompFeedRect.Right) and
+           (Y >= FCompFeedRect.Top) and (Y < FCompFeedRect.Bottom) then
+          FFeedScroll := Max(0, FFeedScroll + Step);
+    end;
     RequestRepaint;
     Exit;
   end;

@@ -3,7 +3,7 @@ object ZStudioMainForm: TZStudioMainForm
   Top = 50
   ClientHeight = 880
   ClientWidth = 1340
-  Caption = 'Z-Studio 2.13 · Z 系本地体验启动器'
+  Caption = 'Z-Studio 2.14 · Z 系本地体验启动器'
   Color = clBtnFace
   KeyPreview = True
   Font.Charset = DEFAULT_CHARSET
@@ -94,7 +94,7 @@ object ZStudioMainForm: TZStudioMainForm
       Top = 38
       Width = 500
       Height = 20
-      Caption = 'Z 系开源项目本地体验启动器 · 2.13.0 · 网站驱动运行数据 · 在线 Demo 预览图库'
+      Caption = 'Z 系开源项目本地体验启动器 · 2.14.0 · 网站驱动运行数据 · 在线 Demo 预览图库'
       Font.Height = -13
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = []
@@ -614,6 +614,12 @@ object ZStudioMainForm: TZStudioMainForm
     Left = 136
     Top = 40
   end
+  object TimerCommunity: TTimer
+    Interval = 15000
+    OnTimer = TimerCommunityTimer
+    Left = 184
+    Top = 40
+  end
   object ShellHost: TPanel
     Left = 0
     Top = 0
@@ -765,5 +771,52 @@ object ZStudioMainForm: TZStudioMainForm
     OnExit = ShellEditBlur
     Left = 712
     Top = 40
+  end
+  object EditCommSearch: TEdit
+    Width = 200
+    Height = 22
+    BorderStyle = bsNone
+    TabOrder = 12
+    Visible = False
+    OnEnter = ShellEditFocus
+    OnExit = ShellEditBlur
+    Left = 232
+    Top = 96
+  end
+  object EditShareTitle: TEdit
+    Width = 200
+    Height = 22
+    BorderStyle = bsNone
+    TabOrder = 13
+    Visible = False
+    OnEnter = ShellEditFocus
+    OnExit = ShellEditBlur
+    Left = 328
+    Top = 96
+  end
+  object MemoShareText: TMemo
+    Width = 200
+    Height = 22
+    BorderStyle = bsNone
+    ScrollBars = ssNone
+    TabOrder = 14
+    Visible = False
+    WantReturns = False
+    WordWrap = False
+    OnEnter = ShellEditFocus
+    OnExit = ShellEditBlur
+    Left = 424
+    Top = 96
+  end
+  object EditShareLink: TEdit
+    Width = 200
+    Height = 22
+    BorderStyle = bsNone
+    TabOrder = 15
+    Visible = False
+    OnEnter = ShellEditFocus
+    OnExit = ShellEditBlur
+    Left = 520
+    Top = 96
   end
 end
