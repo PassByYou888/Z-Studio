@@ -1,3 +1,16 @@
+# Z-Studio 2.14 验收记录
+
+## 2.14 联系人中心：站内消息 / 好友 / 在线 / 文件 / 推送卡片验收（2026-12-26）
+
+- 构建：`pmmake pmmake.pms --build --mode=Release --ignore-env` → GUI + CLI 2/2 通过，0 errors；`zstudio-cli.exe --version` 返回 `Z-Studio CLI 2.14.0 (2026-12-26)`。
+- GUI 冒烟：`docs/smoke214.json` → `ok=true, errors=[]`, `version=2.14.0`, `ui_toolkit=LCL .lfm host + GDI+ rendered shell`, `community_center_ok=true`；仓库 81、Demo 935、模型 120、知识 110、在线预览图索引 1588、项目 35、动态 60、默认可见 300、搜索“语音”125 项。
+- 联系人工作区：`zstudio.shellui.pas` 全页工作区（左侧五页签：消息 / 好友 / 在线 / 动态推送 / 联系老张，顶部登录状态与返回网页版按钮，底部状态栏）；`zstudio.community.pas` 完整 IM 控制器（令牌自动恢复、15 秒轮询、会话与已读、好友请求与搜索、在线列表、文件上传下载、推送卡片、推送协议与投稿、联系老张）；`zstudio.main.lfm/.pas` 新增隐藏输入桥接与 15 秒 `TimerCommunity`，顶栏“联系人”入口与侧栏徽标累计未读与好友请求。
+- 已登录态实机验收：使用 zpascal.net 官方 `zstudio` 账号的临时应用令牌登录（验收后已撤销并删除本机令牌文件），截图确认：`zstudio_community_messages.png`（真实站内会话与气泡、文件与推送卡片入口）、`zstudio_community_friends.png`（待处理好友请求与详情操作）、`zstudio_community_search.png`（用户搜索结果）、`zstudio_community_online.png`（在线列表与在线概览）、`zstudio_community_feed.png`（官方公告与推送许可协议）、`zstudio_community_login.png`（自动令牌登录后的联系人页）。
+- 接口与边界：站点端 `GET/POST /api/im/*`、`/api/auth/tokens`、`/api/im/files`、`/api/auth/push-agreement` 已有 `im_smoke.js` 覆盖；桌面端实测登录校验 `GET /api/auth/me`、令牌恢复、`GET /api/im/bootstrap`、`GET /api/im/users/search?q=zcoo`、`GET /api/im/online`、公告与推送协议状态。写操作（发消息、上传/下载文件、接受/拒绝/删除好友、推送卡片）未在自动验收中执行，避免污染真实账号关系。
+- 安装包：`dist/ZStudio-Setup-2.14.0.exe`，**52,474,519 字节**，SHA-256 `6b21b8d524f41a4a292a2254055d1127261383b525a2379c075831e91b1edd4c`；静默安装到隔离空目录后 `zstudio-cli.exe --version` 为 2.14.0，`--check` 返回 `ok=true, data_source=network, repo_count=81, demo_count=935, image_count=1588`，五项内嵌工具（git / curl / 7zip / python / pmmake）与 `agenthub/bin/ZAgentHub.Desktop.exe` 齐全。
+- 下载规则：`data/runtime_rules.json` 中 Z-Studio 下载包更新为 `v2.14.0 / ZStudio-Setup-2.14.0.exe` 并推送网站。
+- 边界：桌面端写操作沿用站点单测覆盖，未做真实双账号写入回归；Shell 与隐藏 LCL 输入控件并存，Tab 焦点顺序未做专项验收；好友列表左侧资料卡名称与提示语在窄宽度下以省略号截断。
+
 # Z-Studio 2.13 验收记录
 
 ## 2.13 渲染式界面、动态元素与社区中心验收（2026-12-26）

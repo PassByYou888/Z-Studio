@@ -1,4 +1,4 @@
-# Z-Studio 2.13
+# Z-Studio 2.14
 
 > **Z 系开源项目导航**：本项目属于 Z 系开源生态。项目入口 [zpascal.net/zstudio.html](https://zpascal.net/zstudio.html) · 能力与下载总览 [zpascal.net](https://zpascal.net/) · 桌面工作台 [Z-Studio](https://zpascal.net/zstudio.html) · 开源主页 [GitHub @PassByYou888](https://github.com/PassByYou888) · 问题反馈 [Issues](https://github.com/PassByYou888/Z-Studio/issues)
 
@@ -7,9 +7,28 @@
 >
 > **官方入口**：正式网站与唯一主入口是 [https://zpascal.net](https://zpascal.net)；魔搭 `z-studio-lab` 为第二展示渠道的展示外壳，页面点击全部跳转官网。
 
-**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 新增“一键传播”；2.6 升级为安装版桌面体验启动器，安装包内嵌 Git、curl、7-Zip、Python、pmmake 与 Z-AgentHub；2.8 新增“依赖库下载中心”；2.9 改为 `.lfm` + `.pas` 成对窗体；2.10 把 Demo 预览图编码进种子库；2.11 改为网站数据驱动；2.12 新增原生 MCP 服务、AI 助手弹窗与随装 Z-AgentHub；2.13 完成渲染式主界面升级：主壳改由 GDI+ 自绘（顶栏滚动动态、脉冲加载、呼吸状态点、流光进度条、卡片式列表与详情、平滑圆角与深浅主题），并接入 zpascal.net 消息系统、动态推送、投稿与“联系老张”留言接口，LCL 宿主窗体与独立子窗体继续用 `.lfm` + `.pas` 文本设计源维护。MIT 许可证。**
+**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 新增“一键传播”；2.6 升级为安装版桌面体验启动器，安装包内嵌 Git、curl、7-Zip、Python、pmmake 与 Z-AgentHub；2.8 新增“依赖库下载中心”；2.9 改为 `.lfm` + `.pas` 成对窗体；2.10 把 Demo 预览图编码进种子库；2.11 改为网站数据驱动；2.12 新增原生 MCP 服务、AI 助手弹窗与随装 Z-AgentHub；2.13 完成渲染式主界面升级：主壳改由 GDI+ 自绘（顶栏滚动动态、脉冲加载、呼吸状态点、流光进度条、卡片式列表与详情、平滑圆角与深浅主题）；2.14 把 zpascal.net 站内社交工具化为“联系人中心”：全页工作区提供消息会话、好友与用户搜索、在线用户、动态推送与投稿、文件互传、好友推送卡片与联系老张。LCL 宿主窗体与独立子窗体继续用 `.lfm` + `.pas` 文本设计源维护。MIT 许可证。**
 
-## 2.13 渲染式界面 + 动态元素 + zpascal.net 社区接入（最新）
+## 2.14 联系人中心：站内消息 / 好友 / 在线用户 / 文件 / 推送卡片（最新）
+
+2.14 在 2.13 渲染主壳基础上，把 zpascal.net 已有站内 IM 与社交接口完整工具化到 Z-Studio：
+
+- **全页联系人工作区**：顶栏“联系人”或侧栏“联系人中心”打开渲染主壳内的全页工作区，左侧五个页签：消息、好友、在线、动态推送、联系老张；顶栏显示登录身份与连接状态，底部状态栏、页签徽标累计未读数与待处理好友请求数；打开应用时自动校验本机保存的网站令牌，15 秒轮询刷新会话。
+- **消息与文件**：消息页显示最近会话列表与消息气泡（含时间、发送方、已读）；支持向好友发送文本、上传文件（二进制上传，单文件 ≤20 MB，中转保存 5 天）与文件卡片下载；支持好友间“推送卡片”（标题、摘要、链接，网页端与桌面端一致显示）。
+- **好友与用户**：好友页支持按用户名或昵称搜索站内用户、发送好友请求、接受或拒绝待处理请求、删除好友、查看好友资料并一键发起会话。
+- **在线用户**：在线页列出站点当前在线用户（含在线人数、站点总在线、好友在线），支持快速发消息或加好友。
+- **动态推送与投稿**：动态推送页显示官方公告与站点动态，登录用户同意推送许可协议后可提交 Demo、工具或文章投稿；投稿进入网站 COO 审核流。
+- **接口清单**：`POST /api/auth/login`、`POST/GET/DELETE /api/auth/tokens`、`GET /api/auth/me`、`GET /api/im/bootstrap`、`GET /api/im/friends`、`POST /api/im/friends/request|respond|remove`、`GET /api/im/online`、`GET /api/im/users/search`、`GET/POST /api/im/messages`、`POST /api/im/read`、`POST/GET /api/im/files`、`POST /api/auth/push-agreement`、`POST /api/zstudio/submissions`、`POST /api/contact`。
+- **本版实测**（2026-12-26）：`pmmake` Release 2/2 构建通过（0 errors）；GUI 冒烟 `docs/smoke214.json` → `ok=true, errors=[]`，版本 2.14.0，仓库 81、Demo 935、模型 120、知识 110、在线预览图索引 1588、项目 35、动态 60、搜索“语音”125 项；已登录态实机截图验证联系人工作区：消息气泡与文件/推送入口、好友请求详情与用户搜索、在线用户、动态推送协议与投稿。安装包 `dist/ZStudio-Setup-2.14.0.exe`，大小 52,474,519 字节，SHA-256 `6b21b8d524f41a4a292a2254055d1127261383b525a2379c075831e91b1edd4c`。
+- **边界**：消息发送、文件上传下载、好友接受/拒绝/删除与推送卡片等写操作沿用网站端已有 `im_smoke.js` 接口测试，桌面端自动验收覆盖登录、令牌恢复、会话读取、好友与请求读取、用户搜索、在线列表、公告与协议状态；为避免污染真实账号与关系，自动验收未点击接受好友请求或发送真实消息。
+
+界面截图：
+
+![Z-Studio 2.14 联系人中心 · 消息与推送消息](docs/screenshots/zstudio_community_messages.png)
+
+![Z-Studio 2.14 联系人中心 · 好友请求与用户搜索](docs/screenshots/zstudio_community_search.png)
+
+## 2.13 渲染式界面 + 动态元素 + zpascal.net 社区接入
 
 2.13 在 2.12 的 MCP / AI 能力之上，重做主界面观感并把网站社区能力带进桌面端：
 

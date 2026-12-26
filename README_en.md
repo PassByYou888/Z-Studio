@@ -1,4 +1,4 @@
-# Z-Studio 2.13
+# Z-Studio 2.14
 
 > **Z-series open-source navigation**: this project is part of the Z-series open-source ecosystem. Project entry [zpascal.net/zstudio.html](https://zpascal.net/zstudio.html) · Capability and download overview [zpascal.net](https://zpascal.net/) · Desktop workbench [Z-Studio](https://zpascal.net/zstudio.html) · GitHub [@PassByYou888](https://github.com/PassByYou888) · Feedback [Issues](https://github.com/PassByYou888/Z-Studio/issues)
 
@@ -7,9 +7,28 @@
 >
 > **Official website (sole main entry):** [https://zpascal.net](https://zpascal.net). The ModelScope `z-studio-lab` page is a secondary showcase shell; every link there opens the official site.
 
-**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository/model download, demo launch, Python dependency preparation, C++ toolchain builds, knowledge lookup, Markdown import, and online site-data sync. Version 2.6 turned Z-Studio into an installed desktop launcher with bundled Git, curl, 7-Zip, Python and pmmake plus Z-AgentHub; 2.8 added the Dependency Download Center; 2.9 moved to paired `.lfm` + `.pas` forms; 2.10 embedded preview images; 2.11 became website-driven; 2.12 added the native MCP server, AI assistant dialog and bundled Z-AgentHub; 2.13 upgrades the main shell to a GDI+ rendered surface with an animated top ticker, pulsing startup loader, breathing status dots, shimmering task progress, card-based list/detail panes, rounded corners and light/dark themes, and connects zpascal.net messages, announcements/feed, submissions and “contact Lao Zhang” through site APIs. MIT license.**
+**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository/model download, demo launch, Python dependency preparation, C++ toolchain builds, knowledge lookup, Markdown import, and online site-data sync. Version 2.6 turned Z-Studio into an installed desktop launcher with bundled Git, curl, 7-Zip, Python and pmmake plus Z-AgentHub; 2.8 added the Dependency Download Center; 2.9 moved to paired `.lfm` + `.pas` forms; 2.10 embedded preview images; 2.11 became website-driven; 2.12 added the native MCP server, AI assistant dialog and bundled Z-AgentHub; 2.13 upgrades the main shell to a GDI+ rendered surface with an animated top ticker, pulsing startup loader, breathing status dots, shimmering task progress, card-based list/detail panes, rounded corners and light/dark themes, and connects zpascal.net messages, announcements/feed, submissions and “contact Lao Zhang” through site APIs; 2.14 turns zpascal.net in-site social features into a full Contact Center workspace with conversations, friends and user search, online users, file transfer, push cards and feed submissions. MIT license.**
 
-## 2.13 Rendered UI + motion + zpascal.net community integration (latest)
+## 2.14 Contact Center: in-site messages / friends / online users / files / push cards (latest)
+
+Version 2.14 builds on the 2.13 rendered shell and exposes the existing zpascal.net IM and social APIs as a full-page desktop workspace:
+
+- **Full-page workspace:** the header “联系人” button or sidebar “联系人中心” entry opens a rendered workspace with five tabs: Messages, Friends, Online, Feed & Push, and Contact Lao Zhang. The header shows the signed-in identity, the footer shows status, tab badges combine unread messages and pending friend requests, a stored site token is validated on startup, and conversations poll every 15 seconds.
+- **Messages and files:** conversation list with message bubbles and timestamps; friends can exchange text, upload files as binary (up to 20 MB, relayed for five days) with downloadable file cards, and send “push cards” (title, summary, link) that render the same way on the website and desktop.
+- **Friends and search:** search zpascal.net users by username or nickname, send friend requests, accept or reject incoming requests, remove friends, inspect profiles and start a chat.
+- **Online users:** lists currently online site users with online totals, site totals and friend-online counts plus quick actions to message or add a friend.
+- **Feed and submissions:** shows official announcements and site activity; signed-in users who accept the push agreement can submit demos, tools or articles into the site's COO review flow.
+- **API endpoints:** `POST /api/auth/login`, `POST/GET/DELETE /api/auth/tokens`, `GET /api/auth/me`, `GET /api/im/bootstrap`, `GET /api/im/friends`, `POST /api/im/friends/request|respond|remove`, `GET /api/im/online`, `GET /api/im/users/search`, `GET/POST /api/im/messages`, `POST /api/im/read`, `POST/GET /api/im/files`, `POST /api/auth/push-agreement`, `POST /api/zstudio/submissions`, `POST /api/contact`.
+- **Verified on 2026-12-26:** Release build 2/2 passed with 0 errors; GUI smoke `docs/smoke214.json` returns `ok=true, errors=[]`, version 2.14.0, with 81 repositories, 935 demos, 120 models, 110 knowledge entries, 1,588 online preview images, 35 projects, 60 updates and 125 search results for “语音”; signed-in screenshots verify the Contact Center messages, friend request detail and user search, online users and feed agreement/submission state. Installer `dist/ZStudio-Setup-2.14.0.exe`, 52,474,519 bytes, SHA-256 `6b21b8d524f41a4a292a2254055d1127261383b525a2379c075831e91b1edd4c`.
+- **Boundaries:** write actions (sending messages, file upload/download, accepting/rejecting/removing friends, push cards) reuse the server-side `im_smoke.js` API coverage. Desktop acceptance covers sign-in, token restore, conversation reads, friends/requests, user search, online list, announcements and agreement state; automated acceptance does not accept real friend requests or send messages to avoid polluting real accounts and relationships.
+
+Screenshots:
+
+![Z-Studio 2.14 Contact Center messages](docs/screenshots/zstudio_community_messages.png)
+
+![Z-Studio 2.14 Contact Center friends and user search](docs/screenshots/zstudio_community_search.png)
+
+## 2.13 Rendered UI + motion + zpascal.net community integration
 
 Version 2.13 builds on 2.12's MCP / AI capabilities with a redesigned main shell and direct access to zpascal.net community features:
 
