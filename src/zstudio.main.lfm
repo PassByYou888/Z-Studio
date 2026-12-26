@@ -3,7 +3,7 @@ object ZStudioMainForm: TZStudioMainForm
   Top = 50
   ClientHeight = 880
   ClientWidth = 1340
-  Caption = 'Z-Studio 2.11 · Z 系本地体验启动器'
+  Caption = 'Z-Studio 2.12 · Z 系本地体验启动器'
   Color = clBtnFace
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
@@ -91,7 +91,7 @@ object ZStudioMainForm: TZStudioMainForm
       Top = 38
       Width = 500
       Height = 20
-      Caption = 'Z 系开源项目本地体验启动器 · 2.11.0 · 网站驱动运行数据 · 在线 Demo 预览图库'
+      Caption = 'Z 系开源项目本地体验启动器 · 2.12.0 · 网站驱动运行数据 · 在线 Demo 预览图库'
       Font.Height = -13
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = []
@@ -540,6 +540,10 @@ object ZStudioMainForm: TZStudioMainForm
   object PopupMainMenu: TPopupMenu
     Left = 140
     Top = 40
+    object MiMenuAI: TMenuItem
+      Caption = 'AI 助手 / MCP 接入…'
+      OnClick = MiAiClick
+    end
     object MiMenuDeps: TMenuItem
       Caption = '依赖库与项目环境中心…'
       OnClick = MiDepsClick

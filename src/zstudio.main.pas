@@ -1,6 +1,6 @@
 unit ZStudio.Main;
 
-{ Z-Studio 2.11 main window — standard LCL controls defined in zstudio.main.lfm.
+{ Z-Studio 2.12 main window — standard LCL controls defined in zstudio.main.lfm.
 
   All visible widgets live in the .lfm form (panels, labels, edits, grid,
   buttons, status bar). The .pas unit contains only event handlers, data
@@ -22,7 +22,8 @@ uses
   StdCtrls, Grids, ComCtrls, Menus, Clipbrd, LazUTF8, LCLType, fpjson,
   ZStudio.Config, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Online,
   ZStudio.Util, ZStudio.Projects, ZStudio.Share, ZStudio.Theme,
-  ZStudio.SettingsForm, ZStudio.ProjectWizard, ZStudio.DepsForm, ZStudio.ImageViewer;
+  ZStudio.SettingsForm, ZStudio.ProjectWizard, ZStudio.DepsForm, ZStudio.ImageViewer,
+  ZStudio.AiForm;
 
 type
   TZStartupSyncThread = class(TThread)
@@ -55,6 +56,7 @@ type
     LblBrandSub: TLabel;
     BtnMainMenu: TButton;
     PopupMainMenu: TPopupMenu;
+    MiMenuAI: TMenuItem;
     MiMenuDeps: TMenuItem;
     MiMenuWizard: TMenuItem;
     MiMenuShare: TMenuItem;
@@ -123,6 +125,7 @@ type
     procedure BtnMainMenuClick(Sender: TObject);
     procedure MiMenuShareClick(Sender: TObject);
     procedure MiMenuSettingsClick(Sender: TObject);
+    procedure MiAiClick(Sender: TObject);
     procedure MiMenuSourceClick(Sender: TObject);
     procedure MiRepoGithubClick(Sender: TObject);
     procedure MiRepoGiteeClick(Sender: TObject);
@@ -170,6 +173,7 @@ type
     FSettingsForm: TZSettingsForm;
     FWizardForm: TZProjectWizardForm;
     FDepsForm: TZDepsForm;
+    FAiForm: TZStudioAiForm;
     FDepsLastTab: Integer;
 
     { integration }
@@ -317,7 +321,7 @@ implementation
 {$R *.lfm}
 
 const
-  ZSTUDIO_UI_VERSION = '2.11.0';
+  ZSTUDIO_UI_VERSION = '2.12.0';
 
 { TZStartupSyncThread }
 
@@ -724,6 +728,8 @@ begin
     FWizardForm.RefreshTheme;
   if FDepsForm <> nil then
     FDepsForm.RefreshTheme;
+  if FAiForm <> nil then
+    FAiForm.RefreshTheme;
   GridResults.Invalidate;
   MemoDetail.Invalidate;
   UpdateButtons;
@@ -990,6 +996,7 @@ begin
   FSettingsForm := nil;
   FWizardForm := nil;
   FDepsForm := nil;
+  FAiForm := nil;
   FLastIntegrationOk := False;
   FLastShareOk := False;
   FLastShareRemote := False;
@@ -3628,6 +3635,15 @@ begin
   Close;
 end;
 
+procedure TZStudioMainForm.MiAiClick(Sender: TObject);
+begin
+  if FAiForm = nil then
+    FAiForm := TZStudioAiForm.Create(Self);
+  FAiForm.RefreshTheme;
+  FAiForm.Show;
+  FAiForm.BringToFront;
+end;
+
 procedure TZStudioMainForm.MiDepsClick(Sender: TObject);
 begin
   OpenDeps(0);
@@ -3783,6 +3799,9 @@ var
   FilesOk, DbOk: Boolean;
   ImgsTmp: TList;
   BestIdx, BestCount, ImgCnt: Integer;
+  AiBmp: Graphics.TBitmap;
+  AiPng: TPortableNetworkGraphic;
+  AiShotPath: string;
 begin
   if FSmokeInTick then
     Exit;
@@ -4011,6 +4030,39 @@ begin
             ShotWindow(FSettingsForm.Handle, 'zstudio_settings.png');
           if FSettingsForm <> nil then
             FSettingsForm.Hide;
+          try
+            MiAiClick(nil);
+          except
+            on E: Exception do
+              SmokeFail('AI assistant form failed: ' + E.Message);
+          end;
+          if FAiForm = nil then
+            SmokeFail('AI assistant form missing')
+          else
+          begin
+            if not FAiForm.Visible then
+              SmokeFail('AI assistant form is not visible');
+            FAiForm.BringToFront;
+            Windows.SetForegroundWindow(FAiForm.Handle);
+            SettleUI(300);
+            if Trim(FSmokeShotDir) <> '' then
+            begin
+              AiShotPath := IncludeTrailingPathDelimiter(FSmokeShotDir) + 'zstudio_ai_mcp.png';
+              AiBmp := FAiForm.GetFormImage;
+              try
+                AiPng := TPortableNetworkGraphic.Create;
+                try
+                  AiPng.Assign(AiBmp);
+                  AiPng.SaveToFile(AiShotPath);
+                finally
+                  AiPng.Free;
+                end;
+              finally
+                AiBmp.Free;
+              end;
+            end;
+            FAiForm.Hide;
+          end;
           SmokeGo(8);
         end;
       8:

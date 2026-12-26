@@ -1,0 +1,139 @@
+object ZStudioAiForm: TZStudioAiForm
+  Left = 140
+  Top = 100
+  BorderStyle = bsDialog
+  Caption = 'AI 助手 · Z-Studio MCP'
+  ClientHeight = 560
+  ClientWidth = 780
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -16
+  Font.Name = 'Microsoft YaHei UI'
+  Font.Style = []
+  Position = poOwnerFormCenter
+  OnCreate = FormCreate
+  TextHeight = 22
+  object PanelHeader: TPanel
+    Left = 0
+    Top = 0
+    Width = 780
+    Height = 64
+    Align = alTop
+    BevelOuter = bvNone
+    TabOrder = 0
+    object LblTitle: TLabel
+      Left = 24
+      Top = 12
+      Width = 420
+      Height = 30
+      Caption = 'AI 助手 · Z-Studio MCP'
+      Font.Height = -23
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object LblSub: TLabel
+      Left = 24
+      Top = 42
+      Width = 700
+      Height = 20
+      Caption = '用自然语言让 AI 帮你搜索、下载、部署和运行 Z 系项目与 Demo'
+      Font.Height = -14
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = []
+      ParentFont = False
+    end
+  end
+  object LblIntro: TLabel
+    Left = 24
+    Top = 76
+    Width = 732
+    Height = 44
+    AutoSize = False
+    Caption = 'Z-Studio 已内置 MCP 服务（18 个工具）。安装包随附 Z-AgentHub：打开后直接输入需求，例如“搜索 TTS Demo 并运行第一个”。也可以复制下方配置，粘贴到任何支持 MCP 的 AI 客户端。'
+    WordWrap = True
+  end
+  object LblStatus: TLabel
+    Left = 24
+    Top = 126
+    Width = 732
+    Height = 24
+    AutoSize = False
+    Caption = '正在检测 Z-AgentHub…'
+    Font.Style = [fsBold]
+    ParentFont = False
+  end
+  object MemoConfig: TMemo
+    Left = 24
+    Top = 158
+    Width = 732
+    Height = 232
+    Font.Charset = DEFAULT_CHARSET
+    Font.Color = clWindowText
+    Font.Height = -15
+    Font.Name = 'Consolas'
+    Font.Style = []
+    ParentFont = False
+    ReadOnly = True
+    ScrollBars = ssBoth
+    TabOrder = 1
+    WordWrap = False
+  end
+  object LblHint: TLabel
+    Left = 24
+    Top = 400
+    Width = 732
+    Height = 52
+    AutoSize = False
+    Caption = '首次使用：打开 Z-AgentHub，在「设置」中配置模型后端（默认 LM Studio：http://127.0.0.1:1234/v1）。也可以复制上方 MCP 配置给其他 AI 客户端。'
+    WordWrap = True
+  end
+  object BtnLaunch: TButton
+    Left = 24
+    Top = 492
+    Width = 176
+    Height = 40
+    Caption = '打开 Z-AgentHub'
+    Default = True
+    TabOrder = 2
+    OnClick = BtnLaunchClick
+  end
+  object BtnCopyConfig: TButton
+    Left = 212
+    Top = 492
+    Width = 150
+    Height = 40
+    Caption = '复制 MCP 配置'
+    TabOrder = 3
+    OnClick = BtnCopyConfigClick
+  end
+  object BtnCopyCmd: TButton
+    Left = 374
+    Top = 492
+    Width = 150
+    Height = 40
+    Caption = '复制 stdio 命令'
+    TabOrder = 4
+    OnClick = BtnCopyCmdClick
+  end
+  object BtnCopyHttp: TButton
+    Left = 536
+    Top = 492
+    Width = 138
+    Height = 40
+    Caption = '复制 HTTP 端点'
+    TabOrder = 5
+    OnClick = BtnCopyHttpClick
+  end
+  object BtnClose: TButton
+    Left = 686
+    Top = 492
+    Width = 70
+    Height = 40
+    Cancel = True
+    Caption = '关闭'
+    TabOrder = 6
+    OnClick = BtnCloseClick
+  end
+end
