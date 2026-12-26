@@ -10,7 +10,7 @@ unit ZStudio.Cli;
 interface
 
 const
-  ZSTUDIO_VERSION = '2.11.0';
+  ZSTUDIO_VERSION = '2.12.0';
   ZSTUDIO_BUILD = '2026-12-26';
 
 var
@@ -28,7 +28,7 @@ uses
   SysUtils, Classes, FileUtil,
   fpjson,
   ZStudio.Config, ZStudio.Util, ZStudio.Db, ZStudio.Store, ZStudio.Engine, ZStudio.Env, ZStudio.Online,
-  ZStudio.Projects;
+  ZStudio.Projects, ZStudio.Mcp;
 
 var
   CliProductName: string = 'Z-Studio';
@@ -50,11 +50,14 @@ begin
   WriteLn('  ' + CliProgName + ' --check-env [--out=FILE]     检查 Python / C++ / ModelScope 工具链（JSON）');
   WriteLn('  ' + CliProgName + ' --prepare-env [--target=REPO_OR_DIR] [--out=FILE]');
   WriteLn('                                           准备模型下载环境；指定目录或仓库时同时准备 Python 环境并构建');
-  WriteLn('  ' + CliProgName + ' --probe-pip [--pip-mirror=auto|KEY|URL] [--out=FILE]');
-  WriteLn('  ' + CliProgName + ' --deps [--out=FILE]');
-  WriteLn('  ' + CliProgName + ' --download-dep <id> [--dest=DIR] [--source=auto|zpascal|github|gitee] [--out=FILE]');
-  WriteLn('  ' + CliProgName + ' --download-url <URL[|URL2...]> [--dest=DIR] [--out=FILE]');
   WriteLn('  ' + CliProgName + ' --project-env <DIR> [--python-version=3.12] [--torch-variant=auto|cpu|cu121|cu124] [--with-torch] [--out=FILE]');
+  WriteLn('                                           为本地项目创建独立 Python .venv、写入 .zstudio/env.json 与 run-project 脚本');
+  WriteLn('  ' + CliProgName + ' --deps [--out=FILE]          列出依赖库中心可下载资产（JSON）');
+  WriteLn('  ' + CliProgName + ' --download-dep <id> [--dest=DIR] [--source=auto|zpascal|github|gitee] [--out=FILE]');
+  WriteLn('                                           下载依赖库中心的依赖资产（三渠道自动回退）');
+  WriteLn('  ' + CliProgName + ' --download-url <URL[|URL2...]> [--dest=DIR] [--out=FILE]');
+  WriteLn('                                           从任意直链下载文件（自动展开三源回退）');
+  WriteLn('  ' + CliProgName + ' --probe-pip [--pip-mirror=auto|KEY|URL] [--out=FILE]');
   WriteLn('                                           实测国内 PyPI 镜像速度并给出 pip 自动安装优先顺序（JSON）');
   WriteLn('  ' + CliProgName + ' --list [--kind=K] [--category=C] [--limit=N] [--out=FILE]');
   WriteLn('                                           列出数据库条目（JSON）');
@@ -62,8 +65,10 @@ begin
   WriteLn('                                           全文搜索（多词 AND）');
   WriteLn('  ' + CliProgName + ' --launch <demo-id> [--out=FILE]');
   WriteLn('                                           启动本机已有 Demo');
-  WriteLn('  ' + CliProgName + ' --download-repo <repo-id> [--force] [--out=FILE]');
-  WriteLn('                                           下载 / 更新开源仓库');
+  WriteLn('  ' + CliProgName + ' --run-demo <demo-id> [--no-build] [--force] [--source=auto|github|gitee] [--out=FILE]');
+  WriteLn('                                           一键运行指定 Demo：自动下载仓库、配套模型、准备环境、构建并启动');
+  WriteLn('  ' + CliProgName + ' --download-repo <repo-id> [--no-build] [--force] [--out=FILE]');
+  WriteLn('                                           下载 / 更新开源仓库（默认构建）');
   WriteLn('  ' + CliProgName + ' --run-repo <repo-id> [--no-build] [--force] [--out=FILE]');
   WriteLn('                                           下载仓库并构建 / 运行代表 Demo');
   WriteLn('  ' + CliProgName + ' --download-model <owner/name> [--include=PATTERN] [--out=FILE]');
@@ -78,6 +83,12 @@ begin
   WriteLn('                                           用 PascalMake 一键把本地仓库接入 Pascal 工程并生成 .lpi/.dproj');
   WriteLn('  ' + CliProgName + ' --smoke [--shot-dir=DIR] [--out=FILE]');
   WriteLn('                                           桌面版 GUI 自动冒烟（统计、搜索、详情、模型、知识、截图）');
+  WriteLn('');
+  WriteLn('MCP / AI integration:');
+  WriteLn('  ' + CliProgName + ' --mcp');
+  WriteLn('                                           MCP stdio 服务（JSON-RPC 2.0 换行分隔），供 Z-AgentHub / Claude / Cursor / LM Studio 等 AI 客户端调用');
+  WriteLn('  ' + CliProgName + ' --mcp-http [--mcp-port=18765] [--mcp-host=127.0.0.1] [--mcp-token=TOKEN]');
+  WriteLn('                                           MCP Streamable HTTP 服务：POST /mcp，GET /healthz');
   WriteLn('');
   WriteLn('Common options:');
   WriteLn('  --db=<file>           本机数据库路径（默认 %LOCALAPPDATA%\ZStudio\zstudio.db）');
@@ -317,6 +328,16 @@ begin
       GOptions.RepoName := NextValue
     else if Arg = '--smoke' then
       SetMode(zmSmoke)
+    else if Arg = '--mcp' then
+      SetMode(zmMcp)
+    else if Arg = '--mcp-http' then
+      SetMode(zmMcpHttp)
+    else if Arg = '--mcp-port' then
+      GOptions.McpPort := StrToIntDef(NextValue, 18765)
+    else if Arg = '--mcp-host' then
+      GOptions.McpHost := NextValue
+    else if Arg = '--mcp-token' then
+      GOptions.McpToken := NextValue
     else if Arg = '--sync-site' then
       SetMode(zmSyncSite)
     else if Arg = '--site-base' then
@@ -348,6 +369,17 @@ begin
       if (Value = '') or (Copy(Value, 1, 2) = '--') then
       begin
         ParseErrorText := '--launch requires a demo id';
+        Exit(False);
+      end;
+      GOptions.Target := Value;
+    end
+    else if Arg = '--run-demo' then
+    begin
+      SetMode(zmRunDemo);
+      Value := NextValue;
+      if (Value = '') or (Copy(Value, 1, 2) = '--') then
+      begin
+        ParseErrorText := '--run-demo requires a demo id';
         Exit(False);
       end;
       GOptions.Target := Value;
@@ -538,6 +570,17 @@ begin
           SetMode(zmLaunch);
           GOptions.Target := Value;
         end
+        else if Key = '--run-demo' then
+        begin
+          SetMode(zmRunDemo);
+          GOptions.Target := Value;
+        end
+        else if Key = '--mcp-port' then
+          GOptions.McpPort := StrToIntDef(Value, 18765)
+        else if Key = '--mcp-host' then
+          GOptions.McpHost := Value
+        else if Key = '--mcp-token' then
+          GOptions.McpToken := Value
         else if Key = '--download-repo' then
         begin
           SetMode(zmDownloadRepo);
@@ -1057,6 +1100,76 @@ begin
         Result := 1;
     finally
       It.Free;
+    end;
+  finally
+    Store.Free;
+  end;
+end;
+
+function RunRunDemo: Integer;
+var
+  Store: TZStudioStore;
+  Paths: TZStudioPaths;
+  Demo: TSearchItem;
+  LogFile, ModelId: string;
+  LaunchOk: Boolean;
+  Outcome: TJobOutcome;
+  Obj: TJSONObject;
+begin
+  Result := 1;
+  if not OpenStore(Store, 'run-demo') then
+    Exit;
+  try
+    Demo := Store.GetItem('demo', GOptions.Target);
+    if Demo = nil then
+    begin
+      EmitError('run-demo', 'unknown_demo', 'demo not found in database: ' + GOptions.Target, GOptions.OutFile);
+      Exit(2);
+    end;
+    try
+      Paths := ResolvePaths(GOptions);
+      LogFile := NewLogFile('run-demo', Demo.Id);
+      AppendLog(LogFile, '=== Z-Studio run-demo ' + Demo.Id + ' (repo ' + Demo.RepoId + ') ===');
+      ModelId := '';
+      if Demo.RequiresLocalService or (Pos('模型', Demo.Dependencies) > 0) then
+        ModelId := Store.RecommendedModelForRepo(Demo.RepoId);
+      LaunchOk := EnsureDemoAndLaunch(Demo.Id, Demo.RepoId, Demo.Url, Demo.GiteeUrl,
+        Demo.ExeRel, Demo.ExeName, ModelId, Paths, GOptions.AllowBuild, LogFile, Outcome);
+      Obj := TJSONObject.Create;
+      try
+        Obj.Add('ok', LaunchOk);
+        Obj.Add('command', 'run-demo');
+        Obj.Add('demo_id', StrToU8(Demo.Id));
+        Obj.Add('demo_title', StrToU8(Demo.Title));
+        Obj.Add('repo_id', StrToU8(Demo.RepoId));
+        Obj.Add('requires_local_service', Demo.RequiresLocalService);
+        Obj.Add('recommended_model', StrToU8(ModelId));
+        Obj.Add('log_file', StrToU8(LogFile));
+        Obj.Add('log_tail', StrToU8(Copy(LastNonEmptyLine(LogFile), 1, 600)));
+        if LaunchOk then
+        begin
+          Obj.Add('launch_success', True);
+          Obj.Add('launch_message', StrToU8(Outcome.Message));
+          Obj.Add('launch_path', StrToU8(Outcome.Path));
+          if Outcome.Path <> '' then
+            Store.SetLocalState('demo', Demo.Id, 'launched', Outcome.Path, Outcome.Message);
+        end
+        else
+        begin
+          Obj.Add('launch_success', False);
+          Obj.Add('error', 'demo_run_failed');
+          Obj.Add('message', StrToU8(Outcome.Message));
+          if Outcome.Path <> '' then
+            Obj.Add('launch_path', StrToU8(Outcome.Path));
+        end;
+        EmitJson(Obj, GOptions.OutFile);
+      finally
+        Obj.Free;
+      end;
+      if LaunchOk then
+        Result := 0;
+    finally
+      Demo.Free;
     end;
   finally
     Store.Free;
@@ -1877,6 +1990,8 @@ begin
       Result := RunQuery('search');
     zmLaunch:
       Result := RunLaunch;
+    zmRunDemo:
+      Result := RunRunDemo;
     zmDownloadRepo:
       Result := RunRepo('download-repo', False);
     zmRunRepo:
@@ -1899,6 +2014,10 @@ begin
       Result := RunDownloadUrl;
     zmProjectEnv:
       Result := RunProjectEnv;
+    zmMcp:
+      Result := RunMcpServer(False, GOptions.McpHost, GOptions.McpPort, GOptions.McpToken);
+    zmMcpHttp:
+      Result := RunMcpServer(True, GOptions.McpHost, GOptions.McpPort, GOptions.McpToken);
   else
     begin
       EmitError('cli', 'unsupported_mode',

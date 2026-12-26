@@ -79,6 +79,9 @@
             <Item>
                 <PackageName Value="LazUtils"/>
             </Item>
+            <Item>
+                <PackageName Value="FCL"/>
+            </Item>
         </RequiredPackages>
         <Units>
             <Unit>
@@ -115,6 +118,10 @@
             </Unit>
             <Unit>
                 <Filename Value="zstudio.projects.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
+                <Filename Value="zstudio.mcp.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>

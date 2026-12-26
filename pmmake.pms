@@ -18,6 +18,8 @@ end
 
 project ZStudio begin
   kind   = lcl;
+  apptype = gui;
+  requires = 'FCL';
   source = 'src\zstudio.lpr';
   unit   = 'src\zstudio.util.pas',
            'src\zstudio.db.pas',
@@ -28,19 +30,21 @@ project ZStudio begin
            'src\zstudio.online.pas',
            'src\zstudio.share.pas',
            'src\zstudio.projects.pas',
+           'src\zstudio.mcp.pas',
            'src\zstudio.cli.pas',
            'src\zstudio.theme.pas',
            'src\zstudio.settingsform.pas',
            'src\zstudio.projectwizard.pas',
            'src\zstudio.depsform.pas',
            'src\zstudio.imageviewer.pas',
+           'src\zstudio.aiform.pas',
            'src\zstudio.main.pas';
 end
 
 project ZStudioCli begin
   kind    = console;
   apptype = console;
-  requires = 'LazUtils';
+  requires = 'LazUtils', 'FCL';
   source  = 'src\zstudio-cli.lpr';
   output  = 'bin';
   intdir  = 'Temp\dcu\ZStudioCli';
@@ -52,5 +56,6 @@ project ZStudioCli begin
             'src\zstudio.engine.pas',
             'src\zstudio.online.pas',
             'src\zstudio.projects.pas',
+            'src\zstudio.mcp.pas',
             'src\zstudio.cli.pas';
 end

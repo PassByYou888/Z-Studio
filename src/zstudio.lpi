@@ -79,6 +79,9 @@
             <Item>
                 <PackageName Value="LCL"/>
             </Item>
+            <Item>
+                <PackageName Value="FCL"/>
+            </Item>
         </RequiredPackages>
         <Units>
             <Unit>
@@ -122,6 +125,10 @@
                 <IsPartOfProject Value="True"/>
             </Unit>
             <Unit>
+                <Filename Value="zstudio.mcp.pas"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
                 <Filename Value="zstudio.cli.pas"/>
                 <IsPartOfProject Value="True"/>
             </Unit>
@@ -153,6 +160,13 @@
             <Unit>
                 <Filename Value="zstudio.imageviewer.pas"/>
                 <ComponentName Value="ZImageViewerForm"/>
+                <HasResources Value="True"/>
+                <ResourceBaseClass Value="Form"/>
+                <IsPartOfProject Value="True"/>
+            </Unit>
+            <Unit>
+                <Filename Value="zstudio.aiform.pas"/>
+                <ComponentName Value="ZStudioAiForm"/>
                 <HasResources Value="True"/>
                 <ResourceBaseClass Value="Form"/>
                 <IsPartOfProject Value="True"/>

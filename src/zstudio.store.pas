@@ -227,7 +227,7 @@ begin
   { 2.10 legacy: search_index url backfill for old seed databases was removed
     in 2.11 — search_index is rebuilt with urls by ReplaceRuntimeBundle. }
   FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''6'')');
-  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.11.0'')');
+  FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.12.0'')');
   { 2.11: the catalog columns repos/demos/models/knowledge/search_index are
     filled by ReplaceRuntimeBundle from the website bootstrap payload. Make
     sure every table exists on a brand-new empty database. }
@@ -2005,7 +2005,7 @@ begin
         FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''image_count'',''' + IntToStr(Counts.Images) + ''')');
         FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''demo_image_rows'',''' + IntToStr(Counts.DemoImages) + ''')');
         FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''schema_version'',''6'')');
-        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.11.0'')');
+        FDb.Exec('INSERT OR REPLACE INTO meta(key,value) VALUES(''app_version'',''2.12.0'')');
         Q := FDb.Query('SELECT COUNT(DISTINCT demo_id) FROM remote_demo_images');
         try
           if Q.Step then

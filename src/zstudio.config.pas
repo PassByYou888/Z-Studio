@@ -29,9 +29,9 @@ const
      'https://pypi.org/simple/');
 
 type
-  TZStudioMode = (zmGui, zmCheck, zmCheckEnv, zmPrepareEnv, zmProbePip, zmList, zmSearch, zmLaunch, zmRunRepo,
-    zmDownloadRepo, zmDownloadModel, zmDownloadBundle, zmImportKb, zmSmoke, zmSyncSite, zmIntegrateProject,
-    zmDeps, zmDownloadDep, zmDownloadUrl, zmProjectEnv);
+  TZStudioMode = (zmGui, zmCheck, zmCheckEnv, zmPrepareEnv, zmProbePip, zmList, zmSearch, zmLaunch, zmRunDemo,
+    zmRunRepo, zmDownloadRepo, zmDownloadModel, zmDownloadBundle, zmImportKb, zmSmoke, zmSyncSite, zmIntegrateProject,
+    zmDeps, zmDownloadDep, zmDownloadUrl, zmProjectEnv, zmMcp, zmMcpHttp);
 
   TZStudioOptions = record
     Mode: TZStudioMode;
@@ -62,6 +62,9 @@ type
     PythonVersion: string;
     TorchVariant: string;
     Url: string;
+    McpHost: string;
+    McpToken: string;
+    McpPort: Integer;
     Limit: Integer;
     AllowBuild: Boolean;
     Force: Boolean;
@@ -146,6 +149,8 @@ begin
   Options.AllowBuild := True;
   Options.Source := '';
   Options.PipMirror := '';
+  Options.McpHost := '127.0.0.1';
+  Options.McpPort := 18765;
 end;
 
 function LocalAppDir: string;

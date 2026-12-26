@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-EXPECTED_VERSION = "2.11.0"
+EXPECTED_VERSION = "2.12.0"
 
 
 def fail(message: str) -> None:
@@ -82,7 +82,7 @@ def check_project_files(root: Path) -> None:
         "project ZStudioCli begin",
         "kind    = console;",
         "apptype = console;",
-        "requires = 'LazUtils';",
+        "requires = 'LazUtils'",
         "source  = 'src\\zstudio-cli.lpr';",
     ):
         if needle not in pms:
@@ -171,12 +171,17 @@ def main() -> int:
         "--download-dep",
         "--download-url",
         "--project-env",
+        "--run-demo",
+        "--mcp",
+        "--mcp-http",
+        "--version",
+        "--help",
     ):
         if switch not in stdout:
             fail(f"--help missing {switch}")
     if "zstudio-cli.exe" not in stdout:
         fail("--help does not identify zstudio-cli.exe")
-    print("OK  --help lists all 18 command switches")
+    print("OK  --help lists all main commands and MCP switches")
 
     # Argument errors and GUI-only modes must return JSON with exit 2.
     for label, cmd_args, expected_error in (
