@@ -26,7 +26,7 @@ implementation
 
 {$IFDEF MSWINDOWS}
 uses
-  SysUtils, Windows;
+  Classes, SysUtils, Windows;
 
 type
   THINTERNET = Pointer;
@@ -231,6 +231,29 @@ begin
   end;
 end;
 
+function HasHeaderLine(const Headers, HeaderName: string): Boolean;
+var
+  Lines: TStringList;
+  I: Integer;
+begin
+  Result := False;
+  if Trim(Headers) = '' then
+    Exit;
+  Lines := TStringList.Create;
+  try
+    Lines.Text := Headers;
+    for I := 0 to Lines.Count - 1 do
+      if LowerCase(Trim(Copy(Lines[I], 1, Length(HeaderName) + 1))) =
+         LowerCase(HeaderName + ':') then
+      begin
+        Result := True;
+        Break;
+      end;
+  finally
+    Lines.Free;
+  end;
+end;
+
 function ZHttpRequest(const Method, Url, Body, Headers: string;
   TimeoutMs: Integer): TZHttpResult;
 var
@@ -268,7 +291,7 @@ begin
   Conn := nil;
   Req := nil;
   try
-    WAgent := WideFromUtf8('Z-Studio/2.13 (+https://zpascal.net)');
+    WAgent := WideFromUtf8('Z-Studio/2.14 (+https://zpascal.net)');
     Session := GWOpen(PWideChar(WAgent), 0, nil, nil, 0);
     if Session = nil then
     begin
@@ -296,7 +319,7 @@ begin
       Exit;
     end;
     HdrAll := 'Accept: application/json'#13#10 + 'Accept-Language: zh-CN,zh;q=0.9'#13#10;
-    if Body <> '' then
+    if (Body <> '') and (not HasHeaderLine(Headers, 'Content-Type')) then
       HdrAll := HdrAll + 'Content-Type: application/json; charset=utf-8'#13#10;
     if Trim(Headers) <> '' then
       HdrAll := HdrAll + Headers + #13#10;
