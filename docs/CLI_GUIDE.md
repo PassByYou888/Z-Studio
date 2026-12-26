@@ -1,6 +1,8 @@
 # Z-Studio CLI 命令体系（zstudio-cli）
 
-> 版本：2.12.0（构建日期 2026-12-26）
+> 版本：2.13.0（构建日期 2026-12-26）
+>
+> 2.13 未新增命令行开关：GUI 主界面升级为渲染主壳并接入 zpascal.net 社区中心，CLI 继续共享同一套核心与 MCP 服务，版本号与安装包同步 2.13.0。
 >
 > 2.12 新增原生 MCP 服务（`--mcp` stdio、`--mcp-http` Streamable HTTP，18 个 `zstudio_*` 工具与 3 个资源）和 `--run-demo`；安装包随装 Z-AgentHub 并预配置指向本 CLI 的 MCP 连接，详见第 5.5 节。
 > 2.11 起 CLI 不再依赖种子数据库：每个需要目录的命令先同步网站 bootstrap（`--offline` 用缓存），`--check` 的 `data_source` 说明本次来源，`curated_image_count` 表示在线截图索引条数。
@@ -335,7 +337,7 @@ bin/zstudio-cli.exe --integrate-project "<RepoDirOrId>" --project-name "MyApp" -
 
 ### 5.5 MCP 服务（2.12）
 
-Z-Studio 自带原生 MCP 服务（源码 `src/zstudio.mcp.pas`），与 CLI/GUI 共享同一套核心，协议版本 `2025-06-18`，serverInfo `z-studio` / `Z-Studio` / `2.12.0`。
+Z-Studio 自带原生 MCP 服务（源码 `src/zstudio.mcp.pas`），与 CLI/GUI 共享同一套核心，协议版本 `2025-06-18`，serverInfo `z-studio` / `Z-Studio` / `2.13.0`。
 
 - stdio：`zstudio-cli.exe --mcp`（或 `ZStudio.exe --mcp`），适合 Z-AgentHub 等本机 AI 客户端。
 - Streamable HTTP：`zstudio-cli.exe --mcp-http --mcp-host=127.0.0.1 --mcp-port=18765 [--mcp-token=<token>]`，`POST /mcp` 处理 JSON-RPC，`GET /healthz` 返回健康信息；配置 `--mcp-token` 后请求需带 `Authorization: Bearer <token>`。
@@ -354,7 +356,7 @@ Z-Studio 自带原生 MCP 服务（源码 `src/zstudio.mcp.pas`），与 CLI/GUI
 }
 ```
 
-- 安装包集成：`ZStudio-Setup-2.12.0.exe` 在 `{app}\agenthub\` 内嵌 Z-AgentHub，并自动生成 `z_agenthub.json`，其中 `sources.mcp_servers[0]` 指向本目录 `zstudio-cli.exe --mcp`；GUI `菜单 ▾ → AI 助手 / MCP 接入…` 可查看就绪状态与一键复制配置。
+- 安装包集成：`ZStudio-Setup-2.13.0.exe` 在 `{app}\agenthub\` 内嵌 Z-AgentHub，并自动生成 `z_agenthub.json`，其中 `sources.mcp_servers[0]` 指向本目录 `zstudio-cli.exe --mcp`；GUI `菜单 ▾ → AI 助手 / MCP 接入…` 可查看就绪状态与一键复制配置。
 
 ## 6. 典型脚本用法
 

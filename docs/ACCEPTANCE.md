@@ -1,3 +1,16 @@
+# Z-Studio 2.13 验收记录
+
+## 2.13 渲染式界面、动态元素与社区中心验收（2026-12-26）
+
+- 构建：`pmmake pmmake.pms --build --mode=Release --quiet` → GUI + CLI 2/2 通过，0 warnings、0 failures；`zstudio-cli.exe --version` 返回 `Z-Studio CLI 2.13.0 (2026-12-26)`。
+- GUI 冒烟：`docs/smoke213.json` → `ok=true, errors=[]`, `version=2.13.0`, `ui_toolkit=LCL .lfm host + GDI+ rendered shell`, `community_center_ok=true`；仓库 81、Demo 935、模型 120、知识 110、在线预览图索引 1588、项目 35、动态 60、默认可见 300、搜索“语音”125 项；23 张实机截图归档至 `docs/screenshots/`（启动同步遮罩、主界面、Demo 图墙、模型、知识、项目、动态、搜索、仓库、深色、设置、向导、接入结果、依赖库三页、AI / MCP、图片查看器、任务 dock、社区中心登录 / 动态推送 / 联系老张）。
+- 渲染主壳：`src/zstudio.render.pas` 增加多图 LRU 缓存、cover 裁剪、圆弧、描边、文本测量与渐变圆角；`src/zstudio.shellui.pas` 绘制顶栏动态 ticker、侧栏导航、列表卡、详情卡（3 列最多 6 图）、任务 dock、状态栏、toast、启动脉冲遮罩与社区中心模态；`TimerAnim` 70 ms 驱动呼吸圆点、进度流光、hover 与加载旋转。修复启动同步完成后不刷新（`FinishStartupSync` 末尾补 `ShellRepaint`）以及搜索过滤、选中切换后不重绘的问题；键值块全角冒号按 UTF-8 边界解析、换行按字符边界处理、按钮与提示文字按实际宽度预留。
+- 交互验证：真实 GUI 启动后用窗口消息点击顶栏“社区”与侧栏“模型资源”，截图确认界面正确切换；冒烟覆盖主界面、分类切换、搜索、详情、深色主题、任务 dock、依赖库、设置、向导、AI / MCP、图片查看器与社区中心三页。
+- 社区 API：新增 `zstudio.siteclient.pas`（WinHTTP 通用请求）与 `zstudio.community.pas`（账号 / 令牌 / IM / 公告 / 动态 / 投稿 / 联系老张）。实测公共 `GET /api/site/announcements.json` 与 `GET /api/site/live.json` 返回并渲染到社区动态推送页；登录、站内消息收发、投稿与联系老张表单已完成界面与请求实现，自动化验收未使用真实账号发送消息或真实测试留言，令牌文件位于 `%LOCALAPPDATA%\ZStudio\community-token.txt`。
+- 安装包：`dist/ZStudio-Setup-2.13.0.exe`，**50,287,557 字节**，SHA-256 `5c3ddd8c7b43109258a2fc9f3d4ef1f6e07c16b8a578b2baa40bc449d9abfeb4`；静默安装到隔离空目录退出码 0，目录含 `ZStudio.exe`、`zstudio-cli.exe`、`agenthub/`、`tools/`、`assets/`、README/llms 与卸载器；安装版 `zstudio-cli.exe --version` 为 2.13.0，`--check` 返回 `ok=true, data_source=network, repo_count=81, demo_count=935, image_count=1588`，五项内嵌工具（git / curl / 7zip / python / pmmake）齐全，`agenthub/z_agenthub.json` 自动生成；安装版 `ZStudio.exe --smoke` 通过，23 张截图与 `ok=true, errors=[], community_center_ok=true`。
+- 下载规则：`data/runtime_rules.json` 中 Z-Studio 下载包更新为 `v2.13.0 / ZStudio-Setup-2.13.0.exe`，并推送至网站 `/api/zstudio/bootstrap.json`，客户端详情页可显示三渠道一键下载入口。
+- 边界：公共公告 / 动态 feed 已公网实测；登录后的站内消息读写、投稿与联系老张留言需要用户本人 zpascal.net 账号，自动验收未发送真实留言；Shell 与隐藏 LCL 输入控件并存，Tab 焦点顺序尚未专项验收；安装版冒烟曾出现一次 `zstudio_task.png` 截图时序抖动，重跑全部通过，后续可给截图增加重试。
+
 # Z-Studio 2.12 验收记录
 
 ## 2.12 MCP + Z-AgentHub + AI 助手验收（2026-12-26）

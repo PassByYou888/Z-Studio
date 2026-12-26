@@ -1,6 +1,20 @@
-# Z-Studio 2.12 使用说明
+# Z-Studio 2.13 使用说明
 
-## 2.12 MCP / AI 助手 / Z-AgentHub
+## 2.13 渲染式主界面与社区中心
+
+- **主界面**：启动后先看到居中脉冲加载遮罩，后台同步完成自动进入主壳；顶栏中间动态 ticker 滚动显示站点公告与最新提交，右上角依次是“社区”按钮、刷新、深浅色切换与来源切换，“菜单 ▾”仍提供依赖库、项目接入、AI 助手 / MCP、一键传播、设置等入口。
+- **导航**：左侧栏分为“资料库”（全部资料、Demo 演示、开源仓库、模型资源、知识文档、站点项目、更新动态，带数量）与“工作台”（依赖库中心、项目接入、AI / MCP 助手、社区中心、设置）；底部卡片显示当前下载源 GitHub / Gitee 与 zpascal.net 在线状态。右侧搜索框支持实时过滤当前分类，双击结果或点击主按钮执行对应动作。
+- **详情与预览图**：点击任意条目后右侧显示类型胶囊、就绪徽章、标题、文件短名、最多 6 张项目预览图（3 列排布，自动裁切铺满）与键值信息块；底部主动作按条目类型变化（一键运行 / 下载仓库 / 项目+模型 / 打开链接等），次动作为仅下载仓库、打开仓库或复制链接。
+- **社区中心**：点击顶栏“社区”或侧栏“社区中心”打开模态，含三个页签：
+  - **消息**：未登录时显示登录卡片，可选“账号密码”或“应用令牌”；登录后创建并保存本机专用访问令牌（`%LOCALAPPDATA%\ZStudio\community-token.txt`），登录后可查看站内会话、消息列表、刷新、标记已读与发送消息。
+  - **动态推送**：无需登录即可查看 zpascal.net 官方公告与站点动态，点击“查看 ↗”打开原文；登录且网站账号为 verified 身份后可填写标题与正文提交 Demo / 工具 / 文章投稿。
+  - **联系老张**：无需登录，填写称呼、邮箱（选填）、主题与内容后提交留言；公开留言接口按 IP 限流（每小时约 12 次），返回结果显示在底部 toast。
+- **动态与主题**：顶栏 ticker、在线圆点、就绪徽章、任务进度条与启动加载均有轻量动效；右上角主题按钮在浅色 / 深色间切换并写入 `settings.ini [ui] theme`。
+- **键盘与输入**：搜索、登录、消息、投稿与留言输入框在获得焦点时显示在渲染壳对应位置；按 `Esc` 关闭社区中心或弹窗，任务执行时底部 dock 显示进度条与取消按钮。
+- **边界**：社区登录 / 站内消息 / 投稿 / 留言依赖真实 zpascal.net 账号与网络；公共公告与动态接口无需登录即可读取。自动验收未发送真实测试留言，也未使用真实账号做消息往返测试。
+- **安装包**：`dist/ZStudio-Setup-2.13.0.exe`（50,287,557 字节，SHA-256 `5c3ddd8c7b43109258a2fc9f3d4ef1f6e07c16b8a578b2baa40bc449d9abfeb4`），安装后含 `ZStudio.exe`、`zstudio-cli.exe`、`agenthub/`、`tools/`、`assets/` 与文档；首次安装自动生成 `agenthub/z_agenthub.json`（已有配置不覆盖）。
+
+## 2.12 MCP / AI 助手 / Z-AgentHub（历史）
 
 - **AI 操作入口**：启动 Z-Studio → 右上角 `菜单 ▾` 顶部点 `AI 助手 / MCP 接入…`，在弹窗里查看 Z-AgentHub 是否就绪，点“打开 Z-AgentHub”启动（安装包已随装）；弹窗还可一键复制 stdio 命令、通用 `mcpServers` JSON 与 HTTP 端点，供其他 MCP 客户端接入。
 - **自然语言操作**：在 Z-AgentHub 里直接说需求，例如「搜索语音相关 Demo 并运行」「下载 Z-Opus 并准备 Python 环境」「把 zExpression 接入我的工程」。Z-AgentHub 通过 `agenthub/z_agenthub.json` 预置的 `zstudio` MCP 连接（`{app}\zstudio-cli.exe --mcp`）自动调用 18 个 `zstudio_*` 工具完成搜索、下载、环境准备、构建、运行与工程接入；工具语义与 GUI 按钮/CLI 命令一致。
@@ -26,7 +40,7 @@ Z-Studio 是数据库驱动的 Z 系本地体验启动器，Windows 桌面，使
 Demo、仓库与站点项目详情页在命中已配置下载包时，会在正文顶部显示三枚“一键下载”按钮，点击即由默认浏览器打开对应直链开始下载。当前 `Z_DOWNLOAD_PACKAGES` 登记了两个已三处核验的包：
 
 - Z-Chart 快速包：`https://zpascal.net/download/zchart-quickstart-win64-v1.0.0.zip`、`https://github.com/PassByYou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`、`https://gitee.com/passbyyou888/Z-Chart/releases/download/v1.0.0/zchart-quickstart-win64-v1.0.0.zip`（11,672,201 字节，含 285 十一宫格）。
-- Z-Studio 安装器 2.11.0：`https://zpascal.net/download/ZStudio-Setup-2.11.0.exe`、`https://github.com/PassByYou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`、`https://gitee.com/passbyyou888/Z-Studio/releases/download/v2.11.0/ZStudio-Setup-2.11.0.exe`（48,199,861 字节，SHA256 `ad12c56d091ecacc3910d3ffd163c28a35848f5428d36532abdf0add4fd3a273`）。
+- Z-Studio 安装器 2.13.0：`https://zpascal.net/download/ZStudio-Setup-2.13.0.exe`、`https://github.com/PassByYou888/Z-Studio/releases/download/v2.13.0/ZStudio-Setup-2.13.0.exe`、`https://gitee.com/passbyyou888/Z-Studio/releases/download/v2.13.0/ZStudio-Setup-2.13.0.exe`（50,287,557 字节，SHA256 `5c3ddd8c7b43109258a2fc9f3d4ef1f6e07c16b8a578b2baa40bc449d9abfeb4`）。
 
 规范要求：所有面向用户的二进制/SDK 直接下载入口必须同时给出三套一键直链；Gitee 不可用时至少保留 zpascal.net + GitHub 两套。新包须先把同一文件上传三处并核验大小/哈希一致，再在 `src/zstudio.online.pas` 的 `Z_DOWNLOAD_PACKAGES` 中登记；其他 Demo 仍可点“一键运行”自动下载仓库并定位/构建。`tools/audit_downloads.py` 可把全量仓库的源码/二进制 Release 缺口写入知识库的《Z系软件Release与下载渠道台账》。全仓库 Release 硬规范：除 Python 仓库外，所有公开仓库都必须有自己的 Release 并附带 demo/工具/依赖/SDK 分发包；仓库没有现成可执行物时，运行 `python tools/publish_release_bundles.py --out-dir <本地输出目录> --publish`（可先用 `--build-only` 检查、`--reuse-built` 复用已生成 zip）生成并上传 `<slug>-sdk-<tag>.zip`。Python 仓库豁免，依赖由 Z-Studio 走国内 PyPI 镜像自动安装。
 
@@ -61,7 +75,7 @@ python tools/build_db.py --seed-dir data/seed --out data/zstudio.db
 
 ## 安装版（2.9）
 
-普通用户直接运行官方安装包 `ZStudio-Setup-2.10.0.exe`：
+普通用户直接运行官方安装包 `ZStudio-Setup-2.13.0.exe`：
 
 1. 双击安装包，按向导完成安装（默认安装到当前用户目录，不需要管理员权限；可选是否创建桌面快捷方式）。
 2. 安装向导完成后可勾选“立即启动 Z-Studio”，或从开始菜单 / 桌面快捷方式启动。

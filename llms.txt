@@ -1,6 +1,6 @@
-# Z-Studio 2.12
+# Z-Studio 2.13
 
-> 网站数据驱动的 Z 系本地体验启动器：Windows 桌面、Lazarus + FPC（LCL）、启动时从 zpascal.net 下载运行数据并解析进本机 SQLite Schema 6、预览图在线访问、浅色为默认、深色可切换的原生 LCL 控件界面（.lfm + .pas 成对实现）、统一检索并执行开源仓库 / Demo / ModelScope 模型 / 知识条目 / 站点项目与更新动态；2.12 新增原生 MCP 服务（stdio + HTTP）、AI 助手 / MCP 接入弹窗与随安装包集成的 Z-AgentHub，AI 可经自然语言操作 Z-Studio 搜索 / 下载 / 部署 / 构建 / 运行；Python 依赖环境准备、C++ 工具链构建、ModelScope 托管环境自动引导；后台任务带进度条与取消；支持站点数据在线同步、一键传播分享页与 PascalMake 用户项目接入；MIT 许可证。
+> 网站数据驱动的 Z 系本地体验启动器：Windows 桌面、Lazarus + FPC（LCL）、启动时从 zpascal.net 下载运行数据并解析进本机 SQLite Schema 6、预览图在线访问、浅色为默认、深色可切换的原生 LCL 控件界面（.lfm + .pas 成对实现）、统一检索并执行开源仓库 / Demo / ModelScope 模型 / 知识条目 / 站点项目与更新动态；2.12 新增原生 MCP 服务（stdio + HTTP）、AI 助手 / MCP 接入弹窗与随安装包集成的 Z-AgentHub；2.13 主壳升级为 LCL 宿主 + GDI+ 渲染表面（顶栏动态 ticker、呼吸状态点、流光进度条、卡片式列表/详情与平滑圆角，浅色/深色主题），并新增 zpascal.net 社区中心（站内消息、官方公告与动态、投稿、联系老张）；Python 依赖环境准备、C++ 工具链构建、ModelScope 托管环境自动引导；后台任务带进度条与取消；支持站点数据在线同步、一键传播分享页与 PascalMake 用户项目接入；MIT 许可证。
 
 ## 用途
 
@@ -9,18 +9,18 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 ## 快速事实
 
 - 官方入口：正式网站与唯一主入口是 https://zpascal.net；魔搭 z-studio-lab 为第二展示渠道的展示外壳，页面点击全部跳转官网。
-- 语言与框架：Pascal，Lazarus + FPC，Lazarus 4.8 + FPC 3.2.2，LCL 标准控件；主窗/设置/向导/依赖库/预览图查看器五个 `.lfm` + `.pas` 成对窗体，共享主题单元；旧 2.8 自绘层已移出构建；SQLite 动态库；WinHTTP 动态库；Python 3 维护脚本。
+- 语言与框架：Pascal，Lazarus + FPC，Lazarus 4.8 + FPC 3.2.2，LCL 宿主窗体 + GDI+ 渲染主壳（`zstudio.main.lfm/.pas` + `zstudio.shellui.pas` + `zstudio.render.pas` + `zstudio.gdiplus.pas`）；设置/向导/依赖库/AI 弹窗/预览图查看器仍为 `.lfm` + `.pas` 成对窗体；SQLite 动态库；WinHTTP 动态库；Python 3 维护脚本。
 - 2.11 网站数据驱动：启动即从 https://zpascal.net/api/zstudio/bootstrap.json 下载 repos/demos/models/knowledge/search_index、在线截图 URL 索引（截图统一由 https://zpascal.net/assets/zstudio/demo/<id>.<ext> 提供并缓存到 %LOCALAPPDATA%\ZStudio\image-cache）与 download_packages(2)/dependency_assets(23) 规则；运行期下载什么完全由网站数据决定；自带 Python/C++ 工具包、自动化与工程部署不变。
 - 2.12 MCP + Z-AgentHub + AI 助手：新增 src/zstudio.mcp.pas，zstudio-cli.exe --mcp 走 stdio、--mcp-http --mcp-port=18765 --mcp-host=127.0.0.1 走 Streamable HTTP（POST /mcp、GET /healthz，协议 2025-06-18）；18 个 zstudio_* 工具（status/search/check_environment/list_dependencies/prepare_environment/download_repo/run_repo/run_demo/download_model/download_bundle/download_dependency/download_url/prepare_project_env/integrate_project/sync_data/import_knowledge/probe_pip/open_gui）与 3 个资源（zstudio://guide|status|dependencies）。安装包随装 Z-AgentHub（agenthub/ 含 bin/ZAgentHub.Desktop.exe、内嵌 Python、workspace/Z-AGENTHUB.md），安装时生成 agenthub/z_agenthub.json 并预配置 sources.mcp_servers[0] 指向安装目录 zstudio-cli.exe --mcp（旧配置不覆盖）。GUI 菜单 ▾ 顶部“AI 助手 / MCP 接入…”打开 zstudio.aiform.lfm/.pas 弹窗，展示就绪状态、可复制 stdio / mcpServers JSON / HTTP 配置并启动 Z-AgentHub。CLI 同步补齐 --version、--run-demo、--mcp、--mcp-http、--mcp-host、--mcp-port、--mcp-token、--offline。
-- 版本与 Schema：Z-Studio 2.12.0，SQLite Schema 6（remote_images、remote_demo_images、runtime_rules 表；启动时从 https://zpascal.net/api/zstudio/bootstrap.json 下载运行数据并解析，缓存 runtime-cache.json 供 --offline 兜底）。
+- 版本与 Schema：Z-Studio 2.13.0，SQLite Schema 6（remote_images、remote_demo_images、runtime_rules 表；启动时从 https://zpascal.net/api/zstudio/bootstrap.json 下载运行数据并解析，缓存 runtime-cache.json 供 --offline 兜底）。
 - 应用图标：紫蓝渐变 Z 徽章，`assets/icons/zstudio.ico`（16–256 px 多尺寸，32bpp DIB），`src/zstudio.rc` → `src/zstudio.res` 以 `MAINICON` 嵌入 exe；安装器与快捷方式使用同一 ICO。
 - 已验证环境：Windows、Lazarus 4.8、FPC 3.2.2；Release 构建通过。
 - 数据库：2.11 起安装包与客户端不再携带 data/zstudio.db；本机库 %LOCALAPPDATA%\ZStudio\zstudio.db 由网站 bootstrap 填充（repos 81、demos 935、models 120、knowledge 110、在线截图 1588 张 / 3808 条关联、projects 35、updates 60）。data/seed/*.json 与 tools/build_db.py / build_demo_images.py 仅保留为维护侧生成与上传（tools/push_runtime_data.py）输入。
-- 数据规模：仓库 81、Demo 935、模型 114、知识 110、站点项目 21、更新动态 43；935 个 Demo 全部有内置预览图（1588 张唯一图片、3808 条关联，约 40.4 MB JPEG BLOB）。
+- 数据规模（网站 bootstrap）：仓库 81、Demo 935、模型 120、知识 110、在线预览图 1588 张 / 3808 条关联、站点项目 35、更新动态 60。
 - 精选 Demo：tts-studio、asr-sensevoice、caption-studio、chart-overview、vision-gauge、mediakit-streamlab；对应真实截图在 assets/。
-- 真实截图：assets/ 下 6 张 Demo 截图；docs/screenshots/ 下 20 张 Z-Studio 2.12 实机截图（含启动后台同步提示层、预览图墙与放大查看器、AI 助手 / MCP 接入弹窗 zstudio_ai_mcp.png）；docs/promo/ 下 5 张推广合成图；冒烟记录 docs/smoke212.json。
+- 真实截图：assets/ 下 6 张 Demo 截图；docs/screenshots/ 下 23 张 Z-Studio 2.13 实机截图（含启动同步脉冲遮罩、主界面、深色主题、Demo 图墙、搜索、任务 dock、依赖库、AI / MCP 弹窗、图片查看器与社区中心登录 / 动态推送 / 联系老张）；docs/promo/ 下 5 张推广合成图；冒烟记录 docs/smoke213.json。
 - 本机数据目录：%LOCALAPPDATA%\ZStudio\，包含 zstudio.db、settings.ini、repos、models、logs、tools\modelscope-venv（缺失 CLI 时自动创建）。
-- 安装版（2.12）：ZStudio-Setup-2.12.0.exe（52,648,222 字节，SHA256 2203d35feace0cae5a3aec4a65d7fa8e851ffd0c1d1093c432c440ba51654f4d）内嵌 MinGit、curl、7-Zip、Python 3.12（含 venv/pip）、pmmake 与 Z-AgentHub（agenthub/、桌面端、预置 z_agenthub.json）；启动自动优先使用 exe 目录 tools/ 下内嵌工具（可用 --tools-dir 或 ZSTUDIO_TOOLS 覆盖）；不含 data/zstudio.db，首次启动联网同步网站 bootstrap 到 %LOCALAPPDATA%\ZStudio\zstudio.db。Z-AgentHub 预置配置不绑定云模型密钥，默认目标为本机 OpenAI 兼容端点（如 LM Studio 127.0.0.1:1234/v1）或用户在设置中填写 provider/model。
+- 安装版（2.13）：ZStudio-Setup-2.13.0.exe（约 50 MB，精确大小与 SHA-256 见 Release 资产与 docs/ACCEPTANCE.md）内嵌 MinGit、curl、7-Zip、Python 3.12（含 venv/pip）、pmmake 与 Z-AgentHub（agenthub/、桌面端、预置 z_agenthub.json）；启动自动优先使用 exe 目录 tools/ 下内嵌工具（可用 --tools-dir 或 ZSTUDIO_TOOLS 覆盖）；不含 data/zstudio.db，首次启动联网同步网站 bootstrap 到 %LOCALAPPDATA%\ZStudio\zstudio.db。Z-AgentHub 预置配置不绑定云模型密钥，默认目标为本机 OpenAI 兼容端点（如 LM Studio 127.0.0.1:1234/v1）或用户在设置中填写 provider/model。
 - 运行环境：检测 Python / git / CMake / Visual Studio 或 MinGW C++ 工具链 / MSBuild / Make / Ninja；Python 仓库在项目内创建 .venv 并 pip 安装（.venv/.zstudio-ready 指纹缓存）；C++ 仓库按 CMake / MSBuild / Make 构建；ModelScope CLI 缺失时用内嵌 Python 自动创建托管 venv 并安装 modelscope。
 - Python 依赖镜像：优先使用安装包内嵌运行时；pip 与托管 modelscope 安装全部走国内 PyPI 镜像，auto 模式用 curl 实测清华 TUNA / 阿里云 / 腾讯云 / 中科大 USTC / 华为云与 PyPI 官方 /simple/pip/ 速度，国内健康镜像按速度降序优先、PyPI 仅最后兜底；安装失败自动切换下一候选并记录最终镜像。设置层右上角“pip 镜像”胶囊循环切换，或 settings.ini [python] pip_mirror、ZSTUDIO_PIP_MIRROR、--pip-mirror；--probe-pip 输出测速 JSON。
 - 三套一键下载通道（2026-12-24）：Z_DOWNLOAD_PACKAGES 表驱动生成 zpascal.net 站内 / GitHub Releases / Gitee Releases 三条直链，当前登记 Z-Studio 安装器与 Z-Chart 快速包；所有二进制/SDK 必须三渠道同文件，新增包先三处上传核验再登记；tools/audit_downloads.py 审计全量仓库的源码/二进制 Release 缺口并输出知识库《Z系软件Release与下载渠道台账》。
@@ -54,7 +54,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
   - pmmake pmmake.pms
   - pmmake pmmake.pms --build --mode=Release --rebuild
 - 输出：bin/ZStudio.exe（GUI）与 bin/zstudio-cli.exe（纯控制台 CLI，PE subsystem=3）；命令行验收 python tools/verify_cli.py。
-- 安装包输出：dist/ZStudio-Setup-2.12.0.exe（由 tools/build_installer.ps1 调用 installer/ZStudio.iss 与 Inno Setup 6 编译，内嵌 tools/ 下的 git、curl、7zip、python、pmmake 与 agenthub/）。
+- 安装包输出：dist/ZStudio-Setup-2.13.0.exe（由 tools/build_installer.ps1 调用 installer/ZStudio.iss 与 Inno Setup 6 编译，内嵌 tools/ 下的 git、curl、7zip、python、pmmake 与 agenthub/）。
 - 界面为六个 `.lfm` + `.pas` 成对窗体（`zstudio.main`、`zstudio.settingsform`、`zstudio.projectwizard`、`zstudio.depsform`、`zstudio.imageviewer`、`zstudio.aiform`）；可在 Lazarus 设计器打开编辑或文本修改后重新 Release 构建。
 - 重建数据库：
   - python tools/sync_site.py --base https://zpascal.net --out-dir data/seed
@@ -63,7 +63,8 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 
 ## 界面操作
 
-- 主界面（2.12）：标准 LCL 控件，包含菜单栏、品牌与右上单个 `菜单 ▾` 按钮（弹出 AI 助手 / MCP 接入…、依赖库、项目接入向导、一键传播、设置、同步站点数据、下载源 GitHub/Gitee、切换深浅色）、工具条单个“刷新”按钮、三列结果表格（固定宽 338/164/138、行高 40、无表格线奇偶阶梯底色、名称列主标题 + 第二行 8pt 灰字简短用途、类型区用 Demo/仓库/模型/知识/项目/动态 紧凑标签且只在仓库名与标题不同时追加、类型/仓库列带 `▾` 点击打开 GitHub/Gitee 仓库菜单、更新时间显示日期+时间、表头点击排序）、右侧详情与项目预览图墙（最多 6 张 640×400 缩略图，3 列、末行居中）、放大查看器 TZImageViewerForm（上一张/下一张/保存 JPG/Esc）、可折叠任务进度条和状态栏；默认浅色，可切换深色并持久化到 settings.ini 的 [ui] theme；基础字号约 9.75pt（Font.Height=-13），底部 4 个操作按钮统一 148×34 等间距，详见 docs/UI_DESIGN.md。
+- 主界面（2.13）：LCL 宿主窗体 + GDI+ 渲染主壳。顶栏含品牌、动态 ticker、社区/刷新/主题/来源按钮；左侧栏为资料库与工作台导航（全部资料、Demo、仓库、模型、知识、项目、动态、依赖库、项目接入、AI/MCP、社区中心、设置）与下载源状态卡；中部列表卡显示条目图标、标题与说明；右侧详情卡含类型胶囊、就绪徽章、标题、文件名、最多 6 张 3 列预览图、键值信息块与主次按钮；底部任务 dock 与状态栏。70 ms 动效驱动 ticker 滚动、在线与就绪呼吸点、任务流光与启动脉冲遮罩；浅色默认、深色可切换并持久化到 settings.ini [ui] theme。
+- 社区中心（2.13）：顶栏“社区”或侧栏“社区中心”打开模态，含消息 / 动态推送 / 联系老张三页；公共公告与动态接口免登录，登录后调用 /api/auth/login 与 /api/auth/tokens 保存本机令牌（community-token.txt），可读取 /api/im/bootstrap 与 /api/im/messages、标记已读、发送消息；登录且 verified 后可提交 /api/zstudio/submissions 投稿；/api/contact 公开留言无需登录。
 - AI 助手 / MCP 接入弹窗（2.12 新增 zstudio.aiform.lfm/.pas）：展示 Z-AgentHub 就绪状态（优先环境变量 Z_AGENTHUB_DESKTOP、exe 同目录/父目录 agenthub\bin\ZAgentHub.Desktop.exe、同级 Z-AgentHub\bin、开发机常见安装位置），提供可复制的 stdio 命令、通用 mcpServers JSON 与 HTTP 端点及工具说明，按钮“打开 Z-AgentHub / 复制 MCP 配置 / 复制 stdio 命令 / 复制 HTTP 端点 / 关闭”，随主题刷新；服务端导出到 Z-AgentHub 后以自然语言即可驱动搜索、下载、部署、构建与运行 Demo。
 - 运行提示与列表分级：Demo 主按钮固定“一键运行”，按钮旁提示“已就绪，可直接运行”（绿）或“需下载后才能运行”（琥珀）；左侧列表中本机可直接运行的 Demo 高亮（青色浅底、亮色标题、绿色“可运行”徽章），需下载的 Demo 低亮（低对比灰底、暗色文字、琥珀“需下载”徽章），仓库/模型以“已下载 / 需下载”区分。
 - 工具条仅保留“刷新”按钮，用于重新同步网站数据并刷新列表；取消界面搜索框/类型/分类下拉，命令行 `--search` 仍支持多关键词 AND 检索。
@@ -77,7 +78,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 - 入口：bin/zstudio-cli.exe 为纯命令行（Lazarus + FPC，project ZStudioCli，kind=console / apptype=console，PE subsystem=3，无 LCL/Forms/.lfm、无窗口无弹窗）；bin/ZStudio.exe 为桌面 GUI，仍兼容同一套 CLI 开关。两者共享 ZStudio.Cli 与同一数据库，JSON 契约一致。
 - 文档：docs/CLI_GUIDE.md 为命令行知识体系总页；验收脚本：python tools/verify_cli.py。
 - 输出契约：stdout 输出单个 JSON；成功含 ok=true、command；失败含 ok=false、command、error、message；--out=<file> 同步写 UTF-8 文件。退出码：0 成功，1 业务/自检失败，2 参数错误或未知 demo/repo/目标及纯 CLI 不支持 --gui / --smoke（unsupported_mode），3 仅 --launch 本机找不到 Demo 可执行文件。
-- bin/zstudio-cli.exe --version：Z-Studio CLI 2.12.0 (2026-12-26)。
+- bin/zstudio-cli.exe --version：Z-Studio CLI 2.13.0 (2026-12-26)。
 - bin/zstudio-cli.exe --help：列出主命令、MCP 开关与通用选项。
 - bin/zstudio-cli.exe --mcp：以 MCP stdio 服务运行（供 Z-AgentHub / AI 客户端接入），暴露 18 个 zstudio_* 工具与 3 个资源。
 - bin/zstudio-cli.exe --mcp-http --mcp-port=18765 --mcp-host=127.0.0.1 --mcp-token=<token>：以 MCP Streamable HTTP 运行，POST /mcp、GET /healthz。
@@ -107,7 +108,8 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 ## 验证摘要
 
 - Release 构建：pmmake 生成 lpi 并编译 GUI + CLI 成功，0 warnings、0 failures。
-- 2.12 验证：GUI 冒烟 docs/smoke212.json → ok=true, errors=[]，仓库 81、Demo 935、模型 120、知识 110、在线截图索引 1588、项目 35、动态 60，20 张实机截图含 AI 弹窗；MCP stdio/HTTP 协议测试通过；安装版随包 Python 在 Z-AgentHub 中注册 18 个 mcp__zstudio__* 工具（总 27）并成功调用 zstudio_status / zstudio_search；静默安装后 CLI 版本 2.12.0、z_agenthub.json 自动生成、hub_server.py --check ok=true、桌面/开始菜单快捷方式齐全；安装版 --smoke ok=true。
+- 2.13 验证：Release 构建 2/2 通过（0 warnings）；GUI 冒烟 docs/smoke213.json → ok=true, errors=[]，仓库 81、Demo 935、模型 120、知识 110、在线预览图索引 1588、项目 35、动态 60、搜索“语音”125 项，23 张实机截图，community_center_ok=true；真实 GUI 点击验证顶栏“社区”与侧栏“模型资源”切换生效；
+- 2.12 历史验证：GUI 冒烟 docs/smoke212.json → ok=true, errors=[]，仓库 81、Demo 935、模型 120、知识 110、在线截图索引 1588、项目 35、动态 60，20 张实机截图含 AI 弹窗；MCP stdio/HTTP 协议测试通过；安装版随包 Python 在 Z-AgentHub 中注册 18 个 mcp__zstudio__* 工具（总 27）并成功调用 zstudio_status / zstudio_search；静默安装后 CLI 版本 2.12.0、z_agenthub.json 自动生成、hub_server.py --check ok=true、桌面/开始菜单快捷方式齐全；安装版 --smoke ok=true。
 - --check（2.11 实测）：仓库 81、Demo 935、模型 120、知识 110、在线截图索引 1588、项目 35、更新 60、Schema 6、data_source=network/offline 兜底通过；ok=true。
 - 运行环境（2.3）：--check-env 检测到 Python、git、cmake、g++、clang++、MSVC cl.exe、MSBuild、mingw32-make、系统与托管 ModelScope；--prepare-env 在 Python 探针仓库创建 .venv 并安装 six==1.16.0，二次运行命中缓存；CMake 探针仓库用 Visual Studio 17 2022 构建出可运行 exe；清空系统 modelscope 后自动创建托管 venv、安装 modelscope 1.40.3 / modelscope-hub 0.7.3，并通过托管环境完成 --download-model Qwen/Qwen2.5-0.5B-Instruct --include=config.json。
 - 在线同步：tools/sync_site.py 抓取 21 项目 / 43 更新；CLI --sync-site 在全新临时库与 Schema 2 旧库上均成功，旧库原地迁移到 Schema 3；ok=true。
@@ -128,7 +130,7 @@ Z-Studio 把 Z 系开源仓库、Demo、模型、知识与 zpascal.net 站点项
 - 不自动启动本地 TTS / ASR / Caption 模型服务；需要服务的 Demo 会明确标记与提示。
 - 模型下载依赖网络与 ModelScope 登录态；私有模型仓需要相应权限。
 - 站点同步依赖网络与 zpascal.net 公开 API；离线时仍可使用数据库已有内容。
-- 2.12 MCP / AI：Z-AgentHub 预置配置不绑定云模型密钥，需要本机 OpenAI 兼容端点或用户在 Z-AgentHub 设置中填写 provider/model；MCP HTTP 端点默认绑定 127.0.0.1，对外暴露时可加 --mcp-token。
+- 2.13 社区：公共公告 / 动态已公网实测；登录后的消息读写、投稿与联系老张留言需要用户本人 zpascal.net 账号，自动验收未发送真实留言。MCP / AI：Z-AgentHub 预置配置不绑定云模型密钥，需要本机 OpenAI 兼容端点或用户在 Z-AgentHub 设置中填写 provider/model；MCP HTTP 端点默认绑定 127.0.0.1，对外暴露时可加 --mcp-token。
 - 不含各仓库完整实现与模型权重；Demo 能力与许可证以各自 GitHub 仓库为准。
 - 代码量统计为当前仓库文本口径，不代表实际发生费用。
 
