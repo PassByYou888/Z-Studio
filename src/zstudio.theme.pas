@@ -25,6 +25,12 @@ type
 var
   GZPalette: TZPalette;
 
+const
+  { 字号令牌：96 DPI 下 9pt = 12px，为演示 UI 的最小字号；正文用 10pt。 }
+  ZFontSizeMin = 9;
+  ZFontSizeCaption = 9;
+  ZFontSizeBody = 10;
+
 procedure SetZTheme(ALight: Boolean);
 function ThemeIsLight: Boolean;
 procedure ApplyZFonts(AControl: TControl);
@@ -56,7 +62,7 @@ begin
     GZPalette.RowReadyBg := RGB(234, 246, 255);
     GZPalette.RowReadyText := RGB(11, 79, 108);
     GZPalette.RowDimBg := RGB(241, 245, 249);
-    GZPalette.RowDimText := RGB(100, 116, 139);
+    GZPalette.RowDimText := RGB(91, 107, 128); { #5B6B80：对 #F1F5F9 为 4.97:1 }
     GZPalette.SelectionBg := RGB(214, 234, 248);
     GZPalette.InputBg := RGB(255, 255, 255);
     GZPalette.GridLine := RGB(226, 232, 240);

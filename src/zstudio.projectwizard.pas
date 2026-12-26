@@ -89,8 +89,8 @@ begin
   ListBoxRepos.Color := GZPalette.Surface;
   ListBoxRepos.Font.Color := GZPalette.Text;
   ListBoxRepos.Font.Name := 'Microsoft YaHei UI';
-  if ListBoxRepos.Font.Size < 10 then
-    ListBoxRepos.Font.Size := 10;
+  if ListBoxRepos.Font.Size < ZFontSizeBody then
+    ListBoxRepos.Font.Size := ZFontSizeBody;
 end;
 
 procedure TZProjectWizardForm.FormCreate(Sender: TObject);
