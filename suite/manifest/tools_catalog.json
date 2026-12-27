@@ -213,7 +213,7 @@
       "deps": [],
       "download": {
         "kind": "inno",
-        "url": "https://github.com/PassByYou888/Z-Studio/releases/download/z-tools-1.0.0/zTTS-Studio-Setup-0.2.1.exe"
+        "url": "https://gitee.com/passbyyou888/ztts-studio/releases/download/v0.2.1/zTTS-Studio-Setup-0.2.1.exe"
       }
     },
     {
@@ -231,7 +231,7 @@
       "deps": [],
       "download": {
         "kind": "inno",
-        "url": "https://github.com/PassByYou888/Z-Studio/releases/download/z-tools-1.0.0/zASR-Studio-Setup-0.2.2.exe"
+        "url": "https://gitee.com/passbyyou888/zasr-studio/releases/download/v0.2.2/zASR-Studio-Setup-0.2.2.exe"
       }
     },
     {

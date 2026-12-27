@@ -1,2 +1,4 @@
 # Allow publishing suite installers inside the repository release folder.
 !*.exe
+# Large per-tool archives are published as Release assets, not tracked in git.
+*.zip
