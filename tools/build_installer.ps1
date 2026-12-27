@@ -10,7 +10,7 @@ $Root = Split-Path -Parent $PSScriptRoot
 if ($OutDir -eq "") { $OutDir = Join-Path $Root "dist" }
 if ($ToolsDir -eq "") { $ToolsDir = Join-Path $Root "dist\bundle-tools" }
 
-$AppVersion = "2.14.0"
+$AppVersion = "2.15.0"
 $SetupName = "ZStudio-Setup-$AppVersion.exe"
 
 $Required = @(
@@ -70,6 +70,10 @@ Copy-Item -Path (Join-Path $Root "assets\*.png") -Destination (Join-Path $Stage 
 if (Test-Path -LiteralPath (Join-Path $Root "assets\icons")) {
   New-Item -ItemType Directory -Force -Path (Join-Path $Stage "assets\icons") | Out-Null
   Copy-Item -LiteralPath (Join-Path $Root "assets\icons\zstudio.ico") -Destination (Join-Path $Stage "assets\icons\zstudio.ico") -Force
+}
+if (Test-Path -LiteralPath (Join-Path $Root "assets\icons\ui")) {
+  New-Item -ItemType Directory -Force -Path (Join-Path $Stage "assets\icons\ui") | Out-Null
+  Copy-Item -Path (Join-Path $Root "assets\icons\ui\*.png") -Destination (Join-Path $Stage "assets\icons\ui") -Force
 }
 foreach ($Doc in @("LICENSE", "README.md", "README_en.md", "llms.txt")) {
   Copy-Item -LiteralPath (Join-Path $Root $Doc) -Destination (Join-Path $Stage $Doc) -Force

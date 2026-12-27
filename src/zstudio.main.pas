@@ -391,7 +391,7 @@ implementation
 {$R *.lfm}
 
 const
-  ZSTUDIO_UI_VERSION = '2.14.0';
+  ZSTUDIO_UI_VERSION = '2.15.0';
 
 { TZStartupSyncThread }
 
@@ -916,7 +916,12 @@ begin
   C := FCommunity;
   ShowSearch := ((not FStartupSyncing) and ((C = nil) or (not C.Open)));
   if ShowSearch then
-    PlaceShellEdit(EditSearch, 'search', NormalBg)
+  begin
+    if (ActiveControl = EditSearch) or (Trim(FSearchQuery) <> '') then
+      PlaceShellEdit(EditSearch, 'search', NormalBg)
+    else
+      EditSearch.Visible := False;
+  end
   else
     EditSearch.Visible := False;
 
@@ -1205,7 +1210,7 @@ begin
   if FStore = nil then
   begin
     SetLength(FShellTicker, 1);
-    FShellTicker[0] := 'Z-Studio 2.14 · 联系人中心上线：站内消息、好友、在线用户、文件与推送卡片';
+    FShellTicker[0] := 'Z-Studio 2.15 · Flux Workbench 上线：图标导航、全弹窗重设计与双主题主壳';
     Exit;
   end;
   Tmp := nil;
@@ -1237,7 +1242,7 @@ begin
   if Length(FShellTicker) = 0 then
   begin
     SetLength(FShellTicker, 1);
-    FShellTicker[0] := 'Z-Studio 2.14 · 联系人中心上线：站内消息、好友、在线用户、文件与推送卡片';
+    FShellTicker[0] := 'Z-Studio 2.15 · Flux Workbench 上线：图标导航、全弹窗重设计与双主题主壳';
   end;
 end;
 
@@ -1319,6 +1324,12 @@ begin
   begin
     if EditSearch <> nil then
     begin
+      PlaceShellEdit(EditSearch, 'search', ZShellSurfaceColor(FThemeLight, False));
+      if not EditSearch.Visible then
+      begin
+        EditSearch.Visible := True;
+        EditSearch.BringToFront;
+      end;
       EditSearch.SetFocus;
       EditSearch.SelStart := Length(EditSearch.Text);
     end;
@@ -2458,7 +2469,7 @@ begin
   FShellUI.OnLayoutInputs := @ShellLayoutInputs;
   if TimerAnim <> nil then
   begin
-    TimerAnim.Interval := 70;
+    TimerAnim.Interval := 180;
     TimerAnim.Enabled := True;
   end;
   if TimerCommunity <> nil then

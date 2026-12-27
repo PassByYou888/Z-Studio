@@ -5,46 +5,53 @@ unit ZStudio.SettingsForm;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  ZStudio.Config, ZStudio.Env, ZStudio.Theme;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, LCLType,
+  ZStudio.Config, ZStudio.Env, ZStudio.Theme, ZStudio.UiKit;
 
 type
   TZSettingsForm = class(TForm)
-    PanelHeader: TPanel;
-    LblTitle: TLabel;
-    LblSubtitle: TLabel;
+    PanelHeader: TZDialogHeader;
     PanelBody: TPanel;
     Lbl0: TLabel;
+    CardEdit0: TZCardPanel;
     Edit0: TEdit;
-    BtnBrowse0: TButton;
+    BtnBrowse0: TZFlatButton;
     Lbl1: TLabel;
+    CardEdit1: TZCardPanel;
     Edit1: TEdit;
-    BtnBrowse1: TButton;
+    BtnBrowse1: TZFlatButton;
     Lbl2: TLabel;
+    CardEdit2: TZCardPanel;
     Edit2: TEdit;
-    BtnBrowse2: TButton;
+    BtnBrowse2: TZFlatButton;
     Lbl3: TLabel;
+    CardEdit3: TZCardPanel;
     Edit3: TEdit;
-    BtnBrowse3: TButton;
+    BtnBrowse3: TZFlatButton;
     Lbl4: TLabel;
+    CardEdit4: TZCardPanel;
     Edit4: TEdit;
-    BtnBrowse4: TButton;
+    BtnBrowse4: TZFlatButton;
     Lbl5: TLabel;
+    CardEdit5: TZCardPanel;
     Edit5: TEdit;
-    BtnBrowse5: TButton;
+    BtnBrowse5: TZFlatButton;
     Lbl6: TLabel;
+    CardEdit6: TZCardPanel;
     Edit6: TEdit;
-    BtnBrowse6: TButton;
+    BtnBrowse6: TZFlatButton;
     LblPip: TLabel;
+    CardPip: TZCardPanel;
     ComboPipMirror: TComboBox;
-    BtnProbeEnv: TButton;
+    BtnProbeEnv: TZFlatButton;
     PanelEnv: TPanel;
     LblEnvInfo: TLabel;
+    CardEnv: TZCardPanel;
     MemoEnvInfo: TMemo;
     PanelBottom: TPanel;
-    BtnPrepareEnv: TButton;
-    BtnSave: TButton;
-    BtnCancel: TButton;
+    BtnPrepareEnv: TZFlatButton;
+    BtnSave: TZFlatButton;
+    BtnCancel: TZFlatButton;
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure BtnBrowseClick(Sender: TObject);
@@ -52,6 +59,7 @@ type
     procedure BtnPrepareEnvClick(Sender: TObject);
     procedure BtnSaveClick(Sender: TObject);
     procedure BtnCancelClick(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FCurrentPaths: TZStudioPaths;
     function EditAt(Idx: Integer): TEdit;
@@ -93,31 +101,67 @@ procedure TZSettingsForm.ApplyTheme;
 var
   I: Integer;
   E: TEdit;
+  Lbl: TLabel;
+  Card: TZCardPanel;
 begin
   Color := GZPalette.Bg;
   PanelHeader.Color := GZPalette.Header;
+  PanelHeader.Invalidate;
   PanelBody.Color := GZPalette.Bg;
   PanelEnv.Color := GZPalette.Bg;
   PanelBottom.Color := GZPalette.Bg;
-  LblTitle.Font.Color := GZPalette.Text;
-  LblSubtitle.Font.Color := GZPalette.Muted;
   for I := 0 to 6 do
   begin
     E := EditAt(I);
     StyleEdit(E);
+    E.BorderStyle := bsNone;
+    E.Font.Size := ZFontSizeCaption;
+    Lbl := TLabel(FindComponent('Lbl' + IntToStr(I)));
+    if Lbl <> nil then
+      Lbl.Font.Color := GZPalette.Text;
+    Card := TZCardPanel(FindComponent('CardEdit' + IntToStr(I)));
+    if Card <> nil then
+    begin
+      Card.Color := GZPalette.Bg;
+      Card.FillColor := GZPalette.InputBg;
+      Card.BorderColor := GZPalette.Border;
+      Card.Invalidate;
+    end;
   end;
+  CardPip.Color := GZPalette.Bg;
+  CardPip.FillColor := GZPalette.InputBg;
+  CardPip.BorderColor := GZPalette.Border;
   ComboPipMirror.Color := GZPalette.InputBg;
   ComboPipMirror.Font.Color := GZPalette.Text;
   ComboPipMirror.Font.Name := 'Microsoft YaHei UI';
-  if ComboPipMirror.Font.Size < ZFontSizeBody then
-    ComboPipMirror.Font.Size := ZFontSizeBody;
+  ComboPipMirror.Font.Size := ZFontSizeCaption;
   LblPip.Font.Color := GZPalette.Text;
-  LblEnvInfo.Font.Color := GZPalette.Muted;
+  LblEnvInfo.Font.Color := GZPalette.Text;
+  CardEnv.Color := GZPalette.Bg;
+  CardEnv.FillColor := GZPalette.SurfaceAlt;
+  CardEnv.BorderColor := GZPalette.Border;
   StyleMemo(MemoEnvInfo, GZPalette.SurfaceAlt);
+  MemoEnvInfo.Font.Size := ZFontSizeCaption;
+  ZInvalidateTree(Self);
+end;
+
+procedure TZSettingsForm.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    BtnCancelClick(nil);
+    Key := 0;
+  end
+  else if (Key = VK_RETURN) and (ActiveControl <> MemoEnvInfo) and not (ActiveControl is TComboBox) then
+  begin
+    BtnSaveClick(nil);
+    Key := 0;
+  end;
 end;
 
 procedure TZSettingsForm.FormCreate(Sender: TObject);
 begin
+  KeyPreview := True;
   ApplyTheme;
 end;
 
@@ -223,7 +267,7 @@ var
   OpenDlg: TOpenDialog;
   StartDir: string;
 begin
-  Idx := TButton(Sender).Tag;
+  Idx := TControl(Sender).Tag;
   E := EditAt(Idx);
   if E = nil then
     Exit;

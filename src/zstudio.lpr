@@ -33,7 +33,7 @@ begin
   RequireDerivedFormResource := True;
   Application.Scaled := False;
   Application.Initialize;
-  Application.Title := 'Z-Studio 2.13';
+  Application.Title := 'Z-Studio 2.15';
   Application.CreateForm(TZStudioMainForm, MainForm);
   Application.Run;
   if GOptions.Mode = zmSmoke then

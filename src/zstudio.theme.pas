@@ -1,8 +1,8 @@
 unit ZStudio.Theme;
 
-{ Z-Studio 2.10 theme palette shared by all LCL forms.
-  All visible interfaces are standard LCL controls defined in .lfm files;
-  this unit only assigns colors and fonts for the light / dark skin. }
+{ Z-Studio 2.15 theme tokens shared by the rendered shell and all LCL dialogs.
+  The 2.15 "Flux Workbench" language uses an indigo / teal accent pair,
+  milky layered surfaces in light mode and midnight-blue layers in dark mode. }
 
 {$mode objfpc}{$H+}
 
@@ -15,9 +15,9 @@ uses
 type
   TZPalette = record
     Light: Boolean;
-    Bg, Surface, SurfaceAlt, Header, Border: TColor;
-    Text, Muted, Accent, AccentSoft: TColor;
-    Success, Warning, Danger: TColor;
+    Bg, Surface, SurfaceAlt, Header, Border, BorderSoft: TColor;
+    Text, Muted, Accent, AccentHover, AccentSoft: TColor;
+    Success, Warning, Danger, DangerSoft: TColor;
     RowReadyBg, RowReadyText, RowDimBg, RowDimText, SelectionBg: TColor;
     InputBg, GridLine, StatusBg, StatusText: TColor;
   end;
@@ -26,7 +26,7 @@ var
   GZPalette: TZPalette;
 
 const
-  { 字号令牌：96 DPI 下 9pt = 12px，为演示 UI 的最小字号；正文用 10pt。 }
+  { 字号令牌：96 DPI 下 9pt = 12px，正文 10pt = 13.3px。 }
   ZFontSizeMin = 9;
   ZFontSizeCaption = 9;
   ZFontSizeBody = 10;
@@ -47,23 +47,26 @@ begin
   GZPalette.Light := ALight;
   if ALight then
   begin
-    GZPalette.Bg := RGB(244, 247, 251);
+    GZPalette.Bg := RGB(243, 245, 251);
     GZPalette.Surface := RGB(255, 255, 255);
-    GZPalette.SurfaceAlt := RGB(239, 243, 249);
+    GZPalette.SurfaceAlt := RGB(241, 244, 250);
     GZPalette.Header := RGB(255, 255, 255);
-    GZPalette.Border := RGB(208, 215, 226);
-    GZPalette.Text := RGB(31, 41, 55);
-    GZPalette.Muted := RGB(86, 101, 122);
-    GZPalette.Accent := RGB(15, 108, 189);
-    GZPalette.AccentSoft := RGB(230, 242, 251);
+    GZPalette.Border := RGB(220, 227, 239);
+    GZPalette.BorderSoft := RGB(234, 239, 247);
+    GZPalette.Text := RGB(15, 23, 42);
+    GZPalette.Muted := RGB(92, 107, 130);
+    GZPalette.Accent := RGB(67, 56, 202);
+    GZPalette.AccentHover := RGB(55, 48, 163);
+    GZPalette.AccentSoft := RGB(238, 242, 255);
     GZPalette.Success := RGB(21, 128, 61);
     GZPalette.Warning := RGB(180, 83, 9);
-    GZPalette.Danger := RGB(185, 28, 28);
-    GZPalette.RowReadyBg := RGB(234, 246, 255);
-    GZPalette.RowReadyText := RGB(11, 79, 108);
-    GZPalette.RowDimBg := RGB(241, 245, 249);
-    GZPalette.RowDimText := RGB(91, 107, 128); { #5B6B80：对 #F1F5F9 为 4.97:1 }
-    GZPalette.SelectionBg := RGB(214, 234, 248);
+    GZPalette.Danger := RGB(190, 18, 60);
+    GZPalette.DangerSoft := RGB(255, 228, 233);
+    GZPalette.RowReadyBg := RGB(238, 242, 255);
+    GZPalette.RowReadyText := RGB(55, 48, 163);
+    GZPalette.RowDimBg := RGB(244, 246, 251);
+    GZPalette.RowDimText := RGB(100, 116, 139);
+    GZPalette.SelectionBg := RGB(224, 231, 255);
     GZPalette.InputBg := RGB(255, 255, 255);
     GZPalette.GridLine := RGB(226, 232, 240);
     GZPalette.StatusBg := RGB(255, 255, 255);
@@ -71,26 +74,29 @@ begin
   end
   else
   begin
-    GZPalette.Bg := RGB(17, 24, 39);
-    GZPalette.Surface := RGB(31, 41, 55);
-    GZPalette.SurfaceAlt := RGB(24, 33, 47);
-    GZPalette.Header := RGB(24, 33, 47);
-    GZPalette.Border := RGB(55, 65, 81);
-    GZPalette.Text := RGB(243, 244, 246);
-    GZPalette.Muted := RGB(156, 163, 175);
-    GZPalette.Accent := RGB(56, 189, 248);
-    GZPalette.AccentSoft := RGB(12, 74, 110);
-    GZPalette.Success := RGB(74, 222, 128);
+    GZPalette.Bg := RGB(11, 17, 32);
+    GZPalette.Surface := RGB(17, 26, 46);
+    GZPalette.SurfaceAlt := RGB(23, 35, 60);
+    GZPalette.Header := RGB(14, 23, 42);
+    GZPalette.Border := RGB(42, 58, 85);
+    GZPalette.BorderSoft := RGB(31, 44, 69);
+    GZPalette.Text := RGB(230, 238, 249);
+    GZPalette.Muted := RGB(148, 163, 184);
+    GZPalette.Accent := RGB(129, 140, 248);
+    GZPalette.AccentHover := RGB(165, 180, 252);
+    GZPalette.AccentSoft := RGB(30, 42, 79);
+    GZPalette.Success := RGB(52, 211, 153);
     GZPalette.Warning := RGB(251, 191, 36);
-    GZPalette.Danger := RGB(248, 113, 113);
-    GZPalette.RowReadyBg := RGB(18, 52, 71);
-    GZPalette.RowReadyText := RGB(224, 242, 254);
-    GZPalette.RowDimBg := RGB(21, 30, 43);
-    GZPalette.RowDimText := RGB(124, 139, 161);
-    GZPalette.SelectionBg := RGB(30, 58, 95);
-    GZPalette.InputBg := RGB(17, 24, 39);
-    GZPalette.GridLine := RGB(43, 54, 72);
-    GZPalette.StatusBg := RGB(15, 22, 34);
+    GZPalette.Danger := RGB(251, 113, 133);
+    GZPalette.DangerSoft := RGB(62, 26, 39);
+    GZPalette.RowReadyBg := RGB(23, 37, 84);
+    GZPalette.RowReadyText := RGB(199, 210, 254);
+    GZPalette.RowDimBg := RGB(21, 30, 51);
+    GZPalette.RowDimText := RGB(124, 141, 165);
+    GZPalette.SelectionBg := RGB(30, 44, 86);
+    GZPalette.InputBg := RGB(14, 23, 42);
+    GZPalette.GridLine := RGB(31, 44, 69);
+    GZPalette.StatusBg := RGB(14, 23, 42);
     GZPalette.StatusText := RGB(203, 213, 225);
   end;
 end;
@@ -112,9 +118,7 @@ end;
 procedure SetLabelTone(ALabel: TLabel; AColor: TColor);
 begin
   if ALabel <> nil then
-  begin
     ALabel.Font.Color := AColor;
-  end;
 end;
 
 procedure StyleMemo(AMemo: TMemo; AReadOnlyBg: TColor);

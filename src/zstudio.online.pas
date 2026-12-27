@@ -43,7 +43,7 @@ TZDownloadPackageSpec = record
 const
   Z_DOWNLOAD_PACKAGES: array[0..1] of TZDownloadPackageSpec = (
     (IdMatch: 'zstudio-desktop'; RepoMatch: 'z-studio'; ProductMatch: 'z-studio';
-     RepoSlug: 'Z-Studio'; Tag: 'v2.14.0'; Asset: 'ZStudio-Setup-2.14.0.exe'),
+     RepoSlug: 'Z-Studio'; Tag: 'v2.15.0'; Asset: 'ZStudio-Setup-2.15.0.exe'),
     (IdMatch: 'z-chart'; RepoMatch: 'z-chart'; ProductMatch: 'z-chart';
      RepoSlug: 'Z-Chart'; Tag: 'v1.0.0'; Asset: 'zchart-quickstart-win64-v1.0.0.zip')
   );

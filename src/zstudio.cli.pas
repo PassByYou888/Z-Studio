@@ -10,7 +10,7 @@ unit ZStudio.Cli;
 interface
 
 const
-  ZSTUDIO_VERSION = '2.14.0';
+  ZSTUDIO_VERSION = '2.15.0';
   ZSTUDIO_BUILD = '2026-12-26';
 
 var

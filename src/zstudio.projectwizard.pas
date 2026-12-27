@@ -5,34 +5,37 @@ unit ZStudio.ProjectWizard;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  Clipbrd, ZStudio.Config, ZStudio.Projects, ZStudio.Theme;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, LCLType,
+  Clipbrd, ZStudio.Config, ZStudio.Projects, ZStudio.Theme, ZStudio.UiKit;
 
 type
   TZIntegrateRequestEvent = procedure(const AName, AProjectDir, ARepoDir: string) of object;
 
   TZProjectWizardForm = class(TForm)
-    PanelHeader: TPanel;
-    LblTitle: TLabel;
-    LblSubtitle: TLabel;
+    PanelHeader: TZDialogHeader;
     PanelBody: TPanel;
     LblName: TLabel;
+    CardName: TZCardPanel;
     EditName: TEdit;
     LblProjDir: TLabel;
+    CardProjDir: TZCardPanel;
     EditProjDir: TEdit;
-    BtnBrowseProject: TButton;
+    BtnBrowseProject: TZFlatButton;
     LblRepoDir: TLabel;
+    CardRepoDir: TZCardPanel;
     EditRepoDir: TEdit;
-    BtnBrowseRepo: TButton;
+    BtnBrowseRepo: TZFlatButton;
     LblRepos: TLabel;
+    CardList: TZCardPanel;
     ListBoxRepos: TListBox;
     LblStatus: TLabel;
+    CardResult: TZCardPanel;
     MemoResult: TMemo;
     PanelBottom: TPanel;
-    BtnIntegrate: TButton;
-    BtnOpenProject: TButton;
-    BtnCopyUses: TButton;
-    BtnClose: TButton;
+    BtnIntegrate: TZFlatButton;
+    BtnOpenProject: TZFlatButton;
+    BtnCopyUses: TZFlatButton;
+    BtnClose: TZFlatButton;
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure BtnBrowseProjectClick(Sender: TObject);
@@ -43,6 +46,7 @@ type
     procedure BtnOpenProjectClick(Sender: TObject);
     procedure BtnCopyUsesClick(Sender: TObject);
     procedure BtnCloseClick(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FRepoDirs: TStringList;
     FLastResult: TZProjectIntegrationResult;
@@ -73,28 +77,43 @@ procedure TZProjectWizardForm.ApplyTheme;
 begin
   Color := GZPalette.Bg;
   PanelHeader.Color := GZPalette.Header;
+  PanelHeader.Invalidate;
   PanelBody.Color := GZPalette.Bg;
   PanelBottom.Color := GZPalette.Bg;
-  LblTitle.Font.Color := GZPalette.Text;
-  LblSubtitle.Font.Color := GZPalette.Muted;
   LblName.Font.Color := GZPalette.Text;
   LblProjDir.Font.Color := GZPalette.Text;
   LblRepoDir.Font.Color := GZPalette.Text;
   LblRepos.Font.Color := GZPalette.Muted;
   LblStatus.Font.Color := GZPalette.Muted;
-  StyleEdit(EditName);
-  StyleEdit(EditProjDir);
-  StyleEdit(EditRepoDir);
+  CardName.Color := GZPalette.Bg; CardName.FillColor := GZPalette.InputBg; CardName.BorderColor := GZPalette.Border; CardName.Invalidate;
+  CardProjDir.Color := GZPalette.Bg; CardProjDir.FillColor := GZPalette.InputBg; CardProjDir.BorderColor := GZPalette.Border; CardProjDir.Invalidate;
+  CardRepoDir.Color := GZPalette.Bg; CardRepoDir.FillColor := GZPalette.InputBg; CardRepoDir.BorderColor := GZPalette.Border; CardRepoDir.Invalidate;
+  CardList.Color := GZPalette.Bg; CardList.FillColor := GZPalette.Surface; CardList.BorderColor := GZPalette.Border; CardList.Invalidate;
+  CardResult.Color := GZPalette.Bg; CardResult.FillColor := GZPalette.SurfaceAlt; CardResult.BorderColor := GZPalette.Border; CardResult.Invalidate;
+  StyleEdit(EditName); EditName.BorderStyle := bsNone; EditName.Font.Size := ZFontSizeCaption;
+  StyleEdit(EditProjDir); EditProjDir.BorderStyle := bsNone; EditProjDir.Font.Size := ZFontSizeCaption;
+  StyleEdit(EditRepoDir); EditRepoDir.BorderStyle := bsNone; EditRepoDir.Font.Size := ZFontSizeCaption;
   StyleMemo(MemoResult, GZPalette.SurfaceAlt);
+  MemoResult.Font.Size := ZFontSizeCaption;
   ListBoxRepos.Color := GZPalette.Surface;
   ListBoxRepos.Font.Color := GZPalette.Text;
   ListBoxRepos.Font.Name := 'Microsoft YaHei UI';
-  if ListBoxRepos.Font.Size < ZFontSizeBody then
-    ListBoxRepos.Font.Size := ZFontSizeBody;
+  ListBoxRepos.Font.Size := ZFontSizeCaption;
+  ZInvalidateTree(Self);
+end;
+
+procedure TZProjectWizardForm.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    BtnCloseClick(nil);
+    Key := 0;
+  end;
 end;
 
 procedure TZProjectWizardForm.FormCreate(Sender: TObject);
 begin
+  KeyPreview := True;
   FRepoDirs := TStringList.Create;
   ApplyTheme;
 end;

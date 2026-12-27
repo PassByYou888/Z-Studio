@@ -1,8 +1,10 @@
 unit ZStudio.ShellUI;
 
-{ Z-Studio 2.14 rendered shell: a vector-drawn, animation-aware desktop UI
-  painted by TZSurface (GDI+) over the LCL host form. The host keeps native
-  LCL TEdit/TMemo overlays for IME, clipboard and password input. }
+{ Z-Studio 2.15 "Flux Workbench" rendered shell: a vector-drawn,
+  animation-aware desktop UI painted by TZSurface (GDI+) over the LCL host
+  form. The host keeps native LCL TEdit/TMemo overlays for IME, clipboard and
+  password input. 2.15 adds an icon navigation rail, command top bar, SDCPP
+  icon set and the indigo / teal Flux palette. }
 
 {$mode objfpc}{$H+}
 
@@ -88,10 +90,10 @@ type
 
   TZPalette = record
     Light: Boolean;
-    Bg, Surface, Surface2, Surface3, Sidebar, TopBar, Border, BorderSoft: TZColor;
-    Text, Text2, Muted, Accent, AccentHover, AccentSoft, OnAccent: TZColor;
+    Bg, Surface, Surface2, Surface3, Sidebar, RailBg, TopBar, Border, BorderSoft: TZColor;
+    Text, Text2, Muted, Accent, AccentHover, AccentSoft, Accent2, Violet, OnAccent: TZColor;
     Success, SuccessSoft, Warning, WarningSoft, Danger, DangerSoft, Info, InfoSoft: TZColor;
-    Scrim, Shadow: TZColor;
+    Scrim, Shadow, Glow, HeroBg, HeroBorder: TZColor;
     Hover, Pressed, Selection: TZColor;
     RepoBg, RepoFg, ModelBg, ModelFg, KnowBg, KnowFg: TZColor;
   end;
@@ -148,6 +150,8 @@ type
     FOnAction: TZShellActionEvent;
     FOnNeedRepaint: TZShellNotifyEvent;
     FOnLayoutInputs: TZShellNotifyEvent;
+    FIconDir: string;
+    function IconPath(const Name: string; WhiteVariant: Boolean): string;
     procedure BuildPalette(Light: Boolean);
     procedure RequestRepaint;
     procedure AddRegion(const Id: string; X, Y, W, H: Integer; Data: Integer = 0;
@@ -183,11 +187,16 @@ type
     procedure BuildDetailBlocks(W: Integer);
     procedure WrapTo(const S: string; MaxW, SizePx: Single; Bold: Boolean; out OutLines: TStringArray);
     function Button(const Caption, Id: string; X, Y, W, H: Integer; Style: Integer;
-      Enabled: Boolean = True; Data: Integer = 0; S: string = ''): Integer;
+      Enabled: Boolean = True; Data: Integer = 0; S: string = ''; const Glyph: string = ''): Integer;
+    function BtnW(const Caption, Glyph: string; SizePx: Single; Bold: Boolean = False): Integer;
     procedure DrawPill(X, Y: Integer; const Caption: string; Bg, Fg: TZColor; SizePx: Single = 11);
     function PillWidth(const Caption: string; SizePx: Single = 11): Integer;
-    procedure DrawKindTile(X, Y: Integer; const KindCode: string; Hovered: Boolean);
-    procedure KindColors(const KindCode: string; out Bg, Fg: TZColor);
+    function KindGlyph(const KindCode: string): string;
+    procedure KindGradient(const KindCode: string; out C1, C2: TZColor);
+    procedure DrawKindTile(X, Y, Size: Integer; const KindCode: string; Hovered: Boolean);
+    procedure DrawGlyph(const Name: string; X, Y, Size: Integer; WhiteVariant: Boolean);
+    procedure DrawIconButton(const Id: string; X, Y, Size: Integer; const Glyph: string;
+      Hovered, Active: Boolean; Data: Integer = 0; S: string = '');
     procedure DrawSpinner(CX, CY, R: Single; Color: TZColor);
     function AnimNow: QWord;
     function TickPhase(PeriodMs: QWord): Single;
@@ -278,71 +287,83 @@ begin
   FPal.Light := Light;
   if Light then
   begin
-    FPal.Bg := ZRGB($F3, $F5, $F9);
+    FPal.Bg := ZRGB($F3, $F5, $FB);
     FPal.Surface := ZRGB($FF, $FF, $FF);
-    FPal.Surface2 := ZRGB($F7, $F9, $FC);
-    FPal.Surface3 := ZRGB($EE, $F2, $F7);
-    FPal.Sidebar := ZRGB($FB, $FC, $FE);
+    FPal.Surface2 := ZRGB($F5, $F7, $FC);
+    FPal.Surface3 := ZRGB($ED, $F1, $F8);
+    FPal.RailBg := ZRGB($FB, $FC, $FF);
+    FPal.Sidebar := FPal.RailBg;
     FPal.TopBar := ZRGB($FF, $FF, $FF);
-    FPal.Border := ZRGB($DD, $E4, $EE);
-    FPal.BorderSoft := ZRGB($EC, $F0, $F6);
+    FPal.Border := ZRGB($DC, $E3, $EF);
+    FPal.BorderSoft := ZRGB($ED, $F1, $F7);
     FPal.Text := ZRGB($0F, $17, $2A);
     FPal.Text2 := ZRGB($33, $41, $55);
     FPal.Muted := ZRGB($64, $74, $8B);
-    FPal.Accent := ZRGB($25, $63, $EB);
-    FPal.AccentHover := ZRGB($1D, $4E, $D8);
-    FPal.AccentSoft := ZRGB($E6, $EF, $FF);
+    FPal.Accent := ZRGB($43, $38, $CA);
+    FPal.AccentHover := ZRGB($37, $30, $A3);
+    FPal.AccentSoft := ZRGB($EE, $F2, $FF);
+    FPal.Accent2 := ZRGB($0D, $94, $88);
+    FPal.Violet := ZRGB($7C, $3A, $ED);
     FPal.OnAccent := ZRGB($FF, $FF, $FF);
-    FPal.Success := ZRGB($0E, $9F, $6E);
-    FPal.SuccessSoft := ZRGB($E1, $F6, $EE);
+    FPal.Success := ZRGB($15, $80, $3D);
+    FPal.SuccessSoft := ZRGB($E7, $F7, $EE);
     FPal.Warning := ZRGB($B4, $53, $09);
-    FPal.WarningSoft := ZRGB($FE, $F2, $CE);
-    FPal.Danger := ZRGB($DC, $26, $26);
-    FPal.DangerSoft := ZRGB($FE, $E5, $E5);
-    FPal.Info := ZRGB($02, $84, $C7);
+    FPal.WarningSoft := ZRGB($FE, $F3, $C7);
+    FPal.Danger := ZRGB($BE, $12, $3C);
+    FPal.DangerSoft := ZRGB($FF, $E4, $E9);
+    FPal.Info := ZRGB($03, $69, $A1);
     FPal.InfoSoft := ZRGB($E0, $F2, $FE);
-    FPal.Scrim := ZRGB($0F, $17, $2A, 122);
-    FPal.Shadow := ZRGB($0F, $17, $2A, 26);
-    FPal.Hover := ZRGB($F1, $F5, $FA);
-    FPal.Pressed := ZRGB($E6, $EC, $F5);
-    FPal.Selection := ZRGB($E6, $EF, $FF);
+    FPal.Scrim := ZRGB($0F, $17, $2A, 132);
+    FPal.Shadow := ZRGB($0F, $17, $2A, 34);
+    FPal.Glow := ZRGB($A5, $B4, $FC);
+    FPal.HeroBg := ZRGB($F7, $F9, $FF);
+    FPal.HeroBorder := ZRGB($DD, $E4, $F5);
+    FPal.Hover := ZRGB($F3, $F6, $FC);
+    FPal.Pressed := ZRGB($E8, $EE, $F8);
+    FPal.Selection := ZRGB($EE, $F2, $FF);
     FPal.RepoBg := ZRGB($E0, $F2, $FE);
     FPal.RepoFg := ZRGB($03, $69, $A1);
-    FPal.ModelBg := ZRGB($F1, $E9, $FE);
-    FPal.ModelFg := ZRGB($6D, $28, $D9);
+    FPal.ModelBg := ZRGB($F3, $E8, $FF);
+    FPal.ModelFg := ZRGB($7E, $22, $CE);
     FPal.KnowBg := ZRGB($FE, $F3, $C7);
-    FPal.KnowFg := ZRGB($92, $40, $0E);
+    FPal.KnowFg := ZRGB($B4, $53, $09);
   end
   else
   begin
-    FPal.Bg := ZRGB($0B, $12, $20);
-    FPal.Surface := ZRGB($11, $1A, $2C);
-    FPal.Surface2 := ZRGB($16, $22, $36);
-    FPal.Surface3 := ZRGB($1C, $2A, $42);
-    FPal.Sidebar := ZRGB($0E, $16, $26);
-    FPal.TopBar := ZRGB($0E, $16, $26);
-    FPal.Border := ZRGB($25, $33, $4C);
-    FPal.BorderSoft := ZRGB($1C, $2A, $40);
-    FPal.Text := ZRGB($F1, $F5, $F9);
+    FPal.Bg := ZRGB($0B, $11, $20);
+    FPal.Surface := ZRGB($11, $1A, $2E);
+    FPal.Surface2 := ZRGB($16, $22, $38);
+    FPal.Surface3 := ZRGB($1C, $2C, $47);
+    FPal.RailBg := ZRGB($0B, $13, $24);
+    FPal.Sidebar := FPal.RailBg;
+    FPal.TopBar := ZRGB($0E, $17, $2A);
+    FPal.Border := ZRGB($26, $36, $50);
+    FPal.BorderSoft := ZRGB($1B, $29, $42);
+    FPal.Text := ZRGB($E8, $EF, $F9);
     FPal.Text2 := ZRGB($CB, $D5, $E1);
-    FPal.Muted := ZRGB($8E, $9F, $B8);
-    FPal.Accent := ZRGB($55, $8F, $FF);
-    FPal.AccentHover := ZRGB($75, $A5, $FF);
-    FPal.AccentSoft := ZRGB($17, $2A, $4D);
-    FPal.OnAccent := ZRGB($0B, $12, $20);
+    FPal.Muted := ZRGB($94, $A3, $B8);
+    FPal.Accent := ZRGB($81, $8C, $F8);
+    FPal.AccentHover := ZRGB($A5, $B4, $FC);
+    FPal.AccentSoft := ZRGB($1E, $2A, $50);
+    FPal.Accent2 := ZRGB($2D, $D4, $BF);
+    FPal.Violet := ZRGB($C0, $84, $FC);
+    FPal.OnAccent := ZRGB($0B, $11, $20);
     FPal.Success := ZRGB($34, $D3, $99);
     FPal.SuccessSoft := ZRGB($11, $33, $28);
     FPal.Warning := ZRGB($FB, $BF, $24);
-    FPal.WarningSoft := ZRGB($38, $2C, $12);
-    FPal.Danger := ZRGB($F8, $71, $71);
-    FPal.DangerSoft := ZRGB($3B, $1B, $1D);
+    FPal.WarningSoft := ZRGB($3A, $2C, $12);
+    FPal.Danger := ZRGB($FB, $71, $85);
+    FPal.DangerSoft := ZRGB($3E, $1A, $27);
     FPal.Info := ZRGB($38, $BD, $F8);
-    FPal.InfoSoft := ZRGB($12, $2B, $3E);
-    FPal.Scrim := ZRGB($02, $06, $0F, 168);
-    FPal.Shadow := ZRGB($00, $00, $00, 90);
-    FPal.Hover := ZRGB($1A, $28, $40);
-    FPal.Pressed := ZRGB($21, $32, $50);
-    FPal.Selection := ZRGB($18, $2C, $51);
+    FPal.InfoSoft := ZRGB($10, $2D, $42);
+    FPal.Scrim := ZRGB($02, $06, $0F, 178);
+    FPal.Shadow := ZRGB($00, $00, $00, 96);
+    FPal.Glow := ZRGB($63, $66, $F1);
+    FPal.HeroBg := ZRGB($13, $20, $3A);
+    FPal.HeroBorder := ZRGB($2A, $3D, $61);
+    FPal.Hover := ZRGB($17, $25, $3F);
+    FPal.Pressed := ZRGB($1F, $31, $50);
+    FPal.Selection := ZRGB($1D, $2B, $54);
     FPal.RepoBg := ZRGB($12, $2B, $3E);
     FPal.RepoFg := ZRGB($7D, $D3, $FC);
     FPal.ModelBg := ZRGB($2A, $1C, $4D);
@@ -350,9 +371,7 @@ begin
     FPal.KnowBg := ZRGB($38, $2C, $12);
     FPal.KnowFg := ZRGB($FC, $D3, $4E);
   end;
-end;
-
-function TZShellUI.RegionKey(const Id: string; Data: Integer; S: string): string;
+end;function TZShellUI.RegionKey(const Id: string; Data: Integer; S: string): string;
 begin
   Result := Id + ':' + IntToStr(Data) + ':' + S;
 end;
@@ -505,74 +524,182 @@ begin
     BuildPalette(FModel^.ThemeLight);
 end;
 
-procedure TZShellUI.KindColors(const KindCode: string; out Bg, Fg: TZColor);
+function TZShellUI.IconPath(const Name: string; WhiteVariant: Boolean): string;
+var
+  Dir, Suffix: string;
+  I: Integer;
 begin
-  if KindCode = 'demo' then
+  Result := '';
+  if Trim(Name) = '' then
+    Exit;
+  if FIconDir = '' then
+  begin
+    FIconDir := '-';
+    Dir := ExcludeTrailingPathDelimiter(ExtractFilePath(ParamStr(0)));
+    for I := 0 to 4 do
+    begin
+      if DirectoryExists(Dir + '\assets\icons\ui') then
+      begin
+        FIconDir := Dir + '\assets\icons\ui';
+        Break;
+      end;
+      Dir := ExcludeTrailingPathDelimiter(ExtractFileDir(Dir));
+      if Dir = '' then
+        Break;
+    end;
+    if (FIconDir = '-') and DirectoryExists(GetCurrentDir + '\assets\icons\ui') then
+      FIconDir := GetCurrentDir + '\assets\icons\ui';
+  end;
+  if (FIconDir = '') or (FIconDir = '-') then
+    Exit;
+  if WhiteVariant then
+    Suffix := '_w.png'
+  else if FPal.Light then
+    Suffix := '_d.png'
+  else
+    Suffix := '_l.png';
+  Result := FIconDir + '\' + LowerCase(Trim(Name)) + Suffix;
+end;
+
+function TZShellUI.KindGlyph(const KindCode: string): string;
+begin
+  if KindCode = 'demo' then Result := 'demos'
+  else if KindCode = 'repo' then Result := 'repos'
+  else if KindCode = 'model' then Result := 'models'
+  else if KindCode = 'knowledge' then Result := 'knowledge'
+  else if KindCode = 'project' then Result := 'projects'
+  else if KindCode = 'update' then Result := 'updates'
+  else Result := 'grid';
+end;
+
+procedure TZShellUI.KindGradient(const KindCode: string; out C1, C2: TZColor);
+begin
+  if FPal.Light then
+  begin
+    if KindCode = 'demo' then
+    begin
+      C1 := ZRGB($4F, $46, $E5); C2 := ZRGB($7C, $3A, $ED);
+    end
+    else if KindCode = 'repo' then
+    begin
+      C1 := ZRGB($02, $84, $C7); C2 := ZRGB($06, $B6, $D4);
+    end
+    else if KindCode = 'model' then
+    begin
+      C1 := ZRGB($7C, $3A, $ED); C2 := ZRGB($DB, $27, $77);
+    end
+    else if KindCode = 'knowledge' then
+    begin
+      C1 := ZRGB($D9, $77, $06); C2 := ZRGB($F5, $9E, $0B);
+    end
+    else if KindCode = 'project' then
+    begin
+      C1 := ZRGB($0D, $94, $88); C2 := ZRGB($16, $A3, $4A);
+    end
+    else if KindCode = 'update' then
+    begin
+      C1 := ZRGB($25, $63, $EB); C2 := ZRGB($38, $BD, $F8);
+    end
+    else
+    begin
+      C1 := ZRGB($47, $55, $69); C2 := ZRGB($64, $74, $8B);
+    end;
+  end
+  else
+  begin
+    if KindCode = 'demo' then
+    begin
+      C1 := ZRGB($81, $8C, $F8); C2 := ZRGB($C0, $84, $FC);
+    end
+    else if KindCode = 'repo' then
+    begin
+      C1 := ZRGB($38, $BD, $F8); C2 := ZRGB($2D, $D4, $BF);
+    end
+    else if KindCode = 'model' then
+    begin
+      C1 := ZRGB($C0, $84, $FC); C2 := ZRGB($F4, $72, $B6);
+    end
+    else if KindCode = 'knowledge' then
+    begin
+      C1 := ZRGB($FB, $BF, $24); C2 := ZRGB($FB, $92, $3C);
+    end
+    else if KindCode = 'project' then
+    begin
+      C1 := ZRGB($2D, $D4, $BF); C2 := ZRGB($4A, $DE, $80);
+    end
+    else if KindCode = 'update' then
+    begin
+      C1 := ZRGB($60, $A5, $FA); C2 := ZRGB($38, $BD, $F8);
+    end
+    else
+    begin
+      C1 := ZRGB($94, $A3, $B8); C2 := ZRGB($64, $74, $8B);
+    end;
+  end;
+end;
+
+procedure TZShellUI.DrawGlyph(const Name: string; X, Y, Size: Integer; WhiteVariant: Boolean);
+var
+  P: string;
+begin
+  P := IconPath(Name, WhiteVariant);
+  if P <> '' then
+    FSurface.DrawImage(P, X, Y, Size, Size, 0);
+end;
+
+procedure TZShellUI.DrawKindTile(X, Y, Size: Integer; const KindCode: string; Hovered: Boolean);
+var
+  C1, C2: TZColor;
+  IconSize: Integer;
+begin
+  KindGradient(KindCode, C1, C2);
+  if Hovered then
+  begin
+    FSurface.FillRoundRect(X - 1, Y - 1, Size + 2, Size + 2, Size div 3 + 2, ZAlpha(FPal.Glow, 70));
+    FSurface.FillRoundRectGradient(X, Y, Size, Size, Size div 3,
+      ZMix(C1, ZRGB($FF, $FF, $FF), 0.10), ZMix(C2, ZRGB($FF, $FF, $FF), 0.10));
+  end
+  else
+    FSurface.FillRoundRectGradient(X, Y, Size, Size, Size div 3, C1, C2);
+  IconSize := Round(Size * 0.55);
+  DrawGlyph(KindGlyph(KindCode), X + (Size - IconSize) div 2,
+    Y + (Size - IconSize) div 2, IconSize, True);
+end;
+
+procedure TZShellUI.DrawIconButton(const Id: string; X, Y, Size: Integer; const Glyph: string;
+  Hovered, Active: Boolean; Data: Integer; S: string);
+var
+  Bg, Fg: TZColor;
+  GS: Integer;
+begin
+  if Active then
   begin
     Bg := FPal.AccentSoft;
     Fg := FPal.Accent;
   end
-  else if KindCode = 'repo' then
+  else if Hovered then
   begin
-    Bg := FPal.RepoBg;
-    Fg := FPal.RepoFg;
-  end
-  else if KindCode = 'model' then
-  begin
-    Bg := FPal.ModelBg;
-    Fg := FPal.ModelFg;
-  end
-  else if KindCode = 'knowledge' then
-  begin
-    Bg := FPal.KnowBg;
-    Fg := FPal.KnowFg;
-  end
-  else if KindCode = 'project' then
-  begin
-    Bg := FPal.SuccessSoft;
-    Fg := FPal.Success;
-  end
-  else if KindCode = 'update' then
-  begin
-    Bg := FPal.InfoSoft;
-    Fg := FPal.Info;
+    Bg := FPal.Hover;
+    Fg := FPal.Text;
   end
   else
   begin
-    Bg := FPal.Surface3;
-    Fg := FPal.Text2;
+    Bg := FPal.TopBar;
+    Fg := FPal.Muted;
   end;
-end;
-
-procedure TZShellUI.DrawKindTile(X, Y: Integer; const KindCode: string; Hovered: Boolean);
-var
-  Bg, Fg: TZColor;
-  Glyph: string;
-begin
-  KindColors(KindCode, Bg, Fg);
-  FSurface.FillRoundRect(X, Y, 32, 32, 9, Bg);
-  if KindCode = 'demo' then
-    Glyph := '▶'
-  else if KindCode = 'repo' then
-    Glyph := '◇'
-  else if KindCode = 'model' then
-    Glyph := 'M'
-  else if KindCode = 'knowledge' then
-    Glyph := '文'
-  else if KindCode = 'project' then
-    Glyph := 'P'
-  else if KindCode = 'update' then
-    Glyph := 'N'
-  else
-    Glyph := '·';
-  FSurface.Text(Glyph, X, Y + 6, 32, 12.5, Fg, True, zaCenter, False);
+  FSurface.FillRoundRect(X, Y, Size, Size, 10, Bg);
+  if Active then
+    FSurface.StrokeRoundRect(X + 0.5, Y + 0.5, Size - 1, Size - 1, 10, ZAlpha(FPal.Accent, 90), 1);
+  GS := Round(Size * 0.46);
+  DrawGlyph(Glyph, X + (Size - GS) div 2, Y + (Size - GS) div 2, GS, False);
+  AddRegion(Id, X, Y, Size, Size, Data, S, True, True);
 end;
 
 function TZShellUI.PillWidth(const Caption: string; SizePx: Single): Integer;
 begin
-  Result := Round(FSurface.TextWidth(Caption, SizePx, True)) + 16;
-  if Result < 28 then
-    Result := 28;
+  Result := Round(FSurface.TextWidth(Caption, SizePx, True)) + 18;
+  if Result < 30 then
+    Result := 30;
 end;
 
 procedure TZShellUI.DrawPill(X, Y: Integer; const Caption: string; Bg, Fg: TZColor; SizePx: Single);
@@ -581,7 +708,7 @@ var
   H: Single;
 begin
   W := PillWidth(Caption, SizePx);
-  H := SizePx + 8;
+  H := SizePx + 9;
   FSurface.FillRoundRect(X, Y, W, H, H / 2, Bg);
   FSurface.Text(Caption, X, Y + (H - SizePx * 1.32) / 2, W, SizePx, Fg, True, zaCenter, False);
 end;
@@ -592,28 +719,49 @@ var
 begin
   FSurface.StrokeCircle(CX, CY, R, ZAlpha(Color, 48), 2.6);
   if FAnimations then
-    A := TickPhase(1800) * 360
+    A := TickPhase(1500) * 360
   else
     A := 40;
   FSurface.Arc(CX, CY, R, A, 110, Color, 2.8);
   FSurface.Arc(CX, CY, R, A + 180, 55, ZAlpha(Color, 170), 2.4);
 end;
 
+function TZShellUI.BtnW(const Caption, Glyph: string; SizePx: Single; Bold: Boolean): Integer;
+begin
+  Result := Round(FSurface.TextWidth(Caption, SizePx, Bold)) + 30;
+  if Glyph <> '' then
+    Inc(Result, 19 + 6);
+  if Result < 76 then
+    Result := 76;
+end;
+
 function TZShellUI.Button(const Caption, Id: string; X, Y, W, H: Integer; Style: Integer;
-  Enabled: Boolean; Data: Integer; S: string): Integer;
+  Enabled: Boolean; Data: Integer; S: string; const Glyph: string): Integer;
 var
   Hov, Prs: Boolean;
-  Bg, Fg, Bd: TZColor;
+  Bg, Fg, Bd, ShadowC: TZColor;
+  Rad, IconSz, TxtW, TotalW: Single;
+  TX, IX, TY, IY: Single;
+  IconFile: string;
+  WhiteIcon: Boolean;
+  HasBorder: Boolean;
 begin
   Hov := Enabled and Hover(Id, Data, S);
   Prs := Enabled and Pressed(Id, Data, S);
+  Rad := 10;
+  if H > 40 then
+    Rad := 11;
+  HasBorder := True;
+  WhiteIcon := False;
   if Style = 1 then
   begin
+    HasBorder := False;
     if not Enabled then
     begin
       Bg := FPal.Surface3;
       Fg := FPal.Muted;
       Bd := FPal.Surface3;
+      WhiteIcon := False;
     end
     else
     begin
@@ -623,29 +771,38 @@ begin
         Bg := FPal.AccentHover
       else
         Bg := FPal.Accent;
-      Fg := FPal.OnAccent;
+      if FPal.Light then
+      begin
+        Fg := ZRGB($FF, $FF, $FF);
+        WhiteIcon := True;
+      end
+      else
+        Fg := ZRGB($0B, $11, $20);
       Bd := Bg;
     end;
-    FSurface.FillRoundRect(X, Y, W, H, 9, Bg);
+    FSurface.FillRoundRect(X, Y + 1, W, H, Rad, ZAlpha(FPal.Accent, 34));
+    FSurface.FillRoundRect(X, Y, W, H, Rad, Bg);
   end
   else if Style = 2 then
   begin
-    if Hov then
-      FSurface.FillRoundRect(X, Y, W, H, 9, FPal.Hover)
-    else if Prs then
-      FSurface.FillRoundRect(X, Y, W, H, 9, FPal.Pressed);
+    HasBorder := False;
+    if Prs then
+      Bg := FPal.Pressed
+    else if Hov then
+      Bg := FPal.Hover
+    else
+      Bg := FPal.TopBar;
+    FSurface.FillRoundRect(X, Y, W, H, Rad, Bg);
     if not Enabled then
       Fg := FPal.Muted
+    else if Hov then
+      Fg := FPal.Text
     else
       Fg := FPal.Text2;
+    Bd := Bg;
   end
   else if Style = 3 then
   begin
-    if Hov then
-      Bg := FPal.DangerSoft
-    else
-      Bg := FPal.Surface;
-    Bd := FPal.Danger;
     if not Enabled then
     begin
       Bg := FPal.Surface2;
@@ -653,9 +810,15 @@ begin
       Fg := FPal.Muted;
     end
     else
+    begin
+      Bg := FPal.DangerSoft;
+      if Hov then
+        Bg := ZMix(FPal.DangerSoft, FPal.Danger, 0.10);
+      Bd := ZAlpha(FPal.Danger, 170);
       Fg := FPal.Danger;
-    FSurface.FillRoundRect(X, Y, W, H, 9, Bg);
-    FSurface.StrokeRoundRect(X, Y, W, H, 9, Bd, 1);
+    end;
+    FSurface.FillRoundRect(X, Y, W, H, Rad, Bg);
+    FSurface.StrokeRoundRect(X + 0.5, Y + 0.5, W - 1, H - 1, Rad, Bd, 1);
   end
   else
   begin
@@ -668,91 +831,157 @@ begin
     else
     begin
       if Prs then
-        Bg := FPal.Pressed
+      begin
+        Bg := FPal.AccentSoft;
+        Bd := FPal.Accent;
+      end
       else if Hov then
-        Bg := FPal.Hover
+      begin
+        Bg := FPal.AccentSoft;
+        Bd := ZAlpha(FPal.Accent, 150);
+      end
       else
+      begin
         Bg := FPal.Surface;
-      Bd := FPal.Border;
-      Fg := FPal.Text2;
+        Bd := FPal.Border;
+      end;
+      Fg := FPal.Text;
     end;
-    FSurface.FillRoundRect(X, Y, W, H, 9, Bg);
-    FSurface.StrokeRoundRect(X, Y, W, H, 9, Bd, 1);
+    FSurface.FillRoundRect(X, Y, W, H, Rad, Bg);
+    FSurface.StrokeRoundRect(X + 0.5, Y + 0.5, W - 1, H - 1, Rad, Bd, 1);
   end;
-  FSurface.Text(Caption, X + 4, Y + (H - 12.5 * 1.32) / 2, W - 8, 12.5, Fg, Style = 1, zaCenter, True);
+
+  IconFile := '';
+  if Glyph <> '' then
+    IconFile := IconPath(Glyph, WhiteIcon and Enabled);
+  IconSz := 17;
+  if H >= 38 then
+    IconSz := 18;
+  TxtW := 0;
+  if Caption <> '' then
+    TxtW := FSurface.TextWidth(Caption, 12.5, Style = 1);
+  TotalW := TxtW;
+  if IconFile <> '' then
+  begin
+    if Caption <> '' then
+      TotalW := TotalW + IconSz + 6
+    else
+      TotalW := IconSz;
+  end;
+  IX := X + (W - TotalW) / 2;
+  TX := IX;
+  if IconFile <> '' then
+  begin
+    IY := Y + (H - IconSz) / 2;
+    FSurface.DrawImage(IconFile, Round(IX), Round(IY), IconSz, IconSz, 0);
+    TX := IX + IconSz + 6;
+  end;
+  if Caption <> '' then
+  begin
+    TY := Y + (H - 12.5 * 1.32) / 2;
+    FSurface.Text(Caption, TX, TY, TxtW + 4, 12.5, Fg, Style = 1, zaLeft, False);
+  end;
   if Enabled then
     AddRegion(Id, X, Y, W, H, Data, S, True, True);
   Result := W;
-end;
-
-procedure TZShellUI.DrawTopBar;
+end;procedure TZShellUI.DrawTopBar;
 var
-  X, Y, TickerX, TickerW, Tx: Integer;
-  TickerText: string;
+  X, Y, TickerX, TickerW, Tx, SearchW, SearchX, ContactsW: Integer;
+  TickerText, Badge: string;
   I: Integer;
   ScrollOffset, TextW, DotA: Single;
-  HasBadge: Boolean;
-  Badge: string;
   Comm: TZCommunity;
   UnreadN: Integer;
 begin
   FSurface.FillRect(0, 0, FWidth, FTopH, FPal.TopBar);
   FSurface.Line(0, FTopH - 0.5, FWidth, FTopH - 0.5, FPal.Border, 1);
+  { 2px flux accent line at the very top }
+  FSurface.FillRoundRectGradient(0, 0, FWidth, 2, 0, FPal.Accent, FPal.Accent2, False);
+  { subtle decorative rings behind the right controls }
+  FSurface.StrokeCircle(FWidth - 70, 2, 54, ZAlpha(FPal.Accent, 20), 1.2);
+  FSurface.StrokeCircle(FWidth - 12, 58, 34, ZAlpha(FPal.Accent2, 22), 1.2);
 
-  { Brand tile + wordmark }
-  FSurface.FillRoundRectGradient(16, 15, 30, 30, 9, ZRGB($25, $63, $EB), ZRGB($0E, $9F, $AE));
-  FSurface.Text('Z', 16, 21, 30, 16, FPal.OnAccent, True, zaCenter, False);
-  FSurface.Text('Z-Studio', 54, 15, 130, 15.5, FPal.Text, True, zaLeft, False);
-  FSurface.Text('v' + FModel^.Version, 54, 36, 110, 10.5, FPal.Muted, False, zaLeft, False);
+  { Brand tile }
+  FSurface.FillRoundRectGradient(16, 12, 40, 40, 12, FPal.Accent, FPal.Violet);
+  FSurface.FillRoundRectGradient(22, 18, 28, 28, 8, ZAlpha(ZRGB($FF, $FF, $FF), 40), ZAlpha(ZRGB($FF, $FF, $FF), 0));
+  FSurface.Text('Z', 16, 21, 40, 18, ZRGB($FF, $FF, $FF), True, zaCenter, False);
 
-  { Right buttons first to compute ticker area }
+  { Page title and subtitle }
+  X := FSideW + 16;
+  FSurface.Text('Z-Studio', X, 12, 280, 20.5, FPal.Text, True, zaLeft, False);
+  FSurface.Text('Z 系开源资料库与运行工作台  ·  v' + FModel^.Version, X, 39, 300, 11, FPal.Muted, False, zaLeft, False);
+
+  { Right controls }
   X := FWidth - 16;
-  { Menu pill }
-  X := X - 76;
-  Button('菜单 ▾', 'menu', X, 14, 76, 32, 0);
-  { Theme toggle }
-  X := X - 42;
-  if FPal.Light then
-    Button('☾', 'theme', X, 14, 34, 32, 2)
-  else
-    Button('☀', 'theme', X, 14, 34, 32, 2);
+  { Menu }
+  X := X - 38;
+  DrawIconButton('menu', X, 13, 38, 'grid', Hover('menu', 0, ''), False);
+  { Theme }
+  X := X - 6 - 38;
+  DrawIconButton('theme', X, 13, 38, 'theme', Hover('theme', 0, ''), False);
   { Refresh }
-  X := X - 42;
-  Button('↻', 'refresh', X, 14, 34, 32, 2);
-  { Community button with unread badge }
+  X := X - 6 - 38;
+  DrawIconButton('refresh', X, 13, 38, 'refresh', Hover('refresh', 0, ''), False);
+  { Contacts with unread badge }
   Comm := FModel^.Community;
   UnreadN := 0;
   if Comm <> nil then
     UnreadN := Comm.Unread + Comm.FriendRequests;
-  X := X - 92;
-  Button('联系人', 'comm.open', X, 14, 92, 32, 0, True, 0);
+  ContactsW := BtnW('联系人', 'contacts', 12.5, True);
+  if ContactsW < 98 then ContactsW := 98;
+  X := X - 10 - ContactsW;
+  Button('联系人', 'comm.open', X, 13, ContactsW, 38, 0, True, 0, '', 'contacts');
   if UnreadN > 0 then
   begin
-    if UnreadN > 99 then
-      Badge := '99+'
-    else
-      Badge := IntToStr(UnreadN);
-    FSurface.FillRoundRect(X + 62, 8, PillWidth(Badge, 9) + 2, 16, 8, FPal.Danger);
-    FSurface.Text(Badge, X + 62, 10, PillWidth(Badge, 9) + 2, 9, FPal.OnAccent, True, zaCenter, False);
+    if UnreadN > 99 then Badge := '99+' else Badge := IntToStr(UnreadN);
+    FSurface.FillRoundRect(X + ContactsW - 16, 8, PillWidth(Badge, 9) + 4, 16, 8, FPal.Danger);
+    FSurface.Text(Badge, X + ContactsW - 16, 10, PillWidth(Badge, 9) + 4, 9,
+      ZRGB($FF, $FF, $FF), True, zaCenter, False);
   end;
 
-  { Ticker pill in the center }
-  TickerX := 208;
-  TickerW := X - TickerX - 14;
-  if TickerW > 160 then
+  { Search capsule }
+  if FWidth >= 1280 then SearchW := 320
+  else if FWidth >= 1100 then SearchW := 250
+  else SearchW := 210;
+  SearchX := X - 12 - SearchW;
+  if SearchX < 430 then
   begin
-    FSurface.FillRoundRect(TickerX, 14, TickerW, 32, 16, FPal.Surface2);
-    { live pulse dot }
+    SearchX := 430;
+    SearchW := Max(160, X - 12 - SearchX);
+  end;
+  FSurface.FillRoundRect(SearchX, 14, SearchW, 36, 18, FPal.Surface2);
+  if FActiveInput = 'search' then
+    FSurface.StrokeRoundRect(SearchX + 0.5, 14.5, SearchW - 1, 35, 18, FPal.Accent, 1.4)
+  else
+    FSurface.StrokeRoundRect(SearchX + 0.5, 14.5, SearchW - 1, 35, 18, FPal.BorderSoft, 1);
+  DrawGlyph('search', SearchX + 13, 24, 16, False);
+  if Trim(FModel^.SearchText) <> '' then
+    FSurface.Text(FModel^.SearchText, SearchX + 37, 23, SearchW - 70, 12.5, FPal.Text, False, zaLeft, True)
+  else
+    FSurface.Text('搜索资料、项目或分类  Ctrl+K', SearchX + 37, 23, SearchW - 48, 12,
+      FPal.Muted, False, zaLeft, True);
+  if Trim(FModel^.SearchText) <> '' then
+    DrawIconButton('search.clear', SearchX + SearchW - 30, 19, 26, 'close',
+      Hover('search.clear', 0, ''), False);
+  FSearchRect := ZR(SearchX, 14, SearchX + SearchW, 50);
+  AddRegion('focus.search', SearchX, 14, SearchW, 36, 0, '', True, True);
+  SetInputRect('search', SearchX + 36, 21, SearchW - 68, 22);
+
+  { Dynamic ticker between title and search }
+  TickerX := 380;
+  TickerW := SearchX - TickerX - 14;
+  if TickerW >= 150 then
+  begin
+    FSurface.FillRoundRect(TickerX, 17, TickerW, 30, 15, FPal.Surface2);
     DotA := 255;
     if FAnimations then
       DotA := 150 + 105 * (0.5 + 0.5 * Cos(TickPhase(1700) * 2 * Pi));
-    FSurface.FillCircle(TickerX + 16, 30, 4, ZAlpha(FPal.Success, Round(DotA)));
+    FSurface.FillCircle(TickerX + 15, 32, 3.6, ZAlpha(FPal.Success, Round(DotA)));
     if FAnimations then
-      FSurface.StrokeCircle(TickerX + 16, 30, 5 + 3 * TickPhase(1700),
+      FSurface.StrokeCircle(TickerX + 15, 32, 4.5 + 3 * TickPhase(1700),
         ZAlpha(FPal.Success, Round(70 * (1 - TickPhase(1700)))), 1.2);
-    FSurface.Text('动态', TickerX + 27, 22, 34, 11, FPal.Accent, True, zaLeft, False);
-    FSurface.Line(TickerX + 58, 22, TickerX + 58, 38, FPal.Border, 1);
-
+    FSurface.Text('动态', TickerX + 25, 24.5, 30, 10.5, FPal.Accent, True, zaLeft, False);
+    FSurface.Line(TickerX + 55, 24, TickerX + 55, 40, FPal.Border, 1);
     TickerText := '';
     if (FModel <> nil) and (Length(FModel^.Ticker) > 0) then
     begin
@@ -761,86 +990,96 @@ begin
         TickerText := TickerText + '     ·     ' + FModel^.Ticker[I];
     end;
     if TickerText = '' then
-      TickerText := 'Z-Studio 已连接 zpascal.net · 全部资料来自官方运营数据';
-    FSurface.PushClipRect(TickerX + 66, 14, TickerW - 74, 32);
-    TextW := FSurface.TextWidth(TickerText, 12, False);
-    if FAnimations and (TextW > TickerW - 82) then
+      TickerText := 'Z-Studio 已连接 zpascal.net · 资料来自官方运营数据';
+    FSurface.PushClipRect(TickerX + 63, 17, TickerW - 72, 30);
+    TextW := FSurface.TextWidth(TickerText, 11.5, False);
+    if FAnimations and (TextW > TickerW - 80) then
     begin
-      ScrollOffset := Frac((AnimNow / 1000.0) * 42 / (TextW + 80)) * (TextW + 80);
-      Tx := TickerX + 66 - Round(ScrollOffset);
-      FSurface.Text(TickerText, Tx, 22, TextW + 40, 12, FPal.Text2, False, zaLeft, False);
+      ScrollOffset := Frac((AnimNow / 1000.0) * 38 / (TextW + 80)) * (TextW + 80);
+      Tx := TickerX + 63 - Round(ScrollOffset);
+      FSurface.Text(TickerText, Tx, 25, TextW + 40, 11.5, FPal.Text2, False, zaLeft, False);
     end
     else
-      FSurface.Text(TickerText, TickerX + 66, 22, TickerW - 78, 12, FPal.Text2, False, zaLeft, True);
+      FSurface.Text(TickerText, TickerX + 63, 25, TickerW - 74, 11.5, FPal.Text2, False, zaLeft, True);
     FSurface.ResetClip;
-    AddRegion('comm.feed', TickerX, 14, TickerW, 32, 0, '', True, True);
+    AddRegion('comm.feed', TickerX, 17, TickerW, 30, 0, '', True, True);
   end;
-end;
-
-procedure TZShellUI.DrawSidebar;
+end;procedure TZShellUI.DrawSidebar;
 var
-  X, Y, I, ItemH, ItemY, W: Integer;
-  TotalW: Single;
-  TitleTxt, CountTxt: string;
-  Active: Boolean;
-  ItemBg: TZColor;
+  X, W, I, ItemH, ItemY, IconSize, IconX, Y, LabsY: Integer;
+  Active, Hov: Boolean;
   Comm: TZCommunity;
-  UnreadN: Integer;
+  UnreadN, BadgeW: Integer;
   Counts: array[0..4] of string;
-  Labels: array[0..4] of string;
   Codes: array[0..4] of string;
-  Hovered: Boolean;
-  TxtW: Single;
+  Icons: array[0..4] of string;
+  Labels: array[0..4] of string;
+  Short: string;
+  Code: string;
 begin
-  FSurface.FillRect(0, FTopH, FSideW, FHeight - FTopH - FStatusH, FPal.Sidebar);
+  FSurface.FillRect(0, FTopH, FSideW, FHeight - FTopH - FStatusH, FPal.RailBg);
   FSurface.Line(FSideW - 0.5, FTopH, FSideW - 0.5, FHeight - FStatusH, FPal.Border, 1);
 
-  X := 14;
-  W := FSideW - 28;
-  Y := FTopH + 14;
+  W := FSideW - 16;
+  X := 8;
+  Y := FTopH + 10;
+  FSurface.Text('资料库', 0, Y, FSideW, 9.5, FPal.Muted, True, zaCenter, False);
+  Inc(Y, 20);
 
-  { Library section }
-  FSurface.Text('资料库', X + 6, Y, 120, 10.5, FPal.Muted, True, zaLeft, False);
-  Inc(Y, 24);
-  ItemH := 34;
+  { Keep all library + tool items inside the available rail height. }
+  ItemH := 46;
+  if FHeight - FTopH - FStatusH < 760 then
+    ItemH := 42;
+  IconSize := 28;
+  IconX := (FSideW - IconSize) div 2;
+
   for I := 0 to High(FModel^.Kinds) do
   begin
-    ItemY := Y + I * (ItemH + 2);
-    Active := FModel^.Kinds[I].Code = FModel^.ActiveKind;
-    if Hover('nav', I, FModel^.Kinds[I].Code) then
-      ItemBg := FPal.Hover
-    else if Active then
-      ItemBg := FPal.AccentSoft
-    else
-      ItemBg := FPal.Sidebar;
-    if Active or Hover('nav', I, FModel^.Kinds[I].Code) then
-      FSurface.FillRoundRect(X, ItemY, W, ItemH, 9, ItemBg);
+    ItemY := Y + I * ItemH;
+    Code := FModel^.Kinds[I].Code;
+    Active := Code = FModel^.ActiveKind;
+    Hov := Hover('nav', I, Code);
     if Active then
-      FSurface.FillRoundRect(X, ItemY + 7, 3, ItemH - 14, 3, ZRGB($25, $63, $EB));
+      FSurface.FillRoundRect(6, ItemY + 2, FSideW - 12, ItemH - 4, 13, FPal.AccentSoft)
+    else if Hov then
+      FSurface.FillRoundRect(6, ItemY + 2, FSideW - 12, ItemH - 4, 13, FPal.Hover);
     if Active then
-      FSurface.Text(FModel^.Kinds[I].Caption, X + 16, ItemY + (ItemH - 12.5 * 1.32) / 2,
-        W - 62, 12.5, FPal.Accent, True, zaLeft, False)
+    begin
+      FSurface.FillRoundRect(0, ItemY + ItemH / 2 - 11, 3, 22, 1.5, FPal.Accent);
+      FSurface.FillCircle(3, ItemY + ItemH / 2, 2, FPal.Accent);
+    end;
+    if Active or Hov then
+      DrawKindTile(IconX, ItemY + 4, IconSize, Code, Hov and not Active)
     else
-      FSurface.Text(FModel^.Kinds[I].Caption, X + 16, ItemY + (ItemH - 12.5 * 1.32) / 2,
-        W - 62, 12.5, FPal.Text2, Active, zaLeft, False);
-    if FModel^.Kinds[I].CountText <> '' then
-      FSurface.Text(FModel^.Kinds[I].CountText, X + W - 46, ItemY + (ItemH - 11 * 1.32) / 2,
-        38, 10.5, FPal.Muted, False, zaRight, False);
-    AddRegion('nav', X, ItemY, W, ItemH, I, FModel^.Kinds[I].Code, True, True);
+    begin
+      FSurface.FillRoundRect(IconX, ItemY + 4, IconSize, IconSize, 9, FPal.Surface2);
+      DrawGlyph(KindGlyph(Code), IconX + 6, ItemY + 10, IconSize - 12, False);
+    end;
+    Short := FModel^.Kinds[I].Caption;
+    if KindGlyph(Code) = 'demos' then Short := '演示'
+    else if KindGlyph(Code) = 'repos' then Short := '仓库'
+    else if KindGlyph(Code) = 'models' then Short := '模型'
+    else if KindGlyph(Code) = 'knowledge' then Short := '知识'
+    else if KindGlyph(Code) = 'projects' then Short := '项目'
+    else if KindGlyph(Code) = 'updates' then Short := '动态';
+    LabsY := ItemY + IconSize + 6;
+    FSurface.Text(Short, 0, LabsY, FSideW, 9.5,
+      FPal.Accent, Active, zaCenter, True);
+    LabsY := 0;
+    AddRegion('nav', 6, ItemY + 2, FSideW - 12, ItemH - 4, I, Code, True, True);
   end;
 
-  Inc(Y, (Length(FModel^.Kinds)) * (ItemH + 2) + 10);
-  FSurface.Line(X + 6, Y, X + W - 6, Y, FPal.BorderSoft, 1);
-  Inc(Y, 12);
+  Inc(Y, Length(FModel^.Kinds) * ItemH + 6);
+  FSurface.Line(12, Y, FSideW - 12, Y, FPal.BorderSoft, 1);
+  Inc(Y, 5);
+  FSurface.Text('工作台', 0, Y, FSideW, 9.5, FPal.Muted, True, zaCenter, False);
+  Inc(Y, 18);
 
-  FSurface.Text('工作台', X + 6, Y, 120, 10.5, FPal.Muted, True, zaLeft, False);
-  Inc(Y, 24);
-
-  Labels[0] := '依赖库中心'; Codes[0] := 'deps'; Counts[0] := '';
-  Labels[1] := '项目接入'; Codes[1] := 'wizard'; Counts[1] := '';
-  Labels[2] := 'AI / MCP 助手'; Codes[2] := 'ai'; Counts[2] := '';
-  Labels[3] := '联系人中心'; Codes[3] := 'community'; Counts[3] := '';
-  Labels[4] := '设置'; Codes[4] := 'settings'; Counts[4] := '';
+  Labels[0] := '依赖'; Codes[0] := 'deps'; Icons[0] := 'deps'; Counts[0] := '';
+  Labels[1] := '接入'; Codes[1] := 'wizard'; Icons[1] := 'wizard'; Counts[1] := '';
+  Labels[2] := 'AI / MCP'; Codes[2] := 'ai'; Icons[2] := 'ai'; Counts[2] := '';
+  Labels[3] := '联系人'; Codes[3] := 'community'; Icons[3] := 'contacts'; Counts[3] := '';
+  Labels[4] := '设置'; Codes[4] := 'settings'; Icons[4] := 'settings'; Counts[4] := '';
   Comm := FModel^.Community;
   UnreadN := 0;
   if Comm <> nil then
@@ -852,168 +1091,126 @@ begin
 
   for I := 0 to 4 do
   begin
-    ItemY := Y + I * (ItemH + 2);
-    Hovered := Hover('tool', I, Codes[I]);
-    if Hovered then
-      FSurface.FillRoundRect(X, ItemY, W, ItemH, 9, FPal.Hover);
-    if Comm <> nil then
-      if (Codes[I] = 'community') and Comm.Open then
-        FSurface.FillRoundRect(X, ItemY, W, ItemH, 9, FPal.AccentSoft);
-    TotalW := FSurface.TextWidth(Labels[I], 12.5, False);
-    FSurface.Text(Labels[I], X + 16, ItemY + (ItemH - 12.5 * 1.32) / 2,
-      W - 50, 12.5, FPal.Text2, False, zaLeft, False);
+    ItemY := Y + I * ItemH;
+    Hov := Hover('tool', I, Codes[I]);
+    Active := (Comm <> nil) and (Codes[I] = 'community') and Comm.Open;
+    if Active then
+      FSurface.FillRoundRect(6, ItemY + 2, FSideW - 12, ItemH - 4, 13, FPal.AccentSoft)
+    else if Hov then
+      FSurface.FillRoundRect(6, ItemY + 2, FSideW - 12, ItemH - 4, 13, FPal.Hover);
+    if Active then
+      FSurface.FillRoundRect(0, ItemY + ItemH / 2 - 11, 3, 22, 1.5, FPal.Accent);
+    if Active then
+    begin
+      FSurface.FillRoundRectGradient(IconX, ItemY + 4, IconSize, IconSize, 9, FPal.Accent, FPal.Violet);
+      DrawGlyph(Icons[I], IconX + 6, ItemY + 10, IconSize - 12, True);
+    end
+    else if Hov then
+    begin
+      FSurface.FillRoundRect(IconX, ItemY + 4, IconSize, IconSize, 9, FPal.AccentSoft);
+      DrawGlyph(Icons[I], IconX + 6, ItemY + 10, IconSize - 12, False);
+    end
+    else
+    begin
+      FSurface.FillRoundRect(IconX, ItemY + 4, IconSize, IconSize, 9, FPal.Surface2);
+      DrawGlyph(Icons[I], IconX + 6, ItemY + 10, IconSize - 12, False);
+    end;
+    FSurface.Text(Labels[I], 0, ItemY + IconSize + 6, FSideW, 9,
+      FPal.Accent, Active, zaCenter, True);
     if Counts[I] <> '' then
     begin
-      if Codes[I] = 'community' then
-      begin
-        TxtW := 22;
-        if Counts[I] = '99+' then TxtW := 28;
-        FSurface.FillRoundRect(X + W - TxtW - 8, ItemY + 8, TxtW, 18, 9, FPal.Danger);
-        FSurface.Text(Counts[I], X + W - TxtW - 8, ItemY + 10, TxtW, 10, FPal.OnAccent, True, zaCenter, False);
-      end;
+      BadgeW := 16;
+      if Length(Counts[I]) > 1 then BadgeW := 22;
+      FSurface.FillRoundRect(IconX + IconSize - 8, ItemY + 1, BadgeW, 14, 7, FPal.Danger);
+      FSurface.Text(Counts[I], IconX + IconSize - 8, ItemY + 2.5, BadgeW, 8.5,
+        ZRGB($FF, $FF, $FF), True, zaCenter, False);
     end;
-    AddRegion('tool', X, ItemY, W, ItemH, I, Codes[I], True, True);
+    AddRegion('tool', 6, ItemY + 2, FSideW - 12, ItemH - 4, I, Codes[I], True, True);
   end;
 
-  { Bottom source + site card }
-  Y := FHeight - FStatusH - 84;
-  if Y < FTopH + 20 then
-    Exit;
-  FSurface.FillRoundRect(12, Y, FSideW - 24, 70, 11, FPal.Surface);
-  FSurface.StrokeRoundRect(12, Y, FSideW - 24, 70, 11, FPal.Border, 1);
-  FSurface.FillCircle(26, Y + 18, 3.5, FPal.Success);
-  FSurface.Text('下载源', 36, Y + 11, 58, 10.5, FPal.Muted, False, zaLeft, False);
-  FSurface.Text(FModel^.SourceName, 84, Y + 10, FSideW - 100, 11, FPal.Text2, True, zaRight, True);
-  FSurface.Text('zpascal.net 运营数据', 24, Y + 32, FSideW - 48, 10.5, FPal.Muted, False, zaLeft, True);
-  TxtW := 0;
-  AddRegion('site', 12, Y + 30, FSideW - 24, 26, 0, '', True, True);
-  TitleTxt := '● 站点在线';
-  if FModel^.ThemeLight then ;
-  FSurface.Text(TitleTxt, 24, Y + 48, 100, 10, FPal.Success, False, zaLeft, False);
+  { Bottom source card (omitted on short screens). }
+  Inc(Y, 5 * ItemH + 6);
+  if Y + 56 <= FHeight - FStatusH - 8 then
+  begin
+    FSurface.FillRoundRect(8, Y, FSideW - 16, 54, 12, FPal.Surface);
+    FSurface.StrokeRoundRect(8.5, Y + 0.5, FSideW - 17, 53, 12, FPal.Border, 1);
+    FSurface.FillCircle(FSideW / 2, Y + 13, 5, ZAlpha(FPal.Success, 50));
+    FSurface.FillCircle(FSideW / 2, Y + 13, 3, FPal.Success);
+    FSurface.Text('下载源', 8, Y + 22, FSideW - 16, 8.5, FPal.Muted, False, zaCenter, False);
+    FSurface.Text(FModel^.SourceName, 10, Y + 35, FSideW - 20, 8.5,
+      FPal.Text2, True, zaCenter, True);
+    AddRegion('site', 8, Y, FSideW - 16, 54, 0, '', True, True);
+  end;
 end;
 
 procedure TZShellUI.DrawMainHeader;
-var
-  X, Y, OuterW: Integer;
-  Title, Sub: string;
-  CountTxt: string;
 begin
-  X := FSideW + 18;
-  Y := FTopH + 14;
-  OuterW := FWidth - X - 18;
-
-  { Page title based on active kind }
-  if FModel^.ActiveKind = '' then
-  begin
-    Title := '资料总览';
-    Sub := '浏览 zpascal.net 收录的 Demo、仓库、模型与知识文档';
-  end
-  else if FModel^.ActiveKind = 'demo' then
-  begin
-    Title := 'Demo 演示';
-    Sub := '带预览图墙的桌面与图形示例，一键运行，下载即用';
-  end
-  else if FModel^.ActiveKind = 'repo' then
-  begin
-    Title := '开源仓库';
-    Sub := 'Z 系与社区仓库，支持 Release 与依赖库直达';
-  end
-  else if FModel^.ActiveKind = 'model' then
-  begin
-    Title := '模型资源';
-    Sub := '本地推理模型与推荐组合';
-  end
-  else if FModel^.ActiveKind = 'knowledge' then
-  begin
-    Title := '知识文档';
-    Sub := '工艺、规范与 API 文档索引';
-  end
-  else if FModel^.ActiveKind = 'project' then
-  begin
-    Title := '站点项目';
-    Sub := 'zpascal.net 上展示的社区项目';
-  end
-  else
-  begin
-    Title := '更新动态';
-    Sub := '最近同步的运营动态与版本记录';
-  end;
-  FSurface.Text(Title, X, Y, 360, 22, FPal.Text, True, zaLeft, False);
-  FSurface.Text(Sub, X, Y + 34, OuterW - 330, 12, FPal.Muted, False, zaLeft, True);
-
-  { Search box }
-  FSearchRect := ZR(X + OuterW - 324, Y + 8, X + OuterW, Y + 46);
-  FSurface.FillRoundRect(FSearchRect.Left, FSearchRect.Top, 324, 38, 10, FPal.Surface);
-  if FActiveInput = 'search' then
-    FSurface.StrokeRoundRect(FSearchRect.Left, FSearchRect.Top, 324, 38, 10, FPal.Accent, 1.5)
-  else
-    FSurface.StrokeRoundRect(FSearchRect.Left, FSearchRect.Top, 324, 38, 10, FPal.Border, 1);
-  { magnifier icon }
-  FSurface.StrokeCircle(FSearchRect.Left + 18, FSearchRect.Top + 17, 5.5, FPal.Muted, 1.6);
-  FSurface.Line(FSearchRect.Left + 22, FSearchRect.Top + 21, FSearchRect.Left + 26, FSearchRect.Top + 25, FPal.Muted, 1.6);
-  SetInputRect('search', FSearchRect.Left + 32, FSearchRect.Top + 8, 252, 22);
-  AddRegion('focus.search', FSearchRect.Left, FSearchRect.Top, 324, 38, 0, '', True, True);
-  if FModel^.SearchText <> '' then
-  begin
-    FSurface.Text('×', FSearchRect.Right - 28, FSearchRect.Top + 10, 20, 13, FPal.Muted, False, zaCenter, False);
-    AddRegion('search.clear', FSearchRect.Right - 30, FSearchRect.Top + 4, 26, 30, 0, '', True, True);
-  end;
-
-  { Count summary on the right of header, just below search? For clarity show in list header. }
-  CountTxt := '';
-  if CountTxt <> '' then ;
-end;
-
-procedure TZShellUI.DrawListCard;
+  { 2.15: page title, ticker and search live in the unified top command bar. }
+end;procedure TZShellUI.DrawListCard;
 var
-  R, RowClip: TRect;
-  X, Y, W, H, HeadH, ColHeadH, RowY, RowH, FirstVis, VisCount, I, Idx, TextMax, RightX: Integer;
+  RowClip: TRect;
+  X, Y, W, H, HeadH, SortH, RowY, RowH, FirstVis, VisCount, I, TextMax, RightX: Integer;
   MaxScroll, ThumbH, ThumbY: Single;
   Row: TZShellRow;
   Selected, Hov, Prs: Boolean;
-  Bg: TZColor;
-  TitleCol, TypeCol, WhenCol: TRect;
-  Caption: string;
-  SortCol: Integer;
+  Caption, ListTitle: string;
+  PW, SegW, BtnX, TxtW: Integer;
+  SortIdx, Seg: Integer;
 begin
   X := FListX;
   Y := FListY;
   W := FListW;
   H := FListH;
-  FSurface.FillRoundRect(X, Y, W, H, 14, FPal.Surface);
-  FSurface.StrokeRoundRect(X, Y, W, H, 14, FPal.Border, 1);
-  { Keep shadow subtle, no inflated drop shadow. }
+  FSurface.FillRoundRect(X, Y + 1, W, H, 16, ZAlpha(FPal.Shadow, 16));
+  FSurface.FillRoundRect(X, Y, W, H, 16, FPal.Surface);
+  FSurface.StrokeRoundRect(X + 0.5, Y + 0.5, W - 1, H - 1, 16, FPal.Border, 1);
 
-  HeadH := 44;
-  ColHeadH := 30;
-  { Result summary }
-  FSurface.Text('共 ' + IntToStr(FModel^.ResultCount) + ' 项', X + 16, Y + 13, 96, 12.5, FPal.Text, True, zaLeft, False);
-  if FModel^.SearchText <> '' then
-    FSurface.Text('· 搜索 “' + FModel^.SearchText + '”', X + 92, Y + 14, W - 240, 11.5, FPal.Muted, False, zaLeft, True)
+  HeadH := 46;
+  SortH := 38;
+  if FModel^.ActiveKind = '' then
+    ListTitle := '全部资料'
   else
-    FSurface.Text('双击运行 · ↑↓ 浏览', X + W - 180, Y + 14, 164, 10.5, FPal.Muted, False, zaRight, False);
+  begin
+    ListTitle := '资料';
+    for I := 0 to High(FModel^.Kinds) do
+      if FModel^.Kinds[I].Code = FModel^.ActiveKind then
+        ListTitle := FModel^.Kinds[I].Caption;
+  end;
+  if ListTitle = '' then ListTitle := '全部资料';
+  FSurface.Text(ListTitle, X + 16, Y + 13, W - 160, 13.5, FPal.Text, True, zaLeft, False);
+  PW := PillWidth(IntToStr(FModel^.ResultCount), 10);
+  FSurface.FillRoundRect(X + 16 + Round(FSurface.TextWidth(ListTitle, 13.5, True)) + 8, Y + 12, PW, 20, 10, FPal.AccentSoft);
+  FSurface.Text(IntToStr(FModel^.ResultCount), X + 16 + Round(FSurface.TextWidth(ListTitle, 13.5, True)) + 8, Y + 15, PW, 10, FPal.Accent, True, zaCenter, False);
+  if FModel^.SearchText <> '' then
+    FSurface.Text('搜索 “' + FModel^.SearchText + '”', X + W - 180, Y + 16, 164, 10.5, FPal.Muted, False, zaRight, True)
+  else
+    FSurface.Text('双击运行 · ↑↓ 浏览', X + W - 170, Y + 16, 154, 10, FPal.Muted, False, zaRight, False);
   FSurface.Line(X + 1, Y + HeadH - 0.5, X + W - 1, Y + HeadH - 0.5, FPal.BorderSoft, 1);
 
-  { Sortable column headers }
-  ColHeadH := 30;
-  TitleCol := ZR(X + 8, Y + HeadH, W - 188, ColHeadH);
-  TypeCol := ZR(X + W - 180, Y + HeadH, 86, ColHeadH);
-  WhenCol := ZR(X + W - 94, Y + HeadH, 86, ColHeadH);
-  FSurface.FillRect(X + 1, Y + HeadH, W - 2, ColHeadH, FPal.Surface2);
-  SortCol := FModel^.SortColumn;
-  FSurface.Text('名称 / 用途', TitleCol.Left + 8, TitleCol.Top + 8, TitleCol.Right - TitleCol.Left - 12,
-    10.5, FPal.Muted, SortCol = 0, zaLeft, False);
-  FSurface.Text('类型', TypeCol.Left, TypeCol.Top + 8, TypeCol.Right - TypeCol.Left - 6,
-    10.5, FPal.Muted, SortCol = 1, zaRight, False);
-  FSurface.Text('更新', WhenCol.Left, WhenCol.Top + 8, WhenCol.Right - WhenCol.Left - 10,
-    10.5, FPal.Muted, SortCol = 2, zaRight, False);
-  AddRegion('sort', TitleCol.Left, TitleCol.Top, TitleCol.Right - TitleCol.Left, ColHeadH, 0, '', True, True);
-  AddRegion('sort', TypeCol.Left, TypeCol.Top, TypeCol.Right - TypeCol.Left, ColHeadH, 1, '', True, True);
-  AddRegion('sort', WhenCol.Left, WhenCol.Top, WhenCol.Right - WhenCol.Left, ColHeadH, 2, '', True, True);
-  FSurface.Line(X + 1, Y + HeadH + ColHeadH - 0.5, X + W - 1, Y + HeadH + ColHeadH - 0.5, FPal.BorderSoft, 1);
+  { Segmented sort control: 名称 / 类型 / 更新 }
+  SegW := 58;
+  BtnX := X + 12;
+  FSurface.FillRoundRect(BtnX, Y + HeadH + 6, SegW * 3 + 4, 26, 9, FPal.Surface2);
+  SortIdx := FModel^.SortColumn;
+  for Seg := 0 to 2 do
+  begin
+    if Seg = SortIdx then
+    begin
+      FSurface.FillRoundRect(BtnX + 2 + Seg * SegW, Y + HeadH + 8, SegW, 22, 7, FPal.Surface);
+      FSurface.StrokeRoundRect(BtnX + 2.5 + Seg * SegW, Y + HeadH + 8.5, SegW - 1, 21, 7, FPal.Border, 1);
+    end;
+    if Seg = 0 then Caption := '名称'
+    else if Seg = 1 then Caption := '类型'
+    else Caption := '更新';
+    FSurface.Text(Caption, BtnX + 2 + Seg * SegW, Y + HeadH + 12, SegW, 10.5,
+      FPal.Accent, Seg = SortIdx, zaCenter, False);
+    AddRegion('sort', BtnX + 2 + Seg * SegW, Y + HeadH + 8, SegW, 22, Seg, '', True, True);
+  end;
+  FSurface.Text('按当前筛选排序', X + W - 130, Y + HeadH + 13, 118, 10, FPal.Muted, False, zaRight, False);
+  FSurface.Line(X + 1, Y + HeadH + SortH - 0.5, X + W - 1, Y + HeadH + SortH - 0.5, FPal.BorderSoft, 1);
 
-  RowClip := ZR(X + 1, Y + HeadH + ColHeadH, W - 2, H - HeadH - ColHeadH - 6);
-  RowH := 64;
+  RowClip := ZR(X + 1, Y + HeadH + SortH, W - 2, H - HeadH - SortH - 6);
+  RowH := 62;
   MaxScroll := Length(FModel^.Rows) * RowH - RowClip.Bottom + RowClip.Top;
   if MaxScroll < 0 then
     MaxScroll := 0;
@@ -1024,83 +1221,75 @@ begin
   VisCount := Ceil((RowClip.Bottom - RowClip.Top) / RowH) + 1;
   for I := 0 to Length(FModel^.Rows) - 1 do
   begin
-    if I < FirstVis then
-      Continue;
-    if I >= FirstVis + VisCount then
-      Break;
+    if I < FirstVis then Continue;
+    if I >= FirstVis + VisCount then Break;
     Row := FModel^.Rows[I];
     RowY := RowClip.Top + Round(I * RowH - FListScroll);
     Selected := Row.ListIndex = FModel^.SelectedListIndex;
     Hov := Hover('row', Row.ListIndex);
     Prs := Pressed('row', Row.ListIndex);
-    { Row background }
     if Selected then
     begin
-      FSurface.FillRoundRect(X + 7, RowY + 3, W - 14, RowH - 6, 10, FPal.Selection);
-      FSurface.FillRoundRect(X + 7, RowY + 11, 3, RowH - 22, 3, FPal.Accent);
-      if FPal.Light then
-        FSurface.StrokeRoundRect(X + 7, RowY + 3, W - 14, RowH - 6, 10, ZRGB($C9, $DB, $FF), 1);
+      FSurface.FillRoundRect(X + 7, RowY + 3, W - 14, RowH - 6, 11, FPal.Selection);
+      FSurface.FillRoundRect(X + 7, RowY + 15, 3, RowH - 30, 2, FPal.Accent);
+      FSurface.StrokeRoundRect(X + 7.5, RowY + 3.5, W - 15, RowH - 7, 11, FPal.Border, 1);
     end
     else if Prs then
-      FSurface.FillRoundRect(X + 7, RowY + 3, W - 14, RowH - 6, 10, FPal.Pressed)
+      FSurface.FillRoundRect(X + 7, RowY + 3, W - 14, RowH - 6, 11, FPal.Pressed)
     else if Hov then
-      FSurface.FillRoundRect(X + 7, RowY + 3, W - 14, RowH - 6, 10, FPal.Hover);
+      FSurface.FillRoundRect(X + 7, RowY + 3, W - 14, RowH - 6, 11, FPal.Hover);
 
-    DrawKindTile(X + 16, RowY + 16, Row.KindCode, Hov);
+    DrawKindTile(X + 14, RowY + 14, 34, Row.KindCode, Hov);
     if Row.Ready then
     begin
-      FSurface.FillCircle(X + 44, RowY + 44, 4.2, FPal.Surface);
-      FSurface.FillCircle(X + 44, RowY + 44, 3, FPal.Success);
+      FSurface.FillCircle(X + 46, RowY + 46, 4.2, FPal.Surface);
+      FSurface.FillCircle(X + 46, RowY + 46, 3, FPal.Success);
     end;
 
-    RightX := X + W - 180;
+    RightX := X + W - 124;
     TextMax := RightX - (X + 58) - 8;
-    if TextMax < 80 then
-      TextMax := 80;
-    FSurface.Text(Row.Title, X + 58, RowY + 11, TextMax, 13.5,
-      FPal.Text, True, zaLeft, True);
-    FSurface.Text(Row.Subtitle, X + 58, RowY + 33, TextMax, 11, FPal.Muted, False, zaLeft, True);
+    if TextMax < 80 then TextMax := 80;
+    FSurface.Text(Row.Title, X + 58, RowY + 10, TextMax, 13, FPal.Text, True, zaLeft, True);
+    FSurface.Text(Row.Subtitle, X + 58, RowY + 30, TextMax, 10.5, FPal.Muted, False, zaLeft, True);
 
+    { Kind pill and updated time on the right }
     Caption := Row.KindLabel;
     if Caption <> '' then
-      FSurface.Text(Caption, RightX, RowY + 14, 80, 10.5, FPal.Muted, False, zaRight, True);
-    FSurface.Text(Row.ShortWhen, X + W - 90, RowY + 14, 74, 10.5, FPal.Muted, False, zaRight, True);
+      FSurface.Text(Caption, RightX - 16, RowY + 12, 48, 10, FPal.Muted, False, zaRight, True);
+    FSurface.Text(Row.ShortWhen, X + W - 82, RowY + 12, 66, 10, FPal.Muted, False, zaRight, True);
     if Row.KindCode = 'demo' then
     begin
       if Row.Ready then
-        FSurface.Text('已就绪', RightX, RowY + 36, 80, 10.5, FPal.Success, True, zaRight, False)
+        FSurface.Text('● 已就绪', X + W - 84, RowY + 34, 72, 10, FPal.Success, True, zaRight, False)
       else
-        FSurface.Text('可下载', RightX, RowY + 36, 80, 10.5, FPal.Muted, False, zaRight, False);
+        FSurface.Text('可下载', X + W - 84, RowY + 34, 72, 10, FPal.Muted, False, zaRight, False);
     end;
-    FSurface.Line(X + 16, RowY + RowH - 0.5, X + W - 16, RowY + RowH - 0.5, FPal.BorderSoft, 1);
     AddRegion('row', X, RowY, W, RowH, Row.ListIndex, '', True, True);
   end;
   FSurface.ResetClip;
 
   if Length(FModel^.Rows) = 0 then
   begin
-    FSurface.Text('没有符合条件的资料', X + 20, RowClip.Top + (RowClip.Bottom - RowClip.Top) / 2 - 24,
-      W - 40, 14, FPal.Text2, True, zaCenter, False);
-    FSurface.Text('试试清空搜索词或切换左上角资料类型', X + 20,
-      RowClip.Top + (RowClip.Bottom - RowClip.Top) / 2 + 2, W - 40, 11.5, FPal.Muted, False, zaCenter, False);
+    FSurface.FillRoundRectGradient(X + W div 2 - 28, RowClip.Top + 46, 56, 56, 17, FPal.Surface3, FPal.Surface2);
+    DrawGlyph('search', X + W div 2 - 12, RowClip.Top + 62, 24, False);
+    FSurface.Text('没有符合条件的资料', X + 20, RowClip.Top + 116, W - 40, 14, FPal.Text2, True, zaCenter, False);
+    FSurface.Text('试试清空搜索词或切换左侧资料分类', X + 20, RowClip.Top + 142, W - 40, 11, FPal.Muted, False, zaCenter, False);
     if FModel^.SearchText <> '' then
-      Button('清空搜索', 'search.clear', X + W div 2 - 50,
-        Round(RowClip.Top + (RowClip.Bottom - RowClip.Top) / 2 + 28), 100, 32, 0);
+    begin
+      TxtW := BtnW('清空搜索', 'close', 12.5, False);
+      Button('清空搜索', 'search.clear', X + (W - TxtW) div 2, RowClip.Top + 170, TxtW, 34, 0, True, 0, '', 'close');
+    end;
   end;
 
-  { Scrollbar }
   if MaxScroll > 0 then
   begin
     ThumbH := (RowClip.Bottom - RowClip.Top) * (RowClip.Bottom - RowClip.Top) / (Length(FModel^.Rows) * RowH);
-    if ThumbH < 34 then
-      ThumbH := 34;
+    if ThumbH < 34 then ThumbH := 34;
     ThumbY := RowClip.Top + (FListScroll / MaxScroll) * ((RowClip.Bottom - RowClip.Top) - ThumbH);
-    FSurface.FillRoundRect(X + W - 8, RowClip.Top + 4, 4, RowClip.Bottom - RowClip.Top - 8, 2, ZAlpha(FPal.Border, 110));
-    FSurface.FillRoundRect(X + W - 8, ThumbY, 4, ThumbH, 2, FPal.Muted);
+    FSurface.FillRoundRect(X + W - 9, RowClip.Top + 4, 5, RowClip.Bottom - RowClip.Top - 8, 2.5, ZAlpha(FPal.Border, 90));
+    FSurface.FillRoundRect(X + W - 9, ThumbY, 5, ThumbH, 2.5, FPal.Muted);
   end;
-end;
-
-procedure TZShellUI.WrapTo(const S: string; MaxW, SizePx: Single; Bold: Boolean; out OutLines: TStringArray);
+end;procedure TZShellUI.WrapTo(const S: string; MaxW, SizePx: Single; Bold: Boolean; out OutLines: TStringArray);
 var
   Para, Line, Candidate, Ch: string;
   I, J, N, Count, CL: Integer;
@@ -1383,8 +1572,7 @@ end;
 
 procedure TZShellUI.DrawDetailBlocks(const Clip: TRect; Top: Single; W: Integer);
 var
-  I, K, Y, TextY: Integer;
-  X: Integer;
+  I, K, Y, TextY, X: Integer;
   B: TZDetailBlock;
   YF: Single;
 begin
@@ -1399,23 +1587,24 @@ begin
     begin
       if B.Kind = 1 then
       begin
-        FSurface.FillRoundRect(X, Y, W, Round(B.H) - 4, 9, FPal.Surface2);
-        FSurface.Text(B.LabelText, X + 12, Y + 11, 88, 11, FPal.Muted, False, zaLeft, True);
+        FSurface.FillRoundRect(X, Y, W, Round(B.H) - 4, 10, FPal.Surface2);
+        FSurface.StrokeRoundRect(X + 0.5, Y + 0.5, W - 1, Round(B.H) - 5, 10, FPal.BorderSoft, 1);
+        FSurface.Text(B.LabelText, X + 13, Y + 11, 86, 10.5, FPal.Muted, True, zaLeft, True);
         TextY := Y + 8;
         for K := 0 to High(B.Lines) do
         begin
-          FSurface.Text(B.Lines[K], X + 100, TextY, W - 112, 12, FPal.Text2, False, zaLeft, False);
+          FSurface.Text(B.Lines[K], X + 100, TextY, W - 112, 11.5, FPal.Text2, False, zaLeft, False);
           Inc(TextY, 19);
         end;
       end
       else if B.Kind = 2 then
       begin
-        FSurface.FillCircle(X + 6, Y + 12, 2.8, FPal.Accent);
+        FSurface.FillRoundRect(X + 1, Y + 8, 5, 5, 2.5, FPal.Accent);
         TextY := Y + 2;
         for K := 0 to High(B.Lines) do
         begin
-          FSurface.Text(B.Lines[K], X + 18, TextY, W - 18, 12.5, FPal.Text2, False, zaLeft, False);
-          Inc(TextY, 21);
+          FSurface.Text(B.Lines[K], X + 18, TextY, W - 18, 12, FPal.Text2, False, zaLeft, False);
+          Inc(TextY, 20);
         end;
       end
       else
@@ -1423,8 +1612,8 @@ begin
         TextY := Y + 2;
         for K := 0 to High(B.Lines) do
         begin
-          FSurface.Text(B.Lines[K], X, TextY, W, 12.5, FPal.Text2, False, zaLeft, False);
-          Inc(TextY, 21);
+          FSurface.Text(B.Lines[K], X, TextY, W, 12, FPal.Text2, False, zaLeft, False);
+          Inc(TextY, 20);
         end;
       end;
     end;
@@ -1437,58 +1626,51 @@ procedure TZShellUI.DrawDetailCard;
 var
   X, Y, W, H, Pad, HeaderH, GX, GY, Cols, GW, GH, ThumbW, ThumbH, I, Rows, ImgCount, RestY: Integer;
   D: TZShellDetail;
-  StatusBg, StatusFg, ToneBg, ToneFg, BtnBg, NoticeFg: TZColor;
+  StatusBg, StatusFg, ToneBg, ToneFg, NoticeFg: TZColor;
   BodyTop, BodyBottom: Single;
   GalleryMax: Integer;
   FileName: string;
   Hov: Boolean;
   NoticeRect: TRect;
-  BX, BW, NoticeMaxW, BtnTotal: Integer;
-  C: string;
+  BX, BW, NoticeMaxW, BtnTotal, HeroH, Bw3, Bw2, Bw1, Bw0, PW, TX: Integer;
+  C, PGlyph: string;
+  PWidth: Single;
 begin
   X := FDetailX;
   Y := FDetailY;
   W := FDetailW;
   H := FDetailH;
-  FSurface.FillRoundRect(X, Y, W, H, 14, FPal.Surface);
-  FSurface.StrokeRoundRect(X, Y, W, H, 14, FPal.Border, 1);
+  FSurface.FillRoundRect(X, Y + 1, W, H, 16, ZAlpha(FPal.Shadow, 16));
+  FSurface.FillRoundRect(X, Y, W, H, 16, FPal.Surface);
+  FSurface.StrokeRoundRect(X + 0.5, Y + 0.5, W - 1, H - 1, 16, FPal.Border, 1);
   D := FModel^.Detail;
 
   if not D.HasItem then
   begin
-    { Empty state: simple stacked layers illustration }
     GX := X + W div 2;
     GY := Y + H div 2 - 62;
-    FSurface.FillRoundRect(GX - 46, GY - 26, 92, 62, 12, FPal.Surface2);
-    FSurface.StrokeRoundRect(GX - 46, GY - 26, 92, 62, 12, FPal.Border, 1);
-    FSurface.FillRoundRect(GX - 32, GY - 40, 92, 62, 12, FPal.Surface);
-    FSurface.StrokeRoundRect(GX - 32, GY - 40, 92, 62, 12, FPal.Border, 1);
-    FSurface.FillRoundRect(GX - 18, GY - 26, 22, 22, 6, FPal.AccentSoft);
-    FSurface.Text('Z', GX - 18, GY - 22, 22, 12, FPal.Accent, True, zaCenter, False);
-    FSurface.Line(GX + 12, GY - 17, GX + 44, GY - 17, FPal.Border, 2);
-    FSurface.Line(GX + 12, GY - 8, GX + 34, GY - 8, FPal.Border, 2);
-    FSurface.Text('选择左侧资料查看详情', GX - 180, GY + 50, 360, 16, FPal.Text, True, zaCenter, False);
-    FSurface.Text('可浏览预览图、依赖说明，并直接运行或打开下载入口', GX - 220, GY + 78, 440, 12, FPal.Muted, False, zaCenter, True);
+    FSurface.FillRoundRect(GX - 46 + 2, GY - 26 + 3, 92, 62, 14, ZAlpha(FPal.Shadow, 20));
+    FSurface.FillRoundRect(GX - 46, GY - 26, 92, 62, 14, FPal.Surface2);
+    FSurface.StrokeRoundRect(GX - 45.5, GY - 25.5, 91, 61, 14, FPal.Border, 1);
+    FSurface.FillRoundRectGradient(GX - 30, GY - 46, 56, 56, 16, FPal.Accent, FPal.Violet);
+    DrawGlyph('grid', GX - 18, GY - 34, 32, True);
+    FSurface.Text('选择一个资料开始', GX - 180, GY + 44, 360, 16.5, FPal.Text, True, zaCenter, False);
+    FSurface.Text('可浏览预览图、依赖说明，并直接运行或打开下载入口', GX - 230, GY + 74, 460, 11.5, FPal.Muted, False, zaCenter, True);
     Exit;
   end;
 
   Pad := 20;
-  { Header: eyebrow + title + subtitle + status pill }
-  if D.KindCode = 'demo' then
-    ToneBg := FPal.AccentSoft
-  else if D.KindCode = 'repo' then
-    ToneBg := FPal.RepoBg
-  else if D.KindCode = 'model' then
-    ToneBg := FPal.ModelBg
-  else if D.KindCode = 'knowledge' then
-    ToneBg := FPal.KnowBg
-  else if D.KindCode = 'project' then
-    ToneBg := FPal.SuccessSoft
-  else
-    ToneBg := FPal.InfoSoft;
-  KindColors(D.KindCode, ToneBg, ToneFg);
-  DrawPill(X + Pad, Y + 16, D.KindLabel, ToneBg, ToneFg, 11);
+  HeroH := 112;
+  KindGradient(D.KindCode, ToneBg, ToneFg);
+  { Hero panel }
+  FSurface.FillRoundRectGradient(X + 1, Y + 1, W - 2, HeroH, 15, FPal.HeroBg, FPal.Surface, False);
+  FSurface.StrokeCircle(X + W - 36, Y + 8, 58, ZAlpha(FPal.Accent, 18), 1.4);
+  FSurface.StrokeCircle(X + W - 12, Y + 74, 30, ZAlpha(FPal.Accent2, 22), 1.2);
+  DrawKindTile(X + Pad, Y + 20, 54, D.KindCode, False);
 
+  { Kind pill + status pill }
+  FSurface.FillRoundRect(X + Pad + 68, Y + 14, PillWidth(D.KindLabel, 10), 19, 9.5, FPal.AccentSoft);
+  FSurface.Text(D.KindLabel, X + Pad + 68, Y + 17, PillWidth(D.KindLabel, 10), 10, FPal.Accent, True, zaCenter, False);
   if D.StatusText <> '' then
   begin
     if D.StatusTone = 1 then
@@ -1508,32 +1690,31 @@ begin
       StatusBg := FPal.Surface3; StatusFg := FPal.Text2;
     end;
     C := D.StatusText;
-    { status pill aligned right, leave room for padding }
-    if PillWidth(C, 10.5) > 0 then
-      DrawPill(X + W - Pad - PillWidth(C, 10.5), Y + 16, C, StatusBg, StatusFg, 10.5);
+    DrawPill(X + W - Pad - PillWidth(C, 10), Y + 14, C, StatusBg, StatusFg, 10);
   end;
 
-  FSurface.Text(D.Title, X + Pad, Y + 44, W - Pad * 2, 21, FPal.Text, True, zaLeft, True);
-  FSurface.Text(D.Subtitle, X + Pad, Y + 78, W - Pad * 2, 12, FPal.Muted, False, zaLeft, True);
+  HeroH := 112;
+  FSurface.Text(D.Title, X + Pad + 68, Y + 38, W - Pad * 2 - 68, 20, FPal.Text, True, zaLeft, True);
+  FSurface.Text(D.Subtitle, X + Pad + 68, Y + 71, W - Pad * 2 - 68, 11.5, FPal.Muted, False, zaLeft, True);
+  FSurface.Line(X + Pad, Y + HeroH - 0.5, X + W - Pad, Y + HeroH - 0.5, FPal.BorderSoft, 1);
 
-  HeaderH := 108;
+  HeaderH := HeroH;
 
-  { Gallery (fixed inside card header area, up to 6 thumbnails in 3 columns) }
+  { Gallery }
   ImgCount := Length(D.GalleryFiles);
-  if ImgCount > 6 then
-    ImgCount := 6;
+  if ImgCount > 6 then ImgCount := 6;
   if ImgCount > 0 then
   begin
     Cols := 3;
-    if ImgCount = 1 then
-      Cols := 1
-    else if ImgCount = 2 then
-      Cols := 2;
+    if ImgCount = 1 then Cols := 1
+    else if ImgCount = 2 then Cols := 2;
     GX := X + Pad;
-    GY := Y + HeaderH;
+    GY := Y + HeaderH + 10;
     GW := W - Pad * 2;
     ThumbW := (GW - (Cols - 1) * 10) div Cols;
-    ThumbH := 92;
+    if ImgCount = 1 then ThumbH := 148
+    else if ImgCount = 2 then ThumbH := 122
+    else ThumbH := 92;
     Rows := (ImgCount + Cols - 1) div Cols;
     GH := Rows * ThumbH + (Rows - 1) * 10;
     for I := 0 to ImgCount - 1 do
@@ -1545,105 +1726,103 @@ begin
       FSurface.FillRoundRect(GX, RestY, ThumbW, ThumbH, 10, FPal.Surface2);
       if not FSurface.DrawImage(FileName, GX, RestY, ThumbW, ThumbH, 10) then
       begin
-        FSurface.FillRoundRect(GX, RestY, ThumbW, ThumbH, 10, FPal.Surface2);
-        FSurface.StrokeCircle(GX + ThumbW / 2, RestY + ThumbH / 2 - 4, 13, FPal.Border, 1.5);
-        FSurface.Line(GX + ThumbW / 2 - 8, RestY + ThumbH / 2 - 10, GX + ThumbW / 2 + 9, RestY + ThumbH / 2 - 1, FPal.Muted, 1.5);
-        FSurface.Line(GX + ThumbW / 2 - 8, RestY + ThumbH / 2 + 8, GX + ThumbW / 2 + 9, RestY + ThumbH / 2 - 1, FPal.Muted, 1.5);
+        FSurface.FillRoundRectGradient(GX, RestY, ThumbW, ThumbH, 10, FPal.Surface3, FPal.Surface2);
+        DrawGlyph('demos', GX + ThumbW div 2 - 14, RestY + ThumbH div 2 - 14, 28, False);
       end;
       if Hov then
-        FSurface.StrokeRoundRect(GX, RestY, ThumbW, ThumbH, 10, FPal.Accent, 2)
+        FSurface.StrokeRoundRect(GX + 0.5, RestY + 0.5, ThumbW - 1, ThumbH - 1, 10, FPal.Accent, 1.8)
       else
-        FSurface.StrokeRoundRect(GX, RestY, ThumbW, ThumbH, 10, FPal.Border, 1);
+        FSurface.StrokeRoundRect(GX + 0.5, RestY + 0.5, ThumbW - 1, ThumbH - 1, 10, FPal.Border, 1);
       if (I = ImgCount - 1) and (D.GalleryTotal > ImgCount) then
       begin
         C := '+' + IntToStr(D.GalleryTotal - ImgCount);
-        FSurface.FillRoundRect(GX + ThumbW - 42, RestY + 8, 34, 20, 10, ZRGB($0F, $17, $2A, 170));
-        FSurface.Text(C, GX + ThumbW - 42, RestY + 11, 34, 10.5, ZRGB($FF, $FF, $FF), True, zaCenter, False);
+        FSurface.FillRoundRect(GX + ThumbW - 42, RestY + 8, 34, 20, 10, ZRGB($0F, $17, $2A, 180));
+        FSurface.Text(C, GX + ThumbW - 42, RestY + 11, 34, 10, ZRGB($FF, $FF, $FF), True, zaCenter, False);
       end;
       if Hov then
       begin
-        FSurface.FillRoundRect(GX + 8, RestY + ThumbH - 26, 64, 18, 9, ZRGB($0F, $17, $2A, 180));
-        FSurface.Text('查看大图', GX + 8, RestY + ThumbH - 23, 64, 9.5, ZRGB($FF, $FF, $FF), True, zaCenter, False);
+        FSurface.FillRoundRect(GX + 8, RestY + ThumbH - 27, 68, 19, 9.5, ZRGB($0F, $17, $2A, 190));
+        FSurface.Text('查看大图', GX + 8, RestY + ThumbH - 23.5, 68, 9.5, ZRGB($FF, $FF, $FF), True, zaCenter, False);
       end;
       AddRegion('gallery', GX, RestY, ThumbW, ThumbH, I, '', True, True);
     end;
-    Inc(HeaderH, GH + 12);
+    Inc(HeaderH, GH + 18);
   end;
 
-  { Divider under header }
   RestY := Y + HeaderH;
   FSurface.Line(X + Pad, RestY - 0.5, X + W - Pad, RestY - 0.5, FPal.BorderSoft, 1);
 
-  { Notice / action bar at bottom }
-  FDetailActionY := Y + H - 64;
+  { Bottom action bar (66px) }
+  FDetailActionY := Y + H - 66;
   FSurface.Line(X + 1, FDetailActionY - 0.5, X + W - 1, FDetailActionY - 0.5, FPal.BorderSoft, 1);
-  FSurface.FillRoundRect(X + 1, FDetailActionY + 1, W - 2, 62, 0, FPal.Surface);
+  FSurface.FillRoundRect(X + 1, FDetailActionY + 1, W - 2, 64, 0, FPal.Surface);
 
-  { Notice on the left (with tone dot) }
-  NoticeRect := ZR(X + Pad, FDetailActionY + 12, X + W - Pad, FDetailActionY + 52);
+  Bw3 := 0; Bw2 := 0; Bw1 := 0; Bw0 := 0;
+  if (D.BtnCaption[3] <> '') and D.BtnEnabled[3] then Bw3 := BtnW(D.BtnCaption[3], 'external', 12.5, False);
+  if (D.BtnCaption[2] <> '') and D.BtnEnabled[2] then Bw2 := BtnW(D.BtnCaption[2], 'folder', 12.5, False);
+  if (D.BtnCaption[1] <> '') and D.BtnEnabled[1] then Bw1 := BtnW(D.BtnCaption[1], 'folder', 12.5, False);
+  if D.BtnCaption[0] <> '' then
+  begin
+    PGlyph := KindGlyph(D.KindCode);
+    if D.KindCode = 'repo' then PGlyph := 'download';
+    if D.KindCode = 'model' then PGlyph := 'download';
+    Bw0 := BtnW(D.BtnCaption[0], PGlyph, 12.5, True);
+    if Bw0 < 112 then Bw0 := 112;
+  end;
+  BtnTotal := 0;
+  if Bw3 > 0 then Inc(BtnTotal, Bw3 + 8);
+  if Bw2 > 0 then Inc(BtnTotal, Bw2 + 8);
+  if Bw1 > 0 then Inc(BtnTotal, Bw1 + 8);
+  if Bw0 > 0 then Inc(BtnTotal, Bw0 + 8);
+
+  NoticeRect := ZR(X + Pad, FDetailActionY + 12, X + W - Pad, FDetailActionY + 54);
   NoticeFg := FPal.Muted;
   if D.NoticeTone = 1 then NoticeFg := FPal.Success
   else if D.NoticeTone = 2 then NoticeFg := FPal.Warning
   else if D.NoticeTone = 3 then NoticeFg := FPal.Info;
   if D.Notice <> '' then
   begin
-    { Reserve exactly the width used by the action buttons on the right }
-    BtnTotal := 0;
-    if (D.BtnCaption[3] <> '') and D.BtnEnabled[3] then
-      Inc(BtnTotal, Round(FSurface.TextWidth(D.BtnCaption[3], 12, False)) + 36 + 8);
-    if (D.BtnCaption[2] <> '') and D.BtnEnabled[2] then
-      Inc(BtnTotal, Round(FSurface.TextWidth(D.BtnCaption[2], 12, False)) + 36 + 8);
-    if (D.BtnCaption[1] <> '') and D.BtnEnabled[1] then
-      Inc(BtnTotal, Round(FSurface.TextWidth(D.BtnCaption[1], 12, False)) + 36 + 8);
-    if D.BtnCaption[0] <> '' then
-    begin
-      BW := Round(FSurface.TextWidth(D.BtnCaption[0], 12.5, True)) + 44;
-      if BW < 108 then BW := 108;
-      Inc(BtnTotal, BW + 8);
-    end;
     if D.NoticeTone > 0 then
-      FSurface.FillCircle(X + Pad + 4, FDetailActionY + 32, 3.2, NoticeFg);
-    NoticeMaxW := W - Pad * 2 - 12 - BtnTotal - 10;
+    begin
+      FSurface.FillCircle(X + Pad + 5, FDetailActionY + 32, 7, ZAlpha(NoticeFg, 30));
+      FSurface.FillCircle(X + Pad + 5, FDetailActionY + 32, 3.2, NoticeFg);
+    end;
+    NoticeMaxW := W - Pad * 2 - 16 - BtnTotal - 12;
     if NoticeMaxW < 80 then NoticeMaxW := 80;
-    FSurface.PushClipRect(X + Pad + 12, FDetailActionY + 10, NoticeMaxW, 44);
-    FSurface.Text(D.Notice, X + Pad + 12, FDetailActionY + 22, NoticeMaxW, 11.5, NoticeFg, False, zaLeft, True);
+    FSurface.PushClipRect(X + Pad + 14, FDetailActionY + 12, NoticeMaxW, 44);
+    FSurface.Text(D.Notice, X + Pad + 14, FDetailActionY + 24, NoticeMaxW, 11, NoticeFg, False, zaLeft, True);
     FSurface.ResetClip;
   end;
 
-  { Action buttons aligned right: [open URL/Open folder/Secondary] then Primary (rightmost) }
   BX := X + W - Pad;
-  BW := 0;
-  if (D.BtnCaption[3] <> '') and D.BtnEnabled[3] then
+  if Bw3 > 0 then
   begin
-    BW := Round(FSurface.TextWidth(D.BtnCaption[3], 12, False)) + 36;
-    Dec(BX, BW);
-    Button(D.BtnCaption[3], 'openurl', BX, FDetailActionY + 15, BW, 34, 0);
+    Dec(BX, Bw3);
+    Button(D.BtnCaption[3], 'openurl', BX, FDetailActionY + 17, Bw3, 34, 0, True, 0, '', 'external');
     Dec(BX, 8);
   end;
-  if (D.BtnCaption[2] <> '') and D.BtnEnabled[2] then
+  if Bw2 > 0 then
   begin
-    BW := Round(FSurface.TextWidth(D.BtnCaption[2], 12, False)) + 36;
-    Dec(BX, BW);
-    Button(D.BtnCaption[2], 'openfolder', BX, FDetailActionY + 15, BW, 34, 0);
+    Dec(BX, Bw2);
+    Button(D.BtnCaption[2], 'openfolder', BX, FDetailActionY + 17, Bw2, 34, 0, True, 0, '', 'folder');
     Dec(BX, 8);
   end;
-  if (D.BtnCaption[1] <> '') and D.BtnEnabled[1] then
+  if Bw1 > 0 then
   begin
-    BW := Round(FSurface.TextWidth(D.BtnCaption[1], 12, False)) + 36;
-    Dec(BX, BW);
-    Button(D.BtnCaption[1], 'secondary', BX, FDetailActionY + 15, BW, 34, 0);
+    Dec(BX, Bw1);
+    Button(D.BtnCaption[1], 'secondary', BX, FDetailActionY + 17, Bw1, 34, 0, True, 0, '', 'folder');
     Dec(BX, 8);
   end;
   if D.BtnCaption[0] <> '' then
   begin
-    BW := Round(FSurface.TextWidth(D.BtnCaption[0], 12.5, True)) + 44;
-    if BW < 108 then BW := 108;
-    Dec(BX, BW);
-    Button(D.BtnCaption[0], 'primary', BX, FDetailActionY + 14, BW, 36, 1, D.BtnEnabled[0]);
+    PGlyph := KindGlyph(D.KindCode);
+    if D.KindCode = 'repo' then PGlyph := 'download';
+    if D.KindCode = 'model' then PGlyph := 'download';
+    Dec(BX, Bw0);
+    Button(D.BtnCaption[0], 'primary', BX, FDetailActionY + 15, Bw0, 38, 1, D.BtnEnabled[0], 0, '', PGlyph);
   end;
 
-  { Body area }
-  BodyTop := Y + HeaderH + 8;
+  BodyTop := Y + HeaderH + 10;
   BodyBottom := FDetailActionY - 6;
   FDetailBodyRect := ZR(X + Pad, Round(BodyTop), X + W - Pad, Round(BodyBottom));
   if BodyBottom - BodyTop < 24 then
@@ -1654,150 +1833,179 @@ begin
     FDetailBodyRect.Right - FDetailBodyRect.Left, FDetailBodyRect.Bottom - FDetailBodyRect.Top, 0, '', False, True);
   DrawDetailBlocks(FDetailBodyRect, BodyTop, W - Pad * 2);
 
-  { subtle scroll bar for detail body if scrollable }
   if FBodyTotalH > (BodyBottom - BodyTop) then
   begin
     GalleryMax := Round(BodyBottom - BodyTop);
     ThumbH := Round(GalleryMax * (BodyBottom - BodyTop) / FBodyTotalH);
     if ThumbH < 28 then ThumbH := 28;
-    ThumbW := 4;
+    ThumbW := 5;
     RestY := Round(BodyTop + (FDetailScroll / (FBodyTotalH - (BodyBottom - BodyTop))) * (GalleryMax - ThumbH));
-    FSurface.FillRoundRect(X + W - 10, RestY, ThumbW, ThumbH, 2, ZAlpha(FPal.Muted, 170));
+    FSurface.FillRoundRect(X + W - 10, RestY, ThumbW, ThumbH, 2.5, ZAlpha(FPal.Muted, 170));
   end;
-end;
-
-procedure TZShellUI.DrawStatusBar;
+end;procedure TZShellUI.DrawStatusBar;
 var
   Y: Integer;
   LeftText, RightText: string;
+  DotA: Single;
 begin
   Y := FHeight - FStatusH;
-  FSurface.FillRect(0, Y, FWidth, FStatusH, FPal.Surface2);
-  FSurface.Line(0, Y + 0.5, FWidth, Y + 0.5, FPal.BorderSoft, 1);
+  FSurface.FillRect(0, Y, FWidth, FStatusH, FPal.TopBar);
+  FSurface.Line(0, Y + 0.5, FWidth, Y + 0.5, FPal.Border, 1);
   LeftText := FModel^.Activity;
-  if LeftText = '' then
-    LeftText := '就绪';
-  FSurface.FillCircle(14, Y + FStatusH / 2, 3, FPal.Success);
-  FSurface.Text(LeftText, 24, Y + 6, FWidth - 520, 10.5, FPal.Text2, False, zaLeft, True);
-  RightText := '仓库 ' + IntToStr(FModel^.CountRepos) + '  ·  Demo ' + IntToStr(FModel^.CountDemos) +
-    '  ·  模型 ' + IntToStr(FModel^.CountModels) + '  ·  知识 ' + IntToStr(FModel^.CountKnowledge);
-  FSurface.Text(RightText, FWidth - 480, Y + 6, 400, 10.5, FPal.Muted, False, zaRight, True);
-  FSurface.Text('zpascal.net', FWidth - 76, Y + 6, 64, 10.5, FPal.Accent, True, zaRight, False);
-  AddRegion('site', FWidth - 84, Y + 2, 76, FStatusH - 4, 0, '', True, True);
+  if LeftText = '' then LeftText := '就绪';
+  DotA := 255;
+  if FAnimations then
+    DotA := 150 + 105 * (0.5 + 0.5 * Cos(TickPhase(2200) * 2 * Pi));
+  FSurface.FillCircle(15, Y + FStatusH / 2, 3.2, ZAlpha(FPal.Success, Round(DotA)));
+  FSurface.Text(LeftText, 25, Y + 6, FWidth - 560, 10, FPal.Text2, False, zaLeft, True);
+  RightText := '仓库 ' + IntToStr(FModel^.CountRepos) + '   ·   Demo ' + IntToStr(FModel^.CountDemos) +
+    '   ·   模型 ' + IntToStr(FModel^.CountModels) + '   ·   知识 ' + IntToStr(FModel^.CountKnowledge);
+  FSurface.Text(RightText, FWidth - 510, Y + 6, 410, 10, FPal.Muted, False, zaRight, True);
+  DrawGlyph('external', FWidth - 100, Y + 7, 12, False);
+  FSurface.Text('zpascal.net', FWidth - 84, Y + 6, 70, 10.5, FPal.Accent, True, zaRight, False);
+  AddRegion('site', FWidth - 102, Y + 2, 94, FStatusH - 4, 0, '', True, True);
 end;
 
 procedure TZShellUI.DrawTaskDock;
 var
-  W, H, X, Y, BarW, FillW, Pct: Integer;
+  W, H, X, Y, BarW, FillW, Pct, BtnWid: Integer;
   C: string;
   Phase: Single;
 begin
-  if not FModel^.Busy then
-    Exit;
-  W := 430;
-  H := 86;
+  if not FModel^.Busy then Exit;
+  W := 440;
+  H := 92;
   X := FWidth - W - 24;
   Y := FHeight - FStatusH - H - 14;
-  { shadow + card }
-  FSurface.FillRoundRect(X + 2, Y + 4, W, H, 14, FPal.Shadow);
-  FSurface.FillRoundRect(X, Y, W, H, 14, FPal.Surface);
-  FSurface.StrokeRoundRect(X, Y, W, H, 14, FPal.Border, 1);
-  FSurface.Text(FModel^.TaskTitle, X + 18, Y + 13, W - 120, 13, FPal.Text, True, zaLeft, True);
+  FSurface.FillRoundRect(X, Y + 4, W, H, 16, ZAlpha(FPal.Shadow, 34));
+  FSurface.FillRoundRect(X, Y, W, H, 16, FPal.Surface);
+  FSurface.StrokeRoundRect(X + 0.5, Y + 0.5, W - 1, H - 1, 16, FPal.Border, 1);
+  FSurface.FillRoundRectGradient(X + 16, Y + 1, W - 32, 2, 1, FPal.Accent, FPal.Accent2, False);
+  FSurface.Text(FModel^.TaskTitle, X + 18, Y + 13, W - 120, 13.5, FPal.Text, True, zaLeft, True);
   C := IntToStr(ClampI(FModel^.TaskPercent, 0, 100)) + '%';
-  FSurface.Text(C, X + W - 72, Y + 14, 54, 12, FPal.Accent, True, zaRight, False);
+  FSurface.Text(C, X + W - 86, Y + 13, 48, 13, FPal.Accent, True, zaRight, False);
   if FModel^.TaskCanCancel then
-    FSurface.Text('取消', X + W - 54, Y + 36, 40, 10.5, FPal.Muted, False, zaRight, False);
-  if FModel^.TaskCanCancel then
-    AddRegion('task.cancel', X + W - 68, Y + 30, 60, 24, 0, '', True, True);
-  FSurface.Text(FModel^.TaskStage, X + 18, Y + 35, W - 96, 11, FPal.Muted, False, zaLeft, True);
+    DrawIconButton('task.cancel', X + W - 34, Y + 9, 24, 'close', Hover('task.cancel', 0, ''), False);
+  FSurface.Text(FModel^.TaskStage, X + 18, Y + 36, W - 96, 11, FPal.Muted, False, zaLeft, True);
 
   BarW := W - 36;
-  FSurface.FillRoundRect(X + 18, Y + 62, BarW, 6, 3, FPal.Surface3);
+  FSurface.FillRoundRect(X + 18, Y + 66, BarW, 6, 3, FPal.Surface3);
   Pct := ClampI(FModel^.TaskPercent, 0, 100);
   FillW := Round(BarW * Pct / 100);
   if FillW > 0 then
-    FSurface.FillRoundRect(X + 18, Y + 62, Max(6, FillW), 6, 3, FPal.Accent);
+    FSurface.FillRoundRectGradient(X + 18, Y + 66, Max(6, FillW), 6, 3, FPal.Accent, FPal.Accent2, False);
   if FAnimations and (Pct < 100) then
   begin
     Phase := TickPhase(1600);
-    FSurface.PushClipRect(X + 18, Y + 62, BarW, 6);
+    FSurface.PushClipRect(X + 18, Y + 66, BarW, 6);
     if FillW > 0 then
-      FSurface.FillRoundRect(X + 18 - 40 + Round((FillW + 80) * Phase), Y + 62, 30, 6, 3, ZAlpha(FPal.OnAccent, 90));
+      FSurface.FillRoundRect(X + 18 - 40 + Round((FillW + 80) * Phase), Y + 66, 30, 6, 3, ZAlpha(ZRGB($FF, $FF, $FF), 90));
     FSurface.ResetClip;
   end;
+  BtnWid := 0;
 end;
 
 procedure TZShellUI.DrawToast;
 var
   Age: QWord;
-  W, H, X, Y, Slide: Integer;
+  W, H, X, Y, Slide, TileX, TileY: Integer;
   A: Byte;
-  Bg, Fg: TZColor;
+  Bg, Tone, TileBg: TZColor;
+  Glyph: string;
+  G: string;
 begin
-  if (FModel^.ToastText = '') or (FModel^.ToastTick = 0) then
-    Exit;
+  if (FModel^.ToastText = '') or (FModel^.ToastTick = 0) then Exit;
   Age := GetTickCount64 - FModel^.ToastTick;
-  if Age > 4200 then
-    Exit;
-  W := 360;
-  H := 54;
+  if Age > 4200 then Exit;
+  W := 380;
+  H := 58;
   X := FWidth - W - 24;
   Y := FHeight - FStatusH - H - 18;
-  if FModel^.Busy then
-    Dec(Y, 96);
+  if FModel^.Busy then Dec(Y, 102);
   Slide := 0;
   A := 255;
-  if Age < 180 then
+  if Age < 200 then
   begin
-    Slide := Round(18 * (1 - Age / 180));
-    A := Byte(Round(255 * Age / 180));
+    Slide := Round(36 * (1 - Age / 200));
+    A := Byte(Round(255 * Age / 200));
   end
-  else if Age > 3800 then
+  else if Age > 3700 then
   begin
-    Slide := Round(16 * ((Age - 3800) / 400));
-    A := Byte(Round(255 * (1 - (Age - 3800) / 400)));
+    Slide := Round(36 * ((Age - 3700) / 500));
+    A := Byte(Round(255 * (1 - (Age - 3700) / 500)));
   end;
-  Y := Y + Slide;
+  X := X + Slide;
   Bg := FPal.Surface;
-  Fg := FPal.Text2;
-  FSurface.FillRoundRect(X + 2, Y + 3, W, H, 12, ZAlpha(FPal.Shadow, Byte((FPal.Shadow shr 24) * A div 255)));
-  FSurface.FillRoundRect(X, Y, W, H, 12, ZAlpha(Bg, A));
-  FSurface.StrokeRoundRect(X, Y, W, H, 12, ZAlpha(FPal.Border, A), 1);
+  TileBg := FPal.InfoSoft;
+  Tone := FPal.Info;
+  Glyph := 'link';
   case FModel^.ToastTone of
-    1: FSurface.FillCircle(X + 22, Y + 27, 4.5, ZAlpha(FPal.Success, A));
-    2: FSurface.FillCircle(X + 22, Y + 27, 4.5, ZAlpha(FPal.Warning, A));
-    3: FSurface.FillCircle(X + 22, Y + 27, 4.5, ZAlpha(FPal.Danger, A));
+    1: begin TileBg := FPal.SuccessSoft; Tone := FPal.Success; Glyph := 'check'; end;
+    2: begin TileBg := FPal.WarningSoft; Tone := FPal.Warning; Glyph := 'updates'; end;
+    3: begin TileBg := FPal.DangerSoft; Tone := FPal.Danger; Glyph := 'close'; end;
   else
-    FSurface.FillCircle(X + 22, Y + 27, 4.5, ZAlpha(FPal.Info, A));
+    begin TileBg := FPal.InfoSoft; Tone := FPal.Info; Glyph := 'link'; end;
   end;
-  FSurface.Text(FModel^.ToastText, X + 36, Y + 17, W - 50, 12, ZAlpha(Fg, A), False, zaLeft, True);
+  FSurface.FillRoundRect(X + 2, Y + 4, W, H, 15, ZAlpha(FPal.Shadow, Byte((FPal.Shadow shr 24) * A div 255)));
+  FSurface.FillRoundRect(X, Y, W, H, 15, ZAlpha(Bg, A));
+  FSurface.StrokeRoundRect(X + 0.5, Y + 0.5, W - 1, H - 1, 15, ZAlpha(FPal.Border, A), 1);
+  FSurface.FillRoundRect(X + 1, Y + 1, 4, H - 2, 2, ZAlpha(Tone, A));
+  TileX := X + 16;
+  TileY := Y + 13;
+  FSurface.FillRoundRect(TileX, TileY, 32, 32, 10, ZAlpha(TileBg, A));
+  G := IconPath(Glyph, False);
+  if G <> '' then
+    FSurface.DrawImage(G, TileX + 7, TileY + 7, 18, 18, 0);
+  FSurface.Text(FModel^.ToastText, X + 58, Y + 16, W - 74, 12, ZAlpha(FPal.Text, A), False, zaLeft, True);
 end;
 
 procedure TZShellUI.DrawStartupOverlay;
 var
-  W, H, X, Y, CX, CY: Integer;
+  W, H, X, Y, BarW, FillW: Integer;
+  Phase: Single;
+  T: Single;
 begin
-  if not FModel^.StartupSyncing then
-    Exit;
+  if not FModel^.StartupSyncing then Exit;
   FSurface.FillRect(0, FTopH, FWidth, FHeight - FTopH, FPal.Scrim);
-  W := 420;
-  H := 178;
+  W := 440;
+  H := 200;
   X := (FWidth - W) div 2;
   Y := (FHeight - H) div 2;
-  FSurface.FillRoundRect(X + 3, Y + 6, W, H, 16, FPal.Shadow);
-  FSurface.FillRoundRect(X, Y, W, H, 16, FPal.Surface);
-  FSurface.StrokeRoundRect(X, Y, W, H, 16, FPal.Border, 1);
-  CX := X + W div 2;
-  CY := Y + 48;
-  DrawSpinner(CX, CY, 18, FPal.Accent);
-  FSurface.Text('正在同步 zpascal.net 数据', X + 20, Y + 82, W - 40, 15.5, FPal.Text, True, zaCenter, False);
+  FSurface.FillRoundRect(X + 3, Y + 7, W, H, 18, ZAlpha(FPal.Shadow, 70));
+  FSurface.FillRoundRect(X, Y, W, H, 18, FPal.Surface);
+  FSurface.StrokeRoundRect(X + 0.5, Y + 0.5, W - 1, H - 1, 18, FPal.Border, 1);
+  FSurface.FillRoundRectGradient(X + 16, Y + 1, W - 32, 3, 1.5, FPal.Accent, FPal.Accent2, False);
+
+  FSurface.FillRoundRectGradient(X + W div 2 - 27, Y + 23, 54, 54, 16, FPal.Accent, FPal.Violet);
+  DrawGlyph('refresh', X + W div 2 - 13, Y + 37, 26, True);
+  if FAnimations then
+  begin
+    T := TickPhase(1800);
+    FSurface.Arc(X + W div 2, Y + 50, 34 + 5 * T, 0, 270, ZAlpha(FPal.Accent2, Round(200 * (1 - T))), 2.2);
+  end;
+
+  FSurface.Text('正在同步 zpascal.net 数据', X + 20, Y + 94, W - 40, 16, FPal.Text, True, zaCenter, False);
   if FModel^.StartupText <> '' then
-    FSurface.Text(FModel^.StartupText, X + 24, Y + 110, W - 48, 11.5, FPal.Text2, False, zaCenter, True);
+    FSurface.Text(FModel^.StartupText, X + 24, Y + 123, W - 48, 11.5, FPal.Text2, False, zaCenter, True);
   if FModel^.StartupDetail <> '' then
-    FSurface.Text(FModel^.StartupDetail, X + 24, Y + 134, W - 48, 10.5, FPal.Muted, False, zaCenter, True);
+    FSurface.Text(FModel^.StartupDetail, X + 24, Y + 144, W - 48, 10.5, FPal.Muted, False, zaCenter, True);
+
+  BarW := 180;
+  FSurface.FillRoundRect(X + (W - BarW) div 2, Y + 177, BarW, 4, 2, FPal.Surface3);
+  if FAnimations then
+  begin
+    Phase := TickPhase(1500);
+    FillW := 54;
+    FSurface.PushClipRect(X + (W - BarW) div 2, Y + 177, BarW, 4);
+    FSurface.FillRoundRectGradient(X + (W - BarW) div 2 - FillW + Round((BarW + FillW) * Phase), Y + 177,
+      FillW, 4, 2, FPal.Accent, FPal.Accent2, False);
+    FSurface.ResetClip;
+  end
+  else
+    FSurface.FillRoundRect(X + (W - BarW) div 2, Y + 177, BarW div 2, 4, 2, FPal.Accent);
 end;
 
-{ ---------------- Community centre (2.14 full workspace) ---------------- }
+{ ---------------- Community centre (2.14 full workspace) ---------------- }{ ---------------- Community centre (2.14 full workspace) ---------------- }
 
 function ZRelLabel(const Rel: string): string;
 begin
@@ -1871,49 +2079,54 @@ end;
 procedure TZShellUI.DrawCommunityHeader(const R: TRect);
 var
   Comm: TZCommunity;
-  X, PillW: Integer;
+  X, PillW, BW: Integer;
   S: string;
 begin
   Comm := FModel^.Community;
   if Comm = nil then Exit;
-  FSurface.Text('联系人', R.Left + 22, R.Top + 10, 120, 18, FPal.Text, True, zaLeft, False);
-  FSurface.Text('zpascal.net 站内消息 · 好友 · 在线 · 文件与推送', R.Left + 22, R.Top + 34,
-    Min(380, R.Right - R.Left - 380), 10.5, FPal.Muted, False, zaLeft, True);
+  FSurface.FillRoundRectGradient(R.Left + 20, R.Top + 13, 38, 38, 12, FPal.Accent, FPal.Violet);
+  DrawGlyph('contacts', R.Left + 30, R.Top + 23, 18, True);
+  FSurface.Text('联系人中心', R.Left + 70, R.Top + 10, 180, 15, FPal.Text, True, zaLeft, False);
+  FSurface.Text('站内消息 · 好友 · 在线 · 文件与动态推送', R.Left + 70, R.Top + 34,
+    Min(330, R.Right - R.Left - 420), 10, FPal.Muted, False, zaLeft, True);
   X := R.Right - 18;
-  Button('返回应用', 'comm.close', X - 82, R.Top + 14, 82, 30, 0);
-  Dec(X, 82 + 8);
-  Button('刷新', 'comm.refresh', X - 54, R.Top + 14, 54, 30, 0, not Comm.Busy);
-  Dec(X, 54 + 6);
-  Button('网页版 ↗', 'comm.open', X - 78, R.Top + 14, 78, 30, 2, True, 0,
-    'https://zpascal.net/im.html');
-  Dec(X, 78 + 10);
+  BW := BtnW('返回应用', 'back', 12.5, False);
+  Button('返回应用', 'comm.close', X - BW, R.Top + 15, BW, 34, 0, True, 0, '', 'back');
+  Dec(X, BW + 8);
+  DrawIconButton('comm.refresh', X - 34, R.Top + 15, 34, 'refresh',
+    Hover('comm.refresh', 0, ''), Comm.Busy, 0, '');
+  Dec(X, 42);
+  DrawIconButton('comm.open', X - 34, R.Top + 15, 34, 'external',
+    Hover('comm.open', 0, ''), False, 0, 'https://zpascal.net/im.html');
+  Dec(X, 44);
   if X - (R.Left + 250) > 70 then
   begin
-    PillW := Min(200, X - (R.Left + 250));
+    PillW := Min(196, X - (R.Left + 250));
     if PillW >= 86 then
     begin
-      FSurface.FillRoundRect(X - PillW, R.Top + 15, PillW, 28, 14, FPal.Surface2);
+      FSurface.FillRoundRect(X - PillW, R.Top + 17, PillW, 30, 15, FPal.Surface2);
       if Comm.LoggedIn then
       begin
-        FSurface.FillCircle(X - PillW + 15, R.Top + 29, 3.8, FPal.Success);
+        FSurface.FillCircle(X - PillW + 15, R.Top + 32, 3.8, FPal.Success);
         S := '已登录 · ' + Comm.DisplayName;
-        FSurface.Text(S, X - PillW + 25, R.Top + 22, PillW - 33, 10.5, FPal.Text2, False, zaLeft, True);
+        FSurface.Text(S, X - PillW + 25, R.Top + 25, PillW - 33, 10.5, FPal.Text2, False, zaLeft, True);
       end
       else
       begin
-        FSurface.FillCircle(X - PillW + 15, R.Top + 29, 3.8, FPal.Muted);
-        FSurface.Text('未登录', X - PillW + 25, R.Top + 22, PillW - 33, 10.5, FPal.Muted, False, zaLeft, False);
+        FSurface.FillCircle(X - PillW + 15, R.Top + 32, 3.8, FPal.Muted);
+        FSurface.Text('未登录', X - PillW + 25, R.Top + 25, PillW - 33, 10.5, FPal.Muted, False, zaLeft, False);
       end;
     end;
   end;
-  FSurface.Line(R.Left + 1, R.Top + 57.5, R.Right - 1, R.Top + 57.5, FPal.BorderSoft, 1);
+  FSurface.Line(R.Left + 1, R.Top + 63.5, R.Right - 1, R.Top + 63.5, FPal.BorderSoft, 1);
 end;
 
 procedure TZShellUI.DrawCommunityNav(const R: TRect);
 var
   Comm: TZCommunity;
-  I, X, Y, W, ItemH: Integer;
+  I, X, Y, W, ItemH, IconSize, TileX: Integer;
   Labels: array[0..4] of string;
+  Icons: array[0..4] of string;
   Active, Hov: Boolean;
   BadgeW: Integer;
   Badge: string;
@@ -1923,25 +2136,39 @@ var
 begin
   Comm := FModel^.Community;
   if Comm = nil then Exit;
-  FSurface.FillRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 12, FPal.Surface2);
-  FSurface.StrokeRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 12, FPal.BorderSoft, 1);
+  FSurface.FillRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 14, FPal.Surface);
+  FSurface.StrokeRoundRect(R.Left + 0.5, R.Top + 0.5, R.Right - R.Left - 1, R.Bottom - R.Top - 1, 14, FPal.BorderSoft, 1);
   X := R.Left + 8;
   W := R.Right - R.Left - 16;
   Y := R.Top + 10;
-  ItemH := 40;
+  ItemH := 46;
+  IconSize := 28;
+  TileX := X + 8;
   Labels[0] := '消息'; Labels[1] := '好友'; Labels[2] := '在线';
   Labels[3] := '动态推送'; Labels[4] := '联系老张';
+  Icons[0] := 'send'; Icons[1] := 'contacts'; Icons[2] := 'grid';
+  Icons[3] := 'updates'; Icons[4] := 'ai';
   for I := 0 to 4 do
   begin
     Active := Comm.Tab = I;
     Hov := Hover('comm.tab', I);
     if Active then
-      FSurface.FillRoundRect(X, Y, W, ItemH, 9, FPal.AccentSoft)
+      FSurface.FillRoundRect(X, Y, W, ItemH, 11, FPal.AccentSoft)
     else if Hov then
-      FSurface.FillRoundRect(X, Y, W, ItemH, 9, FPal.Hover);
+      FSurface.FillRoundRect(X, Y, W, ItemH, 11, FPal.Hover);
     if Active then
-      FSurface.FillRoundRect(X, Y + 10, 3, 20, 2, FPal.Accent);
-    FSurface.Text(Labels[I], X + 14, Y + 12, W - 46, 12.5,
+      FSurface.FillRoundRect(X, Y + 12, 3, 22, 1.5, FPal.Accent);
+    if Active then
+    begin
+      FSurface.FillRoundRectGradient(TileX, Y + 9, IconSize, IconSize, 9, FPal.Accent, FPal.Violet);
+      DrawGlyph(Icons[I], TileX + 6, Y + 15, IconSize - 12, True);
+    end
+    else
+    begin
+      FSurface.FillRoundRect(TileX, Y + 9, IconSize, IconSize, 9, FPal.Surface2);
+      DrawGlyph(Icons[I], TileX + 6, Y + 15, IconSize - 12, False);
+    end;
+    FSurface.Text(Labels[I], X + 44, Y + 14, W - 78, 12,
       PickColor(Active, FPal.Accent, FPal.Text2), Active, zaLeft, False);
     Badge := '';
     CW := 0;
@@ -1965,29 +2192,29 @@ begin
       BadgeW := PillWidth(Badge, 9.5) + 4;
       if CW = 1 then
       begin
-        FSurface.FillRoundRect(X + W - BadgeW - 8, Y + 11, BadgeW, 18, 9, FPal.Danger);
-        FSurface.Text(Badge, X + W - BadgeW - 8, Y + 13, BadgeW, 9.5, FPal.OnAccent, True, zaCenter, False);
+        FSurface.FillRoundRect(X + W - BadgeW - 8, Y + 14, BadgeW, 18, 9, FPal.Danger);
+        FSurface.Text(Badge, X + W - BadgeW - 8, Y + 16, BadgeW, 9.5, FPal.OnAccent, True, zaCenter, False);
       end
       else
       begin
-        FSurface.FillRoundRect(X + W - BadgeW - 8, Y + 11, BadgeW, 18, 9, FPal.AccentSoft);
-        FSurface.Text(Badge, X + W - BadgeW - 8, Y + 13, BadgeW, 9.5, FPal.Accent, True, zaCenter, False);
+        FSurface.FillRoundRect(X + W - BadgeW - 8, Y + 14, BadgeW, 18, 9, FPal.AccentSoft);
+        FSurface.Text(Badge, X + W - BadgeW - 8, Y + 16, BadgeW, 9.5, FPal.Accent, True, zaCenter, False);
       end;
     end;
     AddRegion('comm.tab', X, Y, W, ItemH, I, '', True, True);
-    Inc(Y, ItemH + 4);
+    Inc(Y, ItemH + 3);
   end;
 
-  CardY := R.Bottom - 96;
+  CardY := R.Bottom - 104;
   if CardY < Y + 8 then
     Exit;
-  FSurface.FillRoundRect(X, CardY, W, 86, 10, FPal.Surface);
-  FSurface.StrokeRoundRect(X, CardY, W, 86, 10, FPal.BorderSoft, 1);
+  FSurface.FillRoundRect(X, CardY, W, 94, 12, FPal.Surface2);
+  FSurface.StrokeRoundRect(X + 0.5, CardY + 0.5, W - 1, 93, 12, FPal.BorderSoft, 1);
   if Comm.LoggedIn then
   begin
-    DrawAvatar(X + 24, CardY + 24, 15, Comm.DisplayName, False, FPal.AccentSoft, FPal.Accent);
-    FSurface.Text(Comm.DisplayName, X + 46, CardY + 11, W - 52, 11.5, FPal.Text, True, zaLeft, True);
-    FSurface.Text('@' + Comm.UserName, X + 46, CardY + 29, W - 52, 9.5, FPal.Muted, False, zaLeft, True);
+    DrawAvatar(X + 26, CardY + 26, 15, Comm.DisplayName, False, FPal.AccentSoft, FPal.Accent);
+    FSurface.Text(Comm.DisplayName, X + 48, CardY + 13, W - 54, 11.5, FPal.Text, True, zaLeft, True);
+    FSurface.Text('@' + Comm.UserName, X + 48, CardY + 31, W - 54, 9.5, FPal.Muted, False, zaLeft, True);
     if Comm.IdentityStatus = 'verified' then
       C := '身份已核验'
     else if Comm.IdentityStatus = 'unverified' then
@@ -1995,18 +2222,18 @@ begin
     else
       C := Comm.IdentityLabel;
     if C = '' then C := '已连接 zpascal.net';
-    FSurface.Text(C, X + 12, CardY + 50, W - 64, 10,
+    FSurface.Text(C, X + 12, CardY + 58, W - 64, 10,
       PickColor(Comm.IdentityStatus = 'verified', FPal.Success, FPal.Warning), False, zaLeft, True);
     if Hover('comm.logout') then
-      FSurface.FillRoundRect(X + W - 54, CardY + 45, 44, 22, 6, FPal.Hover);
-    FSurface.Text('退出', X + W - 54, CardY + 49, 44, 10, FPal.Muted, False, zaCenter, False);
-    AddRegion('comm.logout', X + W - 56, CardY + 43, 48, 26, 0, '', True, True);
+      FSurface.FillRoundRect(X + W - 54, CardY + 53, 44, 22, 6, FPal.Hover);
+    FSurface.Text('退出', X + W - 54, CardY + 57, 44, 10, FPal.Muted, False, zaCenter, False);
+    AddRegion('comm.logout', X + W - 56, CardY + 51, 48, 26, 0, '', True, True);
   end
   else
   begin
     FSurface.Text('未登录', X + 12, CardY + 12, W - 24, 11.5, FPal.Text2, True, zaLeft, False);
     FSurface.Text('登录后同步消息、好友与文件', X + 12, CardY + 31, W - 20, 9.5, FPal.Muted, False, zaLeft, True);
-    Button('去登录', 'comm.loginprompt', X + 10, CardY + 52, W - 20, 26, 1, True, 0);
+    Button('去登录', 'comm.loginprompt', X + 10, CardY + 54, W - 20, 30, 1, True, 0);
   end;
 end;
 
@@ -2041,7 +2268,7 @@ begin
     else
       FSurface.Text('已连接 zpascal.net · @' + Comm.UserName + ' · 每 15 秒自动刷新',
         X, Y, W - 150, 10.5, FPal.Muted, False, zaLeft, True);
-    FSurface.Text('联系人 · 渲染主壳 v2.14', R.Right - 170, Y, 152, 10, FPal.Muted, False, zaRight, False);
+    FSurface.Text('联系人 · 渲染主壳 v2.15', R.Right - 170, Y, 152, 10, FPal.Muted, False, zaRight, False);
   end
   else
     FSurface.Text('登录后可收发站内消息、管理好友与在线用户；联系老张与动态推送无需登录即可浏览',
@@ -2060,10 +2287,10 @@ begin
   FSurface.FillRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 16, FPal.Surface);
   FSurface.StrokeRoundRect(R.Left, R.Top, R.Right - R.Left, R.Bottom - R.Top, 16, FPal.Border, 1);
   DrawCommunityHeader(R);
-  NavW := 146;
+  NavW := 176;
   if R.Right - R.Left < 900 then
-    NavW := 130;
-  Body := ZR(R.Left + 10, R.Top + 64, R.Right - 10, R.Bottom - 38);
+    NavW := 156;
+  Body := ZR(R.Left + 12, R.Top + 66, R.Right - 12, R.Bottom - 38);
   NavR := ZR(Body.Left, Body.Top, Body.Left + NavW, Body.Bottom);
   Content := ZR(NavR.Right + 10, Body.Top, Body.Right, Body.Bottom);
   FModalContentRect := Content;
@@ -3129,11 +3356,9 @@ begin
     Exit;
   FWidth := W;
   FHeight := H;
-  FSideW := 204;
-  if W < 1180 then
-    FSideW := 190;
-  FTopH := 60;
-  FStatusH := 26;
+  FSideW := 76;
+  FTopH := 64;
+  FStatusH := 28;
   BuildPalette(FModel^.ThemeLight);
 
   SetLength(FRegions, 0);
@@ -3144,19 +3369,18 @@ begin
   FSurface.Clear(FPal.Bg);
 
   { Main geometry }
-  FListX := FSideW + 18;
-  FListY := FTopH + 92;
-  FListW := ClampI(Round((W - FSideW - 36) * 0.42), 392, 510);
-  if W - FSideW - 36 < 640 then
-    FListW := (W - FSideW - 36) - 280;
+  FListX := FSideW + 16;
+  FListY := FTopH + 16;
+  FListW := ClampI(Round((W - FSideW - 32) * 0.39), 360, 470);
+  if W - FSideW - 32 < 660 then
+    FListW := (W - FSideW - 32) - 280;
   FDetailX := FListX + FListW + 14;
   FDetailY := FListY;
-  FDetailW := W - FDetailX - 18;
+  FDetailW := W - FDetailX - 16;
   if FDetailW < 260 then FDetailW := 260;
   FListH := H - FStatusH - FListY - 14;
   FDetailH := FListH;
 
-  DrawMainHeader;
   DrawListCard;
   DrawDetailCard;
   DrawSidebar;

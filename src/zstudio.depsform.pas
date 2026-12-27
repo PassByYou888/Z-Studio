@@ -5,8 +5,8 @@ unit ZStudio.DepsForm;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  ComCtrls, Grids, ZStudio.Config, ZStudio.Online, ZStudio.Theme;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, LCLType,
+  ComCtrls, Grids, ZStudio.Config, ZStudio.Online, ZStudio.Theme, ZStudio.UiKit;
 
 type
   TZDepsAssetEvent = procedure(AssetIndex: Integer; ToProject: Boolean; const ProjectDir: string) of object;
@@ -14,53 +14,66 @@ type
   TZDepsUrlEvent = procedure(const Url: string; ToProject: Boolean; const ProjectDir: string) of object;
 
   TZDepsForm = class(TForm)
-    PanelHeader: TPanel;
-    LblTitle: TLabel;
-    LblSubtitle: TLabel;
+    PanelHeader: TZDialogHeader;
+    BtnTabAssets: TZFlatButton;
+    BtnTabPy: TZFlatButton;
+    BtnTabUrl: TZFlatButton;
     PanelBottom: TPanel;
     LblDepsStatus: TLabel;
     ProgressDeps: TProgressBar;
-    BtnCancelDeps: TButton;
-    BtnCloseDeps: TButton;
+    BtnCancelDeps: TZFlatButton;
+    BtnCloseDeps: TZFlatButton;
     PageDeps: TPageControl;
     TabAssets: TTabSheet;
     GridDeps: TStringGrid;
     PanelAssetRight: TPanel;
     LblAssetDetail: TLabel;
+    CardAssetDetail: TZCardPanel;
     MemoAssetDetail: TMemo;
     LblChannels: TLabel;
     LblAssetProject: TLabel;
+    CardAssetProject: TZCardPanel;
     ComboAssetProject: TComboBox;
-    BtnAssetBrowseProject: TButton;
+    BtnAssetBrowseProject: TZFlatButton;
     ChkAssetToProject: TCheckBox;
-    BtnDownloadAsset: TButton;
+    BtnDownloadAsset: TZFlatButton;
+    CardAssetResult: TZCardPanel;
     MemoAssetResult: TMemo;
     TabPython: TTabSheet;
     LblPyProject: TLabel;
+    CardPyProject: TZCardPanel;
     ComboPyProject: TComboBox;
-    BtnPyBrowse: TButton;
+    BtnPyBrowse: TZFlatButton;
     LblPyHint: TLabel;
     LblPyVersion: TLabel;
+    CardPyVersion: TZCardPanel;
     ComboPyVersion: TComboBox;
     LblTorch: TLabel;
+    CardTorch: TZCardPanel;
     ComboTorch: TComboBox;
     ChkWithTorch: TCheckBox;
     LblPyNotes: TLabel;
-    BtnCreateEnv: TButton;
+    BtnCreateEnv: TZFlatButton;
+    CardPyResult: TZCardPanel;
     MemoPyResult: TMemo;
     TabUrl: TTabSheet;
     LblUrlTitle: TLabel;
+    CardUrl: TZCardPanel;
     MemoUrl: TMemo;
     LblUrlDestNote: TLabel;
     ChkUrlToProject: TCheckBox;
+    CardUrlProject: TZCardPanel;
     ComboUrlProject: TComboBox;
-    BtnUrlBrowseProject: TButton;
-    BtnDownloadUrl: TButton;
+    BtnUrlBrowseProject: TZFlatButton;
+    BtnDownloadUrl: TZFlatButton;
+    CardUrlResult: TZCardPanel;
     MemoUrlResult: TMemo;
     procedure FormCreate(Sender: TObject);
     procedure FormShow(Sender: TObject);
     procedure BtnCloseClick(Sender: TObject);
     procedure GridDepsClick(Sender: TObject);
+    procedure GridDepsDrawCell(Sender: TObject; ACol, ARow: Integer; Rect: TRect; State: TGridDrawState);
+    procedure BtnTabClick(Sender: TObject);
     procedure BtnAssetBrowseProjectClick(Sender: TObject);
     procedure BtnDownloadAssetClick(Sender: TObject);
     procedure BtnPyBrowseClick(Sender: TObject);
@@ -68,6 +81,7 @@ type
     procedure BtnUrlBrowseProjectClick(Sender: TObject);
     procedure BtnDownloadUrlClick(Sender: TObject);
     procedure BtnCancelDepsClick(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FBusy: Boolean;
     FSelectedAsset: Integer;
@@ -109,51 +123,124 @@ implementation
 procedure TZDepsForm.ApplyTheme;
 var
   I: Integer;
+
+  procedure ThemeTree(C: TControl);
+  var
+    J: Integer;
+  begin
+    if C is TLabel then
+    begin
+      TLabel(C).Font.Name := 'Microsoft YaHei UI';
+      TLabel(C).Font.Color := GZPalette.Text;
+      if TLabel(C) <> LblAssetDetail then
+        TLabel(C).Font.Size := 9
+      else
+        TLabel(C).Font.Size := 10;
+    end
+    else if C is TCheckBox then
+    begin
+      TCheckBox(C).Font.Name := 'Microsoft YaHei UI';
+      TCheckBox(C).Font.Color := GZPalette.Text;
+      TCheckBox(C).Font.Size := 9;
+    end
+    else if C is TPageControl then
+    begin
+      TPageControl(C).Font.Name := 'Microsoft YaHei UI';
+      TPageControl(C).Font.Size := 9;
+    end;
+    if C is TWinControl then
+      for J := 0 to TWinControl(C).ControlCount - 1 do
+        ThemeTree(TWinControl(C).Controls[J]);
+  end;
 begin
   Color := GZPalette.Bg;
   PanelHeader.Color := GZPalette.Header;
-  PanelBottom.Color := GZPalette.Bg;
-  LblTitle.Font.Color := GZPalette.Text;
-  LblSubtitle.Font.Color := GZPalette.Muted;
+  PanelHeader.Invalidate;
+  PanelBottom.Color := GZPalette.Surface;
   LblDepsStatus.Font.Color := GZPalette.Text;
-  StyleMemo(MemoAssetDetail, GZPalette.SurfaceAlt);
-  StyleMemo(MemoAssetResult, GZPalette.SurfaceAlt);
-  StyleMemo(MemoPyResult, GZPalette.SurfaceAlt);
-  StyleMemo(MemoUrlResult, GZPalette.SurfaceAlt);
-  StyleMemo(MemoUrl, GZPalette.InputBg);
-  MemoUrl.BorderStyle := bsSingle;
+  CardAssetDetail.Color := GZPalette.Bg; CardAssetDetail.FillColor := GZPalette.SurfaceAlt; CardAssetDetail.BorderColor := GZPalette.Border; CardAssetDetail.Invalidate;
+  CardAssetProject.Color := GZPalette.Bg; CardAssetProject.FillColor := GZPalette.InputBg; CardAssetProject.BorderColor := GZPalette.Border; CardAssetProject.Invalidate;
+  CardAssetResult.Color := GZPalette.Bg; CardAssetResult.FillColor := GZPalette.SurfaceAlt; CardAssetResult.BorderColor := GZPalette.Border; CardAssetResult.Invalidate;
+  CardPyProject.Color := GZPalette.Bg; CardPyProject.FillColor := GZPalette.InputBg; CardPyProject.BorderColor := GZPalette.Border; CardPyProject.Invalidate;
+  CardPyVersion.Color := GZPalette.Bg; CardPyVersion.FillColor := GZPalette.InputBg; CardPyVersion.BorderColor := GZPalette.Border; CardPyVersion.Invalidate;
+  CardTorch.Color := GZPalette.Bg; CardTorch.FillColor := GZPalette.InputBg; CardTorch.BorderColor := GZPalette.Border; CardTorch.Invalidate;
+  CardPyResult.Color := GZPalette.Bg; CardPyResult.FillColor := GZPalette.SurfaceAlt; CardPyResult.BorderColor := GZPalette.Border; CardPyResult.Invalidate;
+  CardUrl.Color := GZPalette.Bg; CardUrl.FillColor := GZPalette.SurfaceAlt; CardUrl.BorderColor := GZPalette.Border; CardUrl.Invalidate;
+  CardUrlProject.Color := GZPalette.Bg; CardUrlProject.FillColor := GZPalette.InputBg; CardUrlProject.BorderColor := GZPalette.Border; CardUrlProject.Invalidate;
+  CardUrlResult.Color := GZPalette.Bg; CardUrlResult.FillColor := GZPalette.SurfaceAlt; CardUrlResult.BorderColor := GZPalette.Border; CardUrlResult.Invalidate;
+  StyleMemo(MemoAssetDetail, GZPalette.SurfaceAlt); MemoAssetDetail.Font.Size := ZFontSizeCaption;
+  StyleMemo(MemoAssetResult, GZPalette.SurfaceAlt); MemoAssetResult.Font.Size := ZFontSizeCaption;
+  StyleMemo(MemoPyResult, GZPalette.SurfaceAlt); MemoPyResult.Font.Size := ZFontSizeCaption;
+  StyleMemo(MemoUrlResult, GZPalette.SurfaceAlt); MemoUrlResult.Font.Size := ZFontSizeCaption;
+  StyleMemo(MemoUrl, GZPalette.SurfaceAlt); MemoUrl.BorderStyle := bsNone; MemoUrl.Font.Size := ZFontSizeCaption;
   StyleGrid(GridDeps, 1);
   ComboAssetProject.Color := GZPalette.InputBg;
   ComboAssetProject.Font.Color := GZPalette.Text;
+  ComboAssetProject.Font.Size := ZFontSizeCaption;
   ComboPyProject.Color := GZPalette.InputBg;
   ComboPyProject.Font.Color := GZPalette.Text;
+  ComboPyProject.Font.Size := ZFontSizeCaption;
   ComboUrlProject.Color := GZPalette.InputBg;
   ComboUrlProject.Font.Color := GZPalette.Text;
+  ComboUrlProject.Font.Size := ZFontSizeCaption;
   ComboPyVersion.Color := GZPalette.InputBg;
   ComboPyVersion.Font.Color := GZPalette.Text;
+  ComboPyVersion.Font.Size := ZFontSizeCaption;
   ComboTorch.Color := GZPalette.InputBg;
   ComboTorch.Font.Color := GZPalette.Text;
+  ComboTorch.Font.Size := ZFontSizeCaption;
   for I := 0 to ControlCount - 1 do
     if Controls[I] is TLabel then
       TLabel(Controls[I]).Font.Color := GZPalette.Text;
-  // Secondary hints intentionally use muted tone.
-  LblSubtitle.Font.Color := GZPalette.Muted;
   LblPyHint.Font.Color := GZPalette.Muted;
   LblPyNotes.Font.Color := GZPalette.Muted;
   LblChannels.Font.Color := GZPalette.Muted;
-  LblAssetDetail.Font.Color := GZPalette.Muted;
+  LblAssetDetail.Font.Color := GZPalette.Text;
   LblAssetProject.Font.Color := GZPalette.Text;
   LblUrlDestNote.Font.Color := GZPalette.Muted;
+  ChkAssetToProject.Font.Color := GZPalette.Text;
+  ChkWithTorch.Font.Color := GZPalette.Text;
+  ChkUrlToProject.Font.Color := GZPalette.Text;
   PanelAssetRight.Color := GZPalette.Bg;
+  PageDeps.Font.Name := 'Microsoft YaHei UI';
+  PageDeps.Font.Size := ZFontSizeCaption;
+  PageDeps.ShowTabs := False;
+  PageDeps.Color := GZPalette.Bg;
   TabAssets.Color := GZPalette.Bg;
   TabPython.Color := GZPalette.Bg;
   TabUrl.Color := GZPalette.Bg;
-  ProgressDeps.Color := GZPalette.Surface;
+  GridDeps.BorderStyle := bsNone;
+  GridDeps.Color := GZPalette.Surface;
+  GridDeps.Options := [goRowSelect, goColSizing];
+  GridDeps.RowHeights[0] := 38;
+  GridDeps.DefaultRowHeight := 34;
+  GridDeps.ColWidths[0] := 284;
+  GridDeps.ColWidths[1] := 198;
+  ProgressDeps.Visible := False;
+  LblDepsStatus.Font.Color := GZPalette.Text;
+  LblDepsStatus.Font.Name := 'Microsoft YaHei UI';
+  LblDepsStatus.Font.Size := 9;
+  ThemeTree(Self);
+  BtnTabAssets.Invalidate;
+  BtnTabPy.Invalidate;
+  BtnTabUrl.Invalidate;
+  SelectTab(PageDeps.ActivePageIndex);
   GridDeps.Invalidate;
+  ZInvalidateTree(Self);
+end;
+
+procedure TZDepsForm.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    BtnCloseClick(nil);
+    Key := 0;
+  end;
 end;
 
 procedure TZDepsForm.FormCreate(Sender: TObject);
 begin
+  KeyPreview := True;
   FSelectedAsset := -1;
   FLastResultTab := 0;
   FBusy := False;
@@ -161,8 +248,16 @@ begin
   GridDeps.RowCount := 1;
   GridDeps.Cells[0, 0] := '资产';
   GridDeps.Cells[1, 0] := '平台';
-  GridDeps.ColWidths[0] := 300;
-  GridDeps.ColWidths[1] := 190;
+  GridDeps.DefaultDrawing := False;
+  GridDeps.OnDrawCell := @GridDepsDrawCell;
+  GridDeps.BorderStyle := bsNone;
+  GridDeps.Options := [goRowSelect, goColSizing];
+  GridDeps.FixedRows := 1;
+  GridDeps.FixedCols := 0;
+  GridDeps.RowHeights[0] := 38;
+  GridDeps.DefaultRowHeight := 34;
+  GridDeps.ColWidths[0] := 284;
+  GridDeps.ColWidths[1] := 198;
   ComboPyVersion.ItemIndex := 0;
   ComboTorch.ItemIndex := 0;
   ApplyTheme;
@@ -211,6 +306,76 @@ end;
 procedure TZDepsForm.GridDepsClick(Sender: TObject);
 begin
   SelectGridRow(GridDeps.Row);
+end;
+
+procedure TZDepsForm.GridDepsDrawCell(Sender: TObject; ACol, ARow: Integer; Rect: TRect; State: TGridDrawState);
+var
+  C: TCanvas;
+  S: string;
+  Selected: Boolean;
+begin
+  C := GridDeps.Canvas;
+  C.Brush.Style := bsSolid;
+  C.Font.Name := 'Microsoft YaHei UI';
+  C.Font.Size := 9;
+  C.Pen.Style := psClear;
+  if ARow = 0 then
+  begin
+    C.Brush.Color := GZPalette.SurfaceAlt;
+    C.FillRect(Rect);
+    C.Font.Style := [fsBold];
+    C.Font.Color := GZPalette.Muted;
+    C.Pen.Style := psSolid;
+    C.Pen.Color := GZPalette.BorderSoft;
+    C.MoveTo(Rect.Left, Rect.Bottom - 1);
+    C.LineTo(Rect.Right, Rect.Bottom - 1);
+    C.Pen.Style := psClear;
+  end
+  else
+  begin
+    Selected := ARow = GridDeps.Row;
+    if Selected then
+    begin
+      C.Brush.Color := GZPalette.AccentSoft;
+      C.FillRect(Rect);
+      C.Brush.Color := GZPalette.Accent;
+      C.FillRect(Rect.Left, Rect.Top + 5, Rect.Left + 3, Rect.Bottom - 5);
+    end
+    else
+    begin
+      C.Brush.Color := GZPalette.Surface;
+      C.FillRect(Rect);
+      C.Pen.Style := psSolid;
+      C.Pen.Color := GZPalette.BorderSoft;
+      C.MoveTo(Rect.Left + 10, Rect.Bottom - 1);
+      C.LineTo(Rect.Right - 10, Rect.Bottom - 1);
+      C.Pen.Style := psClear;
+    end;
+    C.Font.Style := [];
+    if ACol = 0 then
+    begin
+      C.Font.Color := GZPalette.Text;
+      if Selected then
+      begin
+        C.Font.Color := GZPalette.Accent;
+        C.Font.Style := [fsBold];
+      end;
+    end
+    else
+      C.Font.Color := GZPalette.Muted;
+    if Selected and (ACol = 1) then
+      C.Font.Color := GZPalette.Accent;
+  end;
+  S := GridDeps.Cells[ACol, ARow];
+  C.Brush.Style := bsClear;
+  C.TextRect(Rect, Rect.Left + 12, Rect.Top + (Rect.Height - C.TextHeight('国')) div 2, S);
+  C.Brush.Style := bsSolid;
+end;
+
+procedure TZDepsForm.BtnTabClick(Sender: TObject);
+begin
+  if Sender is TControl then
+    SelectTab(TControl(Sender).Tag);
 end;
 
 procedure TZDepsForm.RefreshAssetDetail;
@@ -453,6 +618,18 @@ procedure TZDepsForm.SelectTab(Index: Integer);
 begin
   if (Index >= 0) and (Index < PageDeps.PageCount) then
     PageDeps.ActivePageIndex := Index;
+  if BtnTabAssets <> nil then
+  begin
+    BtnTabAssets.Kind := zbkSecondary;
+    BtnTabPy.Kind := zbkSecondary;
+    BtnTabUrl.Kind := zbkSecondary;
+    if Index = 0 then BtnTabAssets.Kind := zbkPrimary
+    else if Index = 1 then BtnTabPy.Kind := zbkPrimary
+    else if Index = 2 then BtnTabUrl.Kind := zbkPrimary;
+    BtnTabAssets.Invalidate;
+    BtnTabPy.Invalidate;
+    BtnTabUrl.Invalidate;
+  end;
 end;
 
 procedure TZDepsForm.SetBusy(ABusy: Boolean);
@@ -465,6 +642,7 @@ begin
   BtnPyBrowse.Enabled := not ABusy;
   BtnUrlBrowseProject.Enabled := not ABusy;
   BtnCancelDeps.Enabled := ABusy;
+  ProgressDeps.Visible := ABusy;
   if not ABusy then
     ProgressDeps.Position := 0;
 end;
@@ -476,6 +654,8 @@ begin
   if APercent > 100 then
     APercent := 100;
   ProgressDeps.Position := APercent;
+  if APercent > 0 then
+    ProgressDeps.Visible := True;
   if Trim(StageText) <> '' then
     LblDepsStatus.Caption := StageText;
 end;

@@ -35,6 +35,7 @@ project ZStudio begin
            'src\zstudio.theme.pas',
            'src\zstudio.render.pas',
            'src\zstudio.gdiplus.pas',
+           'src\zstudio.uikit.pas',
            'src\zstudio.siteclient.pas',
            'src\zstudio.community.pas',
            'src\zstudio.shellui.pas',

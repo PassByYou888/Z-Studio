@@ -1,7 +1,7 @@
 object ZImageViewerForm: TZImageViewerForm
   Left = 160
-  Top = 90
-  ClientHeight = 720
+  Top = 80
+  ClientHeight = 760
   ClientWidth = 1000
   Caption = 'Z-Studio 预览图'
   Color = clBtnFace
@@ -16,46 +16,26 @@ object ZImageViewerForm: TZImageViewerForm
   OnDestroy = FormDestroy
   OnKeyDown = FormKeyDown
   OnResize = FormResize
-  TextHeight = 17
-  Constraints.MinHeight = 540
-  Constraints.MinWidth = 760
-  object PanelTop: TPanel
+  TextHeight = 21
+  Constraints.MinHeight = 560
+  Constraints.MinWidth = 780
+  object PanelHeader: TZDialogHeader
     Left = 0
     Top = 0
     Width = 1000
-    Height = 52
+    Height = 84
     Align = alTop
-    BevelOuter = bvNone
     TabOrder = 0
-    object LblViewerTitle: TLabel
-      Left = 20
-      Top = 8
-      Width = 780
-      Height = 24
-      Anchors = [akLeft, akTop, akRight]
-      AutoSize = False
-      Caption = 'Demo 预览图'
-      Font.Height = -17
-      Font.Name = 'Microsoft YaHei UI'
-      Font.Style = [fsBold]
-      ParentFont = False
-    end
-    object LblViewerCounter: TLabel
-      Left = 820
-      Top = 10
-      Width = 160
-      Height = 20
-      Anchors = [akTop, akRight]
-      AutoSize = False
-      Alignment = taRightJustify
-      Caption = '1 / 1'
-    end
+    Title = 'Demo 预览图'
+    Subtitle = '← / → 切换图片 · Esc 关闭 · ImagePreview 随窗口自适应缩放'
+    Glyph = 'demos'
+    Badge = 'Z-STUDIO 2.15'
   end
   object PanelStage: TPanel
     Left = 0
-    Top = 52
+    Top = 84
     Width = 1000
-    Height = 600
+    Height = 602
     Align = alClient
     BevelOuter = bvNone
     TabOrder = 1
@@ -63,7 +43,7 @@ object ZImageViewerForm: TZImageViewerForm
       Left = 16
       Top = 10
       Width = 968
-      Height = 580
+      Height = 582
       Anchors = [akLeft, akTop, akRight, akBottom]
       Center = True
       Transparent = True
@@ -73,67 +53,102 @@ object ZImageViewerForm: TZImageViewerForm
   end
   object PanelBottom: TPanel
     Left = 0
-    Top = 652
+    Top = 686
     Width = 1000
-    Height = 68
+    Height = 74
     Align = alBottom
     BevelOuter = bvNone
     TabOrder = 2
     object LblViewerCaption: TLabel
       Left = 20
-      Top = 7
-      Width = 960
+      Top = 8
+      Width = 786
       Height = 20
       Anchors = [akLeft, akTop, akRight]
       AutoSize = False
       Caption = ''
+      Font.Height = -12
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object LblViewerCounter: TLabel
+      Left = 818
+      Top = 8
+      Width = 162
+      Height = 20
+      Anchors = [akTop, akRight]
+      AutoSize = False
+      Alignment = taRightJustify
+      Caption = '1 / 1'
+      Font.Height = -12
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
     end
     object LblViewerHint: TLabel
       Left = 20
-      Top = 36
-      Width = 560
+      Top = 43
+      Width = 520
       Height = 18
       Caption = '← / → 切换 · Esc 关闭 · 也可以直接保存当前图片'
+      Font.Height = -11
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
     end
-    object BtnPrev: TButton
-      Left = 620
-      Top = 28
-      Width = 88
-      Height = 32
+    object BtnPrev: TZFlatButton
+      Left = 558
+      Top = 30
+      Width = 96
+      Height = 34
       Anchors = [akTop, akRight]
       Caption = '上一张'
       TabOrder = 0
+      Glyph = 'back'
+      IconSize = 15
+      Kind = zbkSecondary
+      CornerRadius = 9
       OnClick = BtnPrevClick
     end
-    object BtnNext: TButton
-      Left = 714
-      Top = 28
-      Width = 88
-      Height = 32
+    object BtnNext: TZFlatButton
+      Left = 664
+      Top = 30
+      Width = 96
+      Height = 34
       Anchors = [akTop, akRight]
       Caption = '下一张'
       TabOrder = 1
+      Glyph = 'demos'
+      IconSize = 15
+      Kind = zbkSecondary
+      CornerRadius = 9
       OnClick = BtnNextClick
     end
-    object BtnSave: TButton
-      Left = 808
-      Top = 28
-      Width = 88
-      Height = 32
+    object BtnSave: TZFlatButton
+      Left = 770
+      Top = 30
+      Width = 108
+      Height = 34
       Anchors = [akTop, akRight]
       Caption = '保存图片'
       TabOrder = 2
+      Glyph = 'download'
+      IconSize = 15
+      Kind = zbkPrimary
+      CornerRadius = 9
       OnClick = BtnSaveClick
     end
-    object BtnClose: TButton
-      Left = 902
-      Top = 28
-      Width = 88
-      Height = 32
+    object BtnClose: TZFlatButton
+      Left = 888
+      Top = 30
+      Width = 92
+      Height = 34
       Anchors = [akTop, akRight]
       Caption = '关闭'
-      Cancel = True
       TabOrder = 3
+      Glyph = 'close'
+      IconSize = 15
+      Kind = zbkSecondary
+      CornerRadius = 9
       OnClick = BtnCloseClick
     end
   end

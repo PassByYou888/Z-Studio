@@ -1,4 +1,4 @@
-# Z-Studio 2.14
+# Z-Studio 2.15
 
 > **Z 系开源项目导航**：本项目属于 Z 系开源生态。项目入口 [zpascal.net/zstudio.html](https://zpascal.net/zstudio.html) · 能力与下载总览 [zpascal.net](https://zpascal.net/) · 桌面工作台 [Z-Studio](https://zpascal.net/zstudio.html) · 开源主页 [GitHub @PassByYou888](https://github.com/PassByYou888) · 问题反馈 [Issues](https://github.com/PassByYou888/Z-Studio/issues)
 
@@ -7,9 +7,30 @@
 >
 > **官方入口**：正式网站与唯一主入口是 [https://zpascal.net](https://zpascal.net)；魔搭 `z-studio-lab` 为第二展示渠道的展示外壳，页面点击全部跳转官网。
 
-**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 新增“一键传播”；2.6 升级为安装版桌面体验启动器，安装包内嵌 Git、curl、7-Zip、Python、pmmake 与 Z-AgentHub；2.8 新增“依赖库下载中心”；2.9 改为 `.lfm` + `.pas` 成对窗体；2.10 把 Demo 预览图编码进种子库；2.11 改为网站数据驱动；2.12 新增原生 MCP 服务、AI 助手弹窗与随装 Z-AgentHub；2.13 完成渲染式主界面升级：主壳改由 GDI+ 自绘（顶栏滚动动态、脉冲加载、呼吸状态点、流光进度条、卡片式列表与详情、平滑圆角与深浅主题）；2.14 把 zpascal.net 站内社交工具化为“联系人中心”：全页工作区提供消息会话、好友与用户搜索、在线用户、动态推送与投稿、文件互传、好友推送卡片与联系老张。LCL 宿主窗体与独立子窗体继续用 `.lfm` + `.pas` 文本设计源维护。MIT 许可证。**
+**一个用 Lazarus + FPC（LCL）编写的 Windows 桌面本地体验启动器：内置 SQLite 数据库，统一检索并驱动 Z 系开源仓库、Demo、ModelScope 模型、知识条目，以及 zpascal.net 的站点项目与更新动态；支持一键下载仓库、一键下载模型、一键运行 Demo、Python 依赖环境准备、C++ 工具链构建、知识查询、本机 Markdown 知识导入与站点数据在线同步。2.5 新增“一键传播”；2.6 升级为安装版桌面体验启动器，安装包内嵌 Git、curl、7-Zip、Python、pmmake 与 Z-AgentHub；2.8 新增“依赖库下载中心”；2.9 改为 `.lfm` + `.pas` 成对窗体；2.10 把 Demo 预览图编码进种子库；2.11 改为网站数据驱动；2.12 新增原生 MCP 服务、AI 助手弹窗与随装 Z-AgentHub；2.13 完成渲染式主界面升级：主壳改由 GDI+ 自绘（顶栏滚动动态、脉冲加载、呼吸状态点、流光进度条、卡片式列表与详情、平滑圆角与深浅主题）；2.14 把 zpascal.net 站内社交工具化为“联系人中心”：全页工作区提供消息会话、好友与用户搜索、在线用户、动态推送与投稿、文件互传、好友推送卡片与联系老张；2.15 按最新 Z 系 UI 体系完成 **Flux Workbench** 全量重设计：图标导航轨、64px 命令栏、列表/详情双栏、全 5 个弹窗重做，并引入 SDCPP GPU 生成的 24 套图标 / 72 个 PNG 图标按钮。LCL 宿主窗体与独立子窗体继续用 `.lfm` + `.pas` 文本设计源维护。MIT 许可证。**
 
-## 2.14 联系人中心：站内消息 / 好友 / 在线用户 / 文件 / 推送卡片（最新）
+## 2.15 Flux Workbench：全量 UI 重设计 + 图标按钮（最新）
+
+2.15 依据最新 UI 设计知识体系，对主壳和全部 5 个弹窗做了一次从结构到令牌的完整重设计：
+
+- **主壳 Flux Workbench**：左侧 76px 图标导航轨（每项 28px 渐变瓦片 + 活跃指示条），顶部 64px 命令栏（页面标题 / 动态 ticker / 搜索胶囊 `Ctrl+K` / 联系人未读徽标 / 主题 / 刷新 / 菜单图标按钮），中间 62px 行高列表卡 + Hero 详情卡（3 列预览图库 + 结构化 Inspector + 66px 带图标动作栏），28px 状态栏、任务 Dock、Toast 与启动遮罩；浅色靛蓝 / 青绿，深色午夜蓝。正文约 12–13px、说明 10–11px。
+- **全部弹窗重设计**：设置、项目接入向导、依赖库与项目环境中心、AI 助手 / MCP、预览图查看器统一为 84px 渐变图标头 + `TZCardPanel` 圆角卡片 + `TZFlatButton` 图标按钮底栏；依赖库中心改为三个自绘卡片页签按钮 + 自绘圆角列表（隐藏空闲进度条），并递归修正深色主题嵌套标签色。联系人工作区同步升级为 64px 命令头 + 176px 白卡导航 + 账号卡。
+- **SDCPP 图标工艺**：在 GPU 环境通过本地 SDCPP（`/v1/images/generations` → SDXL-Turbo）生成 24 个统一线条图标母版，Pillow 提取 alpha、裁切居中、统一为 64px，输出白 / 深 / 浅三套共 72 个 PNG 至 `assets/icons/ui/`；其中 23 个来自 SDCPP 母版，`download` 使用同规范矢量绘制兜底。图标随安装包发布。
+- **保留能力**：网站 bootstrap 数据驱动、联系人中心（站内消息 / 好友 / 在线 / 文件 / 推送卡片 / 联系老张）、原生 MCP 服务与 Z-AgentHub、项目接入向导、依赖库中心、独立 Python / PyTorch 环境、一键传播、三渠道下载全部保留。
+- **本版实测**（2026-12-27）：`pmmake` Release 2/2 通过（0 errors）；GUI 冒烟 `docs/smoke215.json` → `ok=true, errors=[]`，版本 2.15.0，仓库 81、Demo 935、模型 120、知识 110、在线预览图 1588、项目 35、动态 60、搜索“语音”125 项，23 张 2.15 实机截图；安装包 `dist/ZStudio-Setup-2.15.0.exe`，57,747,412 字节，SHA-256 `ebbbba02d56cfd1d1e28ebf2aa99de9e8da281eeadbe8afcbff3440aea281712`；隔离目录静默安装后 CLI `--check` 通过、72 个 UI 图标与内置工具 / Z-AgentHub 齐全、安装版 `--smoke` 通过。
+- **边界**：设置 / 依赖库中的原生 Combo 与 Memo 滚动条保留系统外观，依赖库 PageControl 容器保留细边框；原生 `messages / friends / online / search` 联系人截图沿用 2.14 已登录态实机图，未在自动验收中写入真实账号数据。
+
+界面截图：
+
+![Z-Studio 2.15 Flux Workbench 浅色主壳](docs/screenshots/zstudio_main.png)
+
+![Z-Studio 2.15 深色主壳](docs/screenshots/zstudio_dark.png)
+
+![Z-Studio 2.15 设置弹窗](docs/screenshots/zstudio_settings.png)
+
+![Z-Studio 2.15 依赖库中心](docs/screenshots/zstudio_deps_lingo.png)
+
+## 2.14 联系人中心：站内消息 / 好友 / 在线用户 / 文件 / 推送卡片（历史）
 
 2.14 在 2.13 渲染主壳基础上，把 zpascal.net 已有站内 IM 与社交接口完整工具化到 Z-Studio：
 
@@ -39,11 +60,7 @@
 - **本版实测**（2026-12-26）：`pmmake` Release 2/2 构建通过（0 warnings）；GUI 冒烟 `docs/smoke213.json` → `ok=true, errors=[]`，仓库 81、Demo 935、模型 120、知识 110、在线预览图索引 1588、项目 35、动态 60、搜索“语音”125 项，23 张实机截图（含 3 张社区中心页面、启动同步、主界面、深色、Demo 图墙、搜索、模型、知识、项目、动态、设置、向导、任务、依赖库、AI / MCP、图片查看器）；真实 GUI 点击验证顶栏“社区”与侧栏“模型资源”切换生效；安装包 `dist/ZStudio-Setup-2.13.0.exe` 约 50 MB，大小与 SHA-256 以 Release 资产与 `docs/ACCEPTANCE.md` 为准。
 - **边界**：公共公告 / 动态 feed 已公网实测；登录后的站内消息读写、投稿与联系老张留言表单需要用户本人 zpascal.net 账号，未在自动验收中发送真实测试留言。Shell 与隐藏 LCL 输入控件并存，Tab 焦点顺序仍需后续专项打磨。
 
-详细说明见 [docs/UI_DESIGN.md](docs/UI_DESIGN.md)、[docs/CLI_GUIDE.md](docs/CLI_GUIDE.md)、[docs/USAGE.md](docs/USAGE.md)。本版界面截图：
-
-![Z-Studio 2.13 主界面](docs/screenshots/zstudio_main.png)
-
-![Z-Studio 2.13 社区中心动态推送](docs/screenshots/zstudio_community_feed.png)
+详细说明见 [docs/UI_DESIGN.md](docs/UI_DESIGN.md)、[docs/CLI_GUIDE.md](docs/CLI_GUIDE.md)、[docs/USAGE.md](docs/USAGE.md)。2.13 历史界面见 2.14 截图与 Git 历史。
 
 ## 2.11 网站数据驱动
 

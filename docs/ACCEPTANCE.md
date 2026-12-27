@@ -1,3 +1,18 @@
+# Z-Studio 2.15 验收记录
+
+## 2.15 Flux Workbench：主壳 / 弹窗全量重设计 + SDCPP 图标按钮验收（2026-12-27）
+
+- 构建：`pmmake pmmake.pms --build --mode=Release --ignore-env` → ZStudio + ZStudioCli 2/2 通过，0 errors。
+- GUI 冒烟：`docs/smoke215.json` → `ok=true, errors=[], version=2.15.0`, `ui_toolkit=LCL .lfm host + GDI+ rendered shell`, `runtime_source=cache`, `dataset_version=2026-12-26`；仓库 81、Demo 935、模型 120、知识 110、在线预览图索引 1588 / 3808 条关联、项目 35、动态 60、默认可见 300、搜索“语音”125 项、下载包 2、依赖资产 23；`detail_opened / demo_gallery_ok / image_viewer_ok / settings_opened / theme_toggled / integrate_wizard_opened / integrate_ok / deps_center_opened / community_center_ok` 等全部为 true。
+- 实机截图：`docs/screenshots/` 23 张 2.15 截图重生成（启动同步、浅 / 深色主壳、搜索、Demo 图墙、图片查看器、仓库、模型、知识、项目、动态、设置、AI / MCP、项目接入向导 / 结果、依赖库 LingoFuse / Python / URL 三页、联系人登录 / 动态 / 联系、任务 Dock），逐张目检确认：主壳搜索占位符“搜索资料、项目或分类 Ctrl+K”正常显示、列表右侧时间完整（如 12-23 00:00）、深浅主题对比度良好、图标清晰；设置 / AI / 向导 / 依赖库 / 图片查看器 / 联系人页 84px 或 64px 渐变图标头、圆角卡片与图标按钮生效。
+- 界面实现：主壳 Flux Workbench 76px 图标导航轨、64px 顶栏、62px 行高列表（34px 图标瓦片、38px 排序分段）、Hero 详情卡（3 列最多 6 图 + Inspector + 66px 动作栏）、28px 状态栏；联系人工作区 64px 命令头 + 176px 白卡导航 + 94px 账号卡；5 个独立弹窗统一 `TZDialogHeader + TZCardPanel + TZFlatButton`，依赖库中心隐藏默认页签、改为三个自绘卡片页签按钮 + 自绘圆角列表 + 递归深色主题 + 空闲隐藏进度条；图片查看器头部改为 demos 图标。
+- 图标素材：GPU 环境本机 SDCPP（本地 OpenAI 兼容 `/v1/images/generations` → SDXL-Turbo）生成 24 个图标母版，Pillow 提取 alpha、裁切居中、统一 64px，生成白 / 深 / 浅三套共 72 个 PNG 至 `assets/icons/ui/`；23 个来自 SDCPP 母版，`download` 使用同规范矢量兜底。`tools/build_installer.ps1` 已随包复制 `assets/icons/ui/*.png`。
+- 关键修复：① `TimerAnim` 70ms → 180ms，解决冒烟截图内 `ProcessMessages` 被高频 WM_TIMER 占满导致卡死；② `TZSurface` 图片缓存 48 → 320，移除 `IconPath` 每帧 `FileExists`；③ `TZDialogHeader / TZFlatButton` 补齐 published 属性以支持 `.lfm` 流加载；④ 搜索胶囊仅在聚焦或有查询时显示原生 Edit，避免白底遮挡占位符；⑤ 列表右侧类型 / 时间列重新排布，修复时间裁切；⑥ 依赖库中心改用 `PageDeps.ShowTabs := False` + 自绘页签（LCL `TPageControl` 无 `tpNone/BorderStyle`）。
+- 版本升级：`zstudio.cli.pas / zstudio.main.pas / zstudio.mcp.pas / zstudio.online.pas / zstudio.share.pas / zstudio.siteclient.pas / zstudio.store.pas / zstudio.lpr / zstudio.main.lfm / installer/ZStudio.iss / tools/build_installer.ps1 / data/runtime_rules.json` 全部由 2.14.0 升至 2.15.0。
+- 安装包：`dist/ZStudio-Setup-2.15.0.exe`，**57,747,412 字节**，SHA-256 `ebbbba02d56cfd1d1e28ebf2aa99de9e8da281eeadbe8afcbff3440aea281712`；静默安装到隔离空目录后：`zstudio-cli.exe --version` → `Z-Studio CLI 2.15.0 (2026-12-26)`；`--check` → `ok=true, data_source=network, version=2.15.0, schema_version=6, repos=81, demos=935, models=120, knowledge=110, image_count=1588, projects=35, updates=60`；`assets/icons/ui` 72 个 PNG 齐全；`tools/git|curl|7zip|python|pmmake` 与 `agenthub/bin/ZAgentHub.Desktop.exe` 齐全；安装版 `--smoke --offline` → `ok=true, errors=[], version=2.15.0`，生成 23 张截图。
+- 文档：`README.md / README_en.md / docs/USAGE.md / docs/CLI_GUIDE.md / docs/UI_DESIGN.md / llms.txt` 已同步 2.15 版本、Flux Workbench、弹窗与图标工艺、安装包信息；英文版同步。
+- 边界：设置 / 依赖库中原生 Combo 与 Memo 滚动条保留系统外观，依赖库 `TPageControl` 容器仍有细边框；2.15 未新增 CLI 开关；消息 / 好友 / 在线 / 搜索四张联系人已登录态截图沿用 2.14 实机图，自动验收不写入真实账号数据。
+
 # Z-Studio 2.14 验收记录
 
 ## 2.14 联系人中心：站内消息 / 好友 / 在线 / 文件 / 推送卡片验收（2026-12-26）
