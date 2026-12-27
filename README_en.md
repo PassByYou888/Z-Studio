@@ -1,4 +1,4 @@
-# Z-Studio 2.14
+# Z-Studio 2.15
 
 > **Z-series open-source navigation**: this project is part of the Z-series open-source ecosystem. Project entry [zpascal.net/zstudio.html](https://zpascal.net/zstudio.html) · Capability and download overview [zpascal.net](https://zpascal.net/) · Desktop workbench [Z-Studio](https://zpascal.net/zstudio.html) · GitHub [@PassByYou888](https://github.com/PassByYou888) · Feedback [Issues](https://github.com/PassByYou888/Z-Studio/issues)
 
@@ -7,9 +7,30 @@
 >
 > **Official website (sole main entry):** [https://zpascal.net](https://zpascal.net). The ModelScope `z-studio-lab` page is a secondary showcase shell; every link there opens the official site.
 
-**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository/model download, demo launch, Python dependency preparation, C++ toolchain builds, knowledge lookup, Markdown import, and online site-data sync. Version 2.6 turned Z-Studio into an installed desktop launcher with bundled Git, curl, 7-Zip, Python and pmmake plus Z-AgentHub; 2.8 added the Dependency Download Center; 2.9 moved to paired `.lfm` + `.pas` forms; 2.10 embedded preview images; 2.11 became website-driven; 2.12 added the native MCP server, AI assistant dialog and bundled Z-AgentHub; 2.13 upgrades the main shell to a GDI+ rendered surface with an animated top ticker, pulsing startup loader, breathing status dots, shimmering task progress, card-based list/detail panes, rounded corners and light/dark themes, and connects zpascal.net messages, announcements/feed, submissions and “contact Lao Zhang” through site APIs; 2.14 turns zpascal.net in-site social features into a full Contact Center workspace with conversations, friends and user search, online users, file transfer, push cards and feed submissions. MIT license.**
+**A Windows desktop local experience launcher written in Lazarus + FPC (LCL), driven by its own SQLite database. It unifies Z-series open-source repositories, demos, ModelScope models, knowledge entries, and zpascal.net site projects and updates behind search, one-click repository/model download, demo launch, Python dependency preparation, C++ toolchain builds, knowledge lookup, Markdown import, and online site-data sync. Version 2.6 turned Z-Studio into an installed desktop launcher with bundled Git, curl, 7-Zip, Python and pmmake plus Z-AgentHub; 2.8 added the Dependency Download Center; 2.9 moved to paired `.lfm` + `.pas` forms; 2.10 embedded preview images; 2.11 became website-driven; 2.12 added the native MCP server, AI assistant dialog and bundled Z-AgentHub; 2.13 upgrades the main shell to a GDI+ rendered surface with an animated top ticker, pulsing startup loader, breathing status dots, shimmering task progress, card-based list/detail panes, rounded corners and light/dark themes, and connects zpascal.net messages, announcements/feed, submissions and “contact Lao Zhang” through site APIs; 2.14 turns zpascal.net in-site social features into a full Contact Center workspace with conversations, friends and user search, online users, file transfer, push cards and feed submissions; 2.15 delivers the full **Flux Workbench** redesign — icon navigation rail, 64px command bar, list/detail cards, redesigned dialogs and 24 icon families / 72 PNG icon buttons generated with local GPU SDCPP. MIT license.**
 
-## 2.14 Contact Center: in-site messages / friends / online users / files / push cards (latest)
+## 2.15 Flux Workbench: full UI redesign + icon buttons (latest)
+
+Version 2.15 redesigns the whole desktop shell and all five dialogs against the latest Z-series UI design system:
+
+- **Flux Workbench shell:** 76px icon navigation rail (28px gradient tiles + active indicator), 64px top command bar (title / live ticker / `Ctrl+K` search capsule / contacts unread badge / theme / refresh / menu icon buttons), 62px-row list card and hero detail card (3-column gallery + structured Inspector + 66px icon action bar), 28px status bar, task dock, toast and startup mask. Light indigo/teal and dark midnight-blue tokens; body text ~12–13px and captions 10–11px.
+- **All dialogs redesigned:** Settings, Project Integration Wizard, Dependency Center, AI Assistant / MCP and Image Viewer share an 84px gradient icon header, `TZCardPanel` cards and `TZFlatButton` icon footers. The Dependency Center now uses three owner-drawn tab buttons and an owner-drawn rounded grid with a hidden idle progress bar, and recursively themes nested labels in dark mode. The Contact Center workspace gets a 64px header and 176px white navigation card with account card.
+- **SDCPP icon pipeline:** 24 line-icon masters were generated on a GPU environment with local SDCPP (`/v1/images/generations` → SDXL-Turbo), post-processed with Pillow (alpha extraction, centered crop, 64px) into white/dark/light variants — 72 PNGs under `assets/icons/ui/`. 23 icons come from SDCPP masters; `download` uses a vector fallback in the same style. Icons ship inside the installer.
+- **Retained capabilities:** website-bootstrap data, Contact Center (messages / friends / online / files / push cards / contact Lao Zhang), native MCP server and bundled Z-AgentHub, project integration wizard, Dependency Center, isolated Python/PyTorch environments, one-click sharing and three-channel downloads.
+- **Verified on 2026-12-27:** Release build 2/2 passed with 0 errors; GUI smoke `docs/smoke215.json` returns `ok=true, errors=[]`, version 2.15.0, with 81 repositories, 935 demos, 120 models, 110 knowledge entries, 1,588 preview images, 35 projects, 60 updates and 125 search results for “语音”, plus 23 fresh screenshots. Installer `dist/ZStudio-Setup-2.15.0.exe`, 57,747,412 bytes, SHA-256 `ebbbba02d56cfd1d1e28ebf2aa99de9e8da281eeadbe8afcbff3440aea281712`; silent install into an isolated directory passes CLI `--check`, ships 72 UI icons, all bundled tools and Z-AgentHub, and passes installed `--smoke`.
+- **Boundaries:** native combo boxes and memo scrollbars keep the system look; the Dependency Center PageControl container retains a thin border. Signed-in Contact Center screenshots for messages/friends/online/search remain the 2.14 captures; automated acceptance does not write real account data.
+
+Screenshots:
+
+![Z-Studio 2.15 Flux Workbench light shell](docs/screenshots/zstudio_main.png)
+
+![Z-Studio 2.15 dark shell](docs/screenshots/zstudio_dark.png)
+
+![Z-Studio 2.15 settings dialog](docs/screenshots/zstudio_settings.png)
+
+![Z-Studio 2.15 dependency center](docs/screenshots/zstudio_deps_lingo.png)
+
+## 2.14 Contact Center: in-site messages / friends / online users / files / push cards (historical)
 
 Version 2.14 builds on the 2.13 rendered shell and exposes the existing zpascal.net IM and social APIs as a full-page desktop workspace:
 
@@ -39,11 +60,7 @@ Version 2.13 builds on 2.12's MCP / AI capabilities with a redesigned main shell
 - **Verified on 2026-12-26:** `pmmake` Release build 2/2 passed with 0 warnings; GUI smoke `docs/smoke213.json` returns `ok=true, errors=[]` with 81 repositories, 935 demos, 120 models, 110 knowledge entries, 1,588 online preview images, 35 projects, 60 updates and 125 results for “语音”, plus 23 real screenshots (main, dark, demo gallery, search, models, knowledge, projects, updates, settings, wizards, task dock, dependency tabs, AI/MCP dialog, image viewer, startup sync and three community tabs); real GUI clicks verified the header “社区” button and sidebar “模型资源” entry; installer `dist/ZStudio-Setup-2.13.0.exe` is about 50 MB, with exact size and SHA-256 recorded in the Release assets and `docs/ACCEPTANCE.md`.
 - **Boundaries:** public announcement/activity feeds were verified against the live site; signed-in IM read/write, submissions and contact form need a real zpascal.net account and automated acceptance did not send a real test contact message. The shell coexists with hidden LCL input controls, and Tab focus order still needs a dedicated accessibility pass.
 
-See [docs/UI_DESIGN.md](docs/UI_DESIGN.md), [docs/CLI_GUIDE.md](docs/CLI_GUIDE.md) and [docs/USAGE.md](docs/USAGE.md). Screenshots:
-
-![Z-Studio 2.13 main window](docs/screenshots/zstudio_main.png)
-
-![Z-Studio 2.13 community feed](docs/screenshots/zstudio_community_feed.png)
+See [docs/UI_DESIGN.md](docs/UI_DESIGN.md), [docs/CLI_GUIDE.md](docs/CLI_GUIDE.md) and [docs/USAGE.md](docs/USAGE.md). Historical 2.13 visuals remain available in the 2.14 captures and Git history.
 
 ## 2.11 Website-driven runtime data
 
