@@ -13,22 +13,21 @@ interface
 
 uses
   Classes, SysUtils, Forms, Controls, Graphics, Dialogs, ExtCtrls, StdCtrls,
-  LCLType, ZStudio.Store, ZStudio.Theme, ZStudio.Config;
+  LCLType, ZStudio.Store, ZStudio.Theme, ZStudio.Config, ZStudio.UiKit;
 
 type
   TZImageViewerForm = class(TForm)
-    PanelTop: TPanel;
-    LblViewerTitle: TLabel;
+    PanelHeader: TZDialogHeader;
     LblViewerCounter: TLabel;
     PanelStage: TPanel;
     ImagePreview: TImage;
     PanelBottom: TPanel;
     LblViewerCaption: TLabel;
     LblViewerHint: TLabel;
-    BtnPrev: TButton;
-    BtnNext: TButton;
-    BtnSave: TButton;
-    BtnClose: TButton;
+    BtnPrev: TZFlatButton;
+    BtnNext: TZFlatButton;
+    BtnSave: TZFlatButton;
+    BtnClose: TZFlatButton;
     procedure FormCreate(Sender: TObject);
     procedure FormDestroy(Sender: TObject);
     procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
@@ -70,13 +69,14 @@ end;
 procedure TZImageViewerForm.RefreshTheme;
 begin
   Color := GZPalette.Bg;
-  PanelTop.Color := GZPalette.Header;
-  PanelStage.Color := GZPalette.SurfaceAlt;
+  PanelHeader.Color := GZPalette.Header;
+  PanelHeader.Invalidate;
+  PanelStage.Color := GZPalette.Bg;
   PanelBottom.Color := GZPalette.Surface;
-  LblViewerTitle.Font.Color := GZPalette.Text;
   LblViewerCounter.Font.Color := GZPalette.Muted;
   LblViewerCaption.Font.Color := GZPalette.Text;
   LblViewerHint.Font.Color := GZPalette.Muted;
+  ZInvalidateTree(Self);
 end;
 
 procedure TZImageViewerForm.LayoutStage;
@@ -161,7 +161,7 @@ begin
   FTitle := ATitle;
   FImages := AImages;
   FIndex := AIndex;
-  LblViewerTitle.Caption := ATitle + ' · 预览图';
+  PanelHeader.Title := ATitle + ' · 预览图';
   Caption := ATitle + ' · 预览图 - Z-Studio';
   RefreshTheme;
   ShowIndex(FIndex);

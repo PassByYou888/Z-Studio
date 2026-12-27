@@ -9,29 +9,30 @@ unit ZStudio.AiForm;
 interface
 
 uses
-  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls,
-  Clipbrd, ZStudio.Config, ZStudio.Theme;
+  Classes, SysUtils, Forms, Controls, Graphics, Dialogs, StdCtrls, ExtCtrls, LCLType,
+  Clipbrd, ZStudio.Config, ZStudio.Theme, ZStudio.UiKit;
 
 type
   TZStudioAiForm = class(TForm)
-    PanelHeader: TPanel;
-    LblTitle: TLabel;
-    LblSub: TLabel;
+    PanelHeader: TZDialogHeader;
     LblIntro: TLabel;
+    CardStatus: TZCardPanel;
     LblStatus: TLabel;
+    CardConfig: TZCardPanel;
     MemoConfig: TMemo;
     LblHint: TLabel;
-    BtnLaunch: TButton;
-    BtnCopyConfig: TButton;
-    BtnCopyCmd: TButton;
-    BtnCopyHttp: TButton;
-    BtnClose: TButton;
+    BtnLaunch: TZFlatButton;
+    BtnCopyConfig: TZFlatButton;
+    BtnCopyCmd: TZFlatButton;
+    BtnCopyHttp: TZFlatButton;
+    BtnClose: TZFlatButton;
     procedure FormCreate(Sender: TObject);
     procedure BtnLaunchClick(Sender: TObject);
     procedure BtnCopyConfigClick(Sender: TObject);
     procedure BtnCopyCmdClick(Sender: TObject);
     procedure BtnCopyHttpClick(Sender: TObject);
     procedure BtnCloseClick(Sender: TObject);
+    procedure FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
   private
     FCliExe: string;
     FAgentHubExe: string;
@@ -152,19 +153,35 @@ procedure TZStudioAiForm.RefreshTheme;
 begin
   Color := GZPalette.Bg;
   PanelHeader.Color := GZPalette.Header;
-  LblTitle.Font.Color := GZPalette.Text;
-  LblSub.Font.Color := GZPalette.Muted;
+  PanelHeader.Invalidate;
   LblIntro.Font.Color := GZPalette.Text;
   LblHint.Font.Color := GZPalette.Muted;
+  CardStatus.Color := GZPalette.Bg;
+  CardStatus.FillColor := GZPalette.SurfaceAlt;
+  CardStatus.BorderColor := GZPalette.Border;
+  CardConfig.Color := GZPalette.Bg;
+  CardConfig.FillColor := GZPalette.SurfaceAlt;
+  CardConfig.BorderColor := GZPalette.Border;
   StyleMemo(MemoConfig, GZPalette.SurfaceAlt);
   if FAgentHubExe <> '' then
     LblStatus.Font.Color := GZPalette.Success
   else
     LblStatus.Font.Color := GZPalette.Warning;
+  ZInvalidateTree(Self);
+end;
+
+procedure TZStudioAiForm.FormKeyDown(Sender: TObject; var Key: Word; Shift: TShiftState);
+begin
+  if Key = VK_ESCAPE then
+  begin
+    BtnCloseClick(nil);
+    Key := 0;
+  end;
 end;
 
 procedure TZStudioAiForm.FormCreate(Sender: TObject);
 begin
+  KeyPreview := True;
   FCliExe := IncludeTrailingPathDelimiter(ExtractFileDir(ParamStr(0))) + 'zstudio-cli.exe';
   if not FileExists(FCliExe) then
     FCliExe := ParamStr(0);

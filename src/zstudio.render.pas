@@ -229,7 +229,7 @@ begin
   end;
   { Keep the cache bounded: drop the oldest entry instead of leaking
     gallery thumbnails while the user browses many demos. }
-  if Length(FImages) >= 48 then
+  if Length(FImages) >= 320 then
   begin
     if FImages[0].Handle <> nil then
       GdipDisposeImage(FImages[0].Handle);
