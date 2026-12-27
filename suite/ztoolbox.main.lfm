@@ -1,0 +1,388 @@
+object ZToolBoxForm: TZToolBoxForm
+  Left = 180
+  Top = 80
+  BorderStyle = bsSingle
+  Caption = 'Z 系工具大集合 · ZToolBox'
+  ClientHeight = 780
+  ClientWidth = 1400
+  Color = clBtnFace
+  Font.Charset = DEFAULT_CHARSET
+  Font.Color = clWindowText
+  Font.Height = -13
+  Font.Quality = fqCleartypeNatural
+  Font.Name = 'Microsoft YaHei UI'
+  Font.Style = []
+  Position = poScreenCenter
+  OnCreate = FormCreate
+  OnShow = FormShow
+  OnDestroy = FormDestroy
+  TextHeight = 21
+  Constraints.MinHeight = 740
+  Constraints.MinWidth = 1180
+  object Header: TZDialogHeader
+    Left = 0
+    Top = 0
+    Width = 1240
+    Height = 84
+    Align = alTop
+    TabOrder = 0
+    Title = 'Z 系工具大集合'
+    Subtitle = 'Z-Studio 2.15 Flux Workbench · 统一入口 · 自动协作 · 缺资源降级'
+    Glyph = 'grid'
+    Badge = 'Z-TOOLBOX 1.0.0'
+  end
+  object CardSide: TZCardPanel
+    Left = 16
+    Top = 100
+    Width = 228
+    Height = 650
+    Anchors = [akLeft, akTop, akBottom]
+    TabOrder = 1
+    Radius = 14
+    object LblEditionCaption: TLabel
+      Left = 18
+      Top = 18
+      Width = 192
+      Height = 18
+      Caption = '当前发行底座 / EDITION'
+      Font.Height = -12
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
+    end
+    object LblEdition: TLabel
+      Left = 18
+      Top = 42
+      Width = 192
+      Height = 42
+      AutoSize = False
+      Caption = 'CPU'
+      Font.Height = -30
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object LblSummary: TLabel
+      Left = 18
+      Top = 96
+      Width = 192
+      Height = 72
+      AutoSize = False
+      Caption = '正在探测工具状态…'
+      WordWrap = True
+      Font.Height = -13
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
+    end
+    object LblHint: TLabel
+      Left = 18
+      Top = 180
+      Width = 192
+      Height = 92
+      AutoSize = False
+      Caption = '灰色卡片 = 未安装；彩色卡片 = 已安装；绿色描边 = 已激活。启动一个工具时，已安装的上游依赖会自动拉起，缺资源时降级独立运行。'
+      WordWrap = True
+      Font.Height = -12
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
+    end
+    object BtnRefresh: TZFlatButton
+      Left = 18
+      Top = 300
+      Width = 192
+      Height = 40
+      Caption = '重新探测状态'
+      TabOrder = 0
+      Kind = zbkSecondary
+      Glyph = 'refresh'
+      IconSize = 18
+      CornerRadius = 10
+      OnClick = BtnRefreshClick
+    end
+    object BtnTheme: TZFlatButton
+      Left = 18
+      Top = 350
+      Width = 192
+      Height = 40
+      Caption = '切换亮色'
+      TabOrder = 1
+      Kind = zbkSecondary
+      Glyph = 'theme'
+      IconSize = 18
+      CornerRadius = 10
+      OnClick = BtnThemeClick
+    end
+    object BtnUpdateCenter: TZFlatButton
+      Left = 18
+      Top = 400
+      Width = 192
+      Height = 40
+      Caption = '打开统一更新中心'
+      TabOrder = 2
+      Kind = zbkSubtle
+      Glyph = 'updates'
+      IconSize = 18
+      CornerRadius = 10
+      OnClick = BtnUpdateCenterClick
+    end
+  end
+  object CardToolbar: TZCardPanel
+    Left = 256
+    Top = 100
+    Width = 768
+    Height = 52
+    Anchors = [akLeft, akTop, akRight]
+    TabOrder = 2
+    Radius = 14
+    object BtnImageChain: TZFlatButton
+      Left = 12
+      Top = 8
+      Width = 150
+      Height = 36
+      Caption = '图像生成链路'
+      TabOrder = 0
+      Kind = zbkPrimary
+      Glyph = 'models'
+      IconSize = 17
+      CornerRadius = 10
+      OnClick = BtnImageChainClick
+    end
+    object BtnAgentChain: TZFlatButton
+      Left = 170
+      Top = 8
+      Width = 150
+      Height = 36
+      Caption = '智能体链路'
+      TabOrder = 1
+      Kind = zbkSecondary
+      Glyph = 'ai'
+      IconSize = 17
+      CornerRadius = 10
+      OnClick = BtnAgentChainClick
+    end
+    object BtnAllStart: TZFlatButton
+      Left = 328
+      Top = 8
+      Width = 132
+      Height = 36
+      Caption = '一键协同启动'
+      TabOrder = 2
+      Kind = zbkSecondary
+      Glyph = 'link'
+      IconSize = 17
+      CornerRadius = 10
+      OnClick = BtnAllStartClick
+    end
+    object LblToolbarHint: TLabel
+      Left = 634
+      Top = 17
+      Width = 122
+      Height = 18
+      Anchors = [akTop, akRight]
+      Caption = '有资源协作 · 缺资源降级'
+      AutoSize = False
+      Font.Height = -11
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
+    end
+  end
+  object ToolGrid: TZToolGrid
+    Left = 256
+    Top = 164
+    Width = 768
+    Height = 586
+    TabOrder = 3
+  end
+  object CardDetail: TZCardPanel
+    Left = 1036
+    Top = 100
+    Width = 348
+    Height = 650
+    Anchors = [akTop, akRight, akBottom]
+    TabOrder = 4
+    Radius = 14
+    object LblToolName: TLabel
+      Left = 20
+      Top = 20
+      Width = 308
+      Height = 34
+      Anchors = [akLeft, akTop, akRight]
+      AutoSize = False
+      Caption = '请选择一个工具'
+      Font.Height = -22
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object LblToolMeta: TLabel
+      Left = 20
+      Top = 58
+      Width = 308
+      Height = 20
+      Anchors = [akLeft, akTop, akRight]
+      AutoSize = False
+      Caption = ''
+      Font.Height = -12
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
+    end
+    object LblRoleCaption: TLabel
+      Left = 20
+      Top = 96
+      Width = 308
+      Height = 19
+      Caption = '工具用途'
+      Font.Height = -13
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object MemoRole: TMemo
+      Left = 20
+      Top = 120
+      Width = 308
+      Height = 92
+      Anchors = [akLeft, akTop, akRight]
+      BorderStyle = bsNone
+      ReadOnly = True
+      ScrollBars = ssNone
+      TabOrder = 0
+      WordWrap = True
+    end
+    object LblPathCaption: TLabel
+      Left = 20
+      Top = 226
+      Width = 188
+      Height = 19
+      Caption = '程序位置 / 启动参数'
+      Font.Height = -13
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object MemoPath: TMemo
+      Left = 20
+      Top = 250
+      Width = 308
+      Height = 76
+      Anchors = [akLeft, akTop, akRight]
+      BorderStyle = bsNone
+      ReadOnly = True
+      ScrollBars = ssVertical
+      TabOrder = 1
+      WordWrap = True
+    end
+    object LblDepsCaption: TLabel
+      Left = 20
+      Top = 340
+      Width = 208
+      Height = 19
+      Caption = '协作依赖（上游自动拉起）'
+      Font.Height = -13
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      Font.Style = [fsBold]
+      ParentFont = False
+    end
+    object MemoDeps: TMemo
+      Left = 20
+      Top = 364
+      Width = 308
+      Height = 116
+      Anchors = [akLeft, akTop, akRight]
+      BorderStyle = bsNone
+      ReadOnly = True
+      ScrollBars = ssVertical
+      TabOrder = 2
+      WordWrap = True
+    end
+    object BtnLaunch: TZFlatButton
+      Left = 20
+      Top = 504
+      Width = 148
+      Height = 42
+      Caption = '启动工具'
+      TabOrder = 3
+      Kind = zbkPrimary
+      Glyph = 'external'
+      IconSize = 18
+      CornerRadius = 11
+      OnClick = BtnLaunchClick
+    end
+    object BtnStop: TZFlatButton
+      Left = 180
+      Top = 504
+      Width = 148
+      Height = 42
+      Caption = '停止工具'
+      TabOrder = 4
+      Kind = zbkDanger
+      Glyph = 'close'
+      IconSize = 18
+      CornerRadius = 11
+      OnClick = BtnStopClick
+    end
+    object BtnInstall: TZFlatButton
+      Left = 20
+      Top = 556
+      Width = 148
+      Height = 42
+      Caption = '安装 / 下载'
+      TabOrder = 5
+      Kind = zbkSecondary
+      Glyph = 'download'
+      IconSize = 18
+      CornerRadius = 11
+      OnClick = BtnInstallClick
+    end
+    object BtnOpenDir: TZFlatButton
+      Left = 180
+      Top = 556
+      Width = 148
+      Height = 42
+      Caption = '打开目录'
+      TabOrder = 6
+      Kind = zbkSecondary
+      Glyph = 'folder'
+      IconSize = 18
+      CornerRadius = 11
+      OnClick = BtnOpenDirClick
+    end
+  end
+  object StatusBar: TPanel
+    Left = 16
+    Top = 756
+    Width = 1208
+    Height = 24
+    Anchors = [akLeft, akRight, akBottom]
+    BevelOuter = bvNone
+    TabOrder = 5
+    object LblStatus: TLabel
+      Left = 10
+      Top = 4
+      Width = 1188
+      Height = 20
+      Anchors = [akLeft, akTop, akRight]
+      AutoSize = False
+      Caption = '就绪'
+      Font.Height = -12
+      Font.Quality = fqCleartypeNatural
+      Font.Name = 'Microsoft YaHei UI'
+      ParentFont = False
+    end
+  end
+  object Timer: TTimer
+    Enabled = False
+    OnTimer = TimerTimer
+    Left = 32
+    Top = 720
+  end
+end

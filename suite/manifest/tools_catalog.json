@@ -1,0 +1,286 @@
+{
+  "suite": "Z-Studio Tools Collection",
+  "version": "1.0.0",
+  "ui_standard": "Z-Studio 2.15 Flux Workbench",
+  "release_tag": "z-tools-1.0.0",
+  "tools": [
+    {
+      "id": "z-agenthub",
+      "name": "Z-AgentHub",
+      "version": "1.1.3",
+      "category": "编排与智能体",
+      "role": "智能体运行时与 MCP 编排底座，统一调度搜索、Wiki、图像与语音工具。",
+      "glyph": "grid",
+      "paths": ["{localappdata}\\Programs\\Z-AgentHub\\bin\\ZAgentHub.Desktop.exe", "R:\\Z-AgentHub\\installer\\stage\\bin\\ZAgentHub.Desktop.exe"],
+      "processes": ["ZAgentHub.Desktop.exe", "hub_runtime.py"],
+      "port": 19200,
+      "deps": ["zsearch-studio", "zwiki-lf"],
+      "download": {
+        "kind": "inno",
+        "cpu": "https://github.com/PassByYou888/Z-Studio/releases/download/z-tools-1.0.0/Z-AgentHub-Setup-1.1.3-win-cpu.exe",
+        "cuda": "https://github.com/PassByYou888/Z-Studio/releases/download/z-tools-1.0.0/Z-AgentHub-Setup-1.1.3-win-cuda.exe"
+      }
+    },
+    {
+      "id": "z-agentchat",
+      "name": "Z-AgentChat",
+      "version": "3.4.2",
+      "category": "编排与智能体",
+      "role": "面向最终用户的智能体聊天工作台，消费 Hub、搜索与 Wiki 能力。",
+      "glyph": "ai",
+      "paths": ["C:\\Program Files\\Z-AgentChat\\zagentchat.exe", "R:\\Z-AgentChat\\dist\\stage\\zagentchat.exe"],
+      "processes": ["zagentchat.exe"],
+      "port": 0,
+      "deps": ["z-agenthub", "zsearch-studio", "zwiki-lf"],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/Z-AgentChat/releases/download/v3.4.2/zagentchat-win64-v3.4.2-portable.zip"
+      }
+    },
+    {
+      "id": "zsearch-studio",
+      "name": "ZSearch Studio",
+      "version": "1.5.0",
+      "category": "编排与智能体",
+      "role": "本地全文、向量与全网检索工作台，为 RAG 与智能体提供召回。",
+      "glyph": "search",
+      "paths": ["C:\\Program Files\\ZSearch Studio\\ZSearch Studio.exe", "R:\\ZSearch-Studio\\dist\\stage\\ZSearch Studio.exe"],
+      "processes": ["ZSearch Studio.exe", "zsearch.exe"],
+      "port": 0,
+      "deps": ["zwiki-lf"],
+      "download": {
+        "kind": "inno",
+        "url": "https://github.com/PassByYou888/ZSearch-Studio/releases/download/v1.5.0/ZSearchStudio-Setup-1.5.0.exe"
+      }
+    },
+    {
+      "id": "zwiki-lf",
+      "name": "zWiki-LF",
+      "version": "0.10.0",
+      "category": "编排与智能体",
+      "role": "本地知识库与 RAG 资料中枢，向搜索、智能体和图像提示词提供上下文。",
+      "glyph": "knowledge",
+      "paths": ["{localappdata}\\Programs\\zWiki-LF\\zWiki 控制中心.exe", "R:\\zWiki-LF\\installer\\stage\\payload\\zWiki 控制中心.exe"],
+      "processes": ["zWiki 控制中心.exe", "zWiki-ctl.exe"],
+      "port": 8790,
+      "deps": [],
+      "download": {
+        "kind": "inno",
+        "url": "https://github.com/PassByYou888/zWiki-LF/releases/download/v0.10.0/zWiki-LF-Setup-0.10.0.exe"
+      }
+    },
+    {
+      "id": "zsd-studio",
+      "name": "zSD Studio",
+      "version": "2.1.1",
+      "category": "图像与设计",
+      "role": "stable-diffusion.cpp 图像生成底座，CPU/CUDA 运行并暴露异步本地 API。",
+      "glyph": "models",
+      "paths": ["C:\\Program Files\\zSD Studio\\zSDStudio.exe", "R:\\zSDCPP-LF\\dist\\stage-cpu\\zSDStudio.exe"],
+      "processes": ["zSDStudio.exe"],
+      "port": 8795,
+      "deps": [],
+      "download": {
+        "kind": "inno",
+        "cpu": "https://github.com/PassByYou888/zSDCPP-LF/releases/download/v2.1.1/zSDStudio-Setup-2.1.1-CPU.exe",
+        "cuda": "https://github.com/PassByYou888/zSDCPP-LF/releases/download/v2.1.1/zSDStudio-Setup-2.1.1-CUDA.exe"
+      }
+    },
+    {
+      "id": "z-imlang",
+      "name": "Z.ImLang Workbench",
+      "version": "1.7.0",
+      "category": "图像与设计",
+      "role": "Image 描述语言工作台，把自然语言编排成可执行的图像生成提示链并调用 zSD。",
+      "glyph": "ai",
+      "paths": ["C:\\Program Files\\Z.ImLang Workbench\\Z.ImLang.Workbench.exe", "G:\\Z-ImLang\\demos\\lazarus\\Binary\\_343_ImLangWorkbench.exe"],
+      "processes": ["Z.ImLang.Workbench.exe", "_343_ImLangWorkbench.exe"],
+      "port": 19892,
+      "deps": ["zsd-studio", "z-fontstudio"],
+      "download": {
+        "kind": "inno",
+        "url": "https://github.com/PassByYou888/Z-ImLang/releases/download/v1.7.0/Z.ImLang-Workbench-Setup-1.7.0.exe"
+      }
+    },
+    {
+      "id": "z-fontstudio",
+      "name": "Z-FontStudio",
+      "version": "1.0.0",
+      "category": "图像与设计",
+      "role": "字体与字形设计工作台，同时提供 CLI/MCP 给 ImLang 与渲染工具调用。",
+      "glyph": "wizard",
+      "paths": ["{suite}\\apps\\z-fontstudio\\zfontstudio.exe", "R:\\Z-FontStudio\\release\\stage\\Z-FontStudio-1.0.0\\zfontstudio.exe"],
+      "processes": ["zfontstudio.exe"],
+      "port": 0,
+      "deps": [],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/Z-FontStudio/releases/download/v1.0.0/Z-FontStudio-1.0.0-win64.zip"
+      }
+    },
+    {
+      "id": "z-fontbuilder",
+      "name": "Z-FontBuilder",
+      "version": "1.1.2",
+      "category": "图像与设计",
+      "role": "字体资源构建器，把字体转换为 Z 系运行时可直接加载的格式。",
+      "glyph": "projects",
+      "paths": ["{suite}\\apps\\z-fontbuilder\\zfontbuilder.exe", "R:\\Z-FontBuilder\\release\\Z-FontBuilder-1.1.2-win64\\zfontbuilder.exe", "R:\\Z-FontBuilder\\demos\\lazarus\\Binary\\zfontbuilder-cli.exe"],
+      "processes": ["zfontbuilder.exe", "zfontbuilder-cli.exe"],
+      "port": 0,
+      "deps": [],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/Z-FontBuilder/releases/download/v1.1.2/Z-FontBuilder-1.1.2-win64.zip"
+      }
+    },
+    {
+      "id": "z-iconstudio",
+      "name": "Z-IconStudio",
+      "version": "1.0.0",
+      "category": "图像与设计",
+      "role": "图标资源浏览器与管理器，供 Z 系应用 UI 统一取用和检索图标。",
+      "glyph": "demos",
+      "paths": ["{suite}\\apps\\z-iconstudio\\ziconstudio.exe", "R:\\Z-IconStudio\\bin\\ziconstudio.exe"],
+      "processes": ["ziconstudio.exe"],
+      "port": 0,
+      "deps": [],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/Z-IconStudio/releases/download/v1.0.0/Z-IconStudio-1.0.0-win64.zip"
+      }
+    },
+    {
+      "id": "z-mediastudio",
+      "name": "Z-MediaStudio",
+      "version": "3.1.0",
+      "category": "图像与设计",
+      "role": "音视频与图像媒体处理工作台，承接生成后的素材整理、转码与预览。",
+      "glyph": "models",
+      "paths": ["C:\\Program Files\\Z-MediaStudio\\zmediastudio.exe", "R:\\Z-MediaStudio\\dist\\zmediastudio.exe"],
+      "processes": ["zmediastudio.exe"],
+      "port": 0,
+      "deps": [],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/Z-Studio/releases/download/z-tools-1.0.0/Z-MediaStudio-Setup-3.1.0-win64.zip"
+      }
+    },
+    {
+      "id": "zcaption",
+      "name": "zCaption Studio",
+      "version": "0.2.0",
+      "category": "图像与设计",
+      "role": "字幕识别、比对与编辑工作台，为媒体资产补齐可检索字幕。",
+      "glyph": "projects",
+      "paths": ["{suite}\\apps\\zcaption\\zCaption_Studio.exe", "R:\\zCaption-LF\\Binary\\zCaption_Studio.exe"],
+      "processes": ["zCaption_Studio.exe", "zCaption_Compare.exe"],
+      "port": 0,
+      "deps": [],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/Z-Studio/releases/download/z-tools-1.0.0/ZCaption-Studio-0.2.0-win64.zip"
+      }
+    },
+    {
+      "id": "zfiletunnel",
+      "name": "zFileTunnel-LF",
+      "version": "4.0.0",
+      "category": "语音与传输",
+      "role": "点对点文件与数据隧道，让分布在不同机器的工具安全交换产物。",
+      "glyph": "link",
+      "paths": ["C:\\Program Files\\zFileTunnel-LF\\zft_studio.exe", "{suite}\\apps\\zfiletunnel\\zft_studio.exe", "R:\\zFileTunnel-LF\\Binary\\zft_studio.exe"],
+      "processes": ["zft_studio.exe", "zft_server.exe"],
+      "port": 0,
+      "deps": [],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/zFileTunnel-LF/releases/download/v4.0.0/zFileTunnel-LF_v4.0.0_windows-x64-portable.zip"
+      }
+    },
+    {
+      "id": "ztts-studio",
+      "name": "zTTS-Studio",
+      "version": "0.2.1",
+      "category": "语音与传输",
+      "role": "本地文字转语音工作台，向智能体与媒体工具提供语音合成服务。",
+      "glyph": "send",
+      "paths": ["C:\\Program Files\\zTTS-Studio\\runtime\\python\\pythonw.exe", "R:\\zTTS-Studio\\dist\\stage\\runtime\\python\\pythonw.exe"],
+      "workdirs": ["C:\\Program Files\\zTTS-Studio", "R:\\zTTS-Studio\\dist\\stage"],
+      "args": "-X utf8 ztts_studio.py --serve --host 127.0.0.1 --port 8780",
+      "processes": [],
+      "port": 8780,
+      "deps": [],
+      "download": {
+        "kind": "inno",
+        "url": "https://github.com/PassByYou888/Z-Studio/releases/download/z-tools-1.0.0/zTTS-Studio-Setup-0.2.1.exe"
+      }
+    },
+    {
+      "id": "zasr-studio",
+      "name": "zASR-Studio",
+      "version": "0.2.2",
+      "category": "语音与传输",
+      "role": "本地语音识别工作台，把会议、视频和口述音频转成可检索文字。",
+      "glyph": "ai",
+      "paths": ["C:\\Program Files\\zASR-Studio\\runtime\\python\\pythonw.exe", "R:\\zASR-Studio\\dist\\stage\\runtime\\python\\pythonw.exe"],
+      "workdirs": ["C:\\Program Files\\zASR-Studio", "R:\\zASR-Studio\\dist\\stage"],
+      "args": "-X utf8 zasr_studio.py --serve --host 127.0.0.1 --port 8781",
+      "processes": [],
+      "port": 8781,
+      "deps": [],
+      "download": {
+        "kind": "inno",
+        "url": "https://github.com/PassByYou888/Z-Studio/releases/download/z-tools-1.0.0/zASR-Studio-Setup-0.2.2.exe"
+      }
+    },
+    {
+      "id": "z-snap",
+      "name": "Z-Snap",
+      "version": "2.0.0",
+      "category": "系统与发布",
+      "role": "单窗口截图与标注工具，按 P0 截图红线生成干净的项目截图。",
+      "glyph": "demos",
+      "paths": ["C:\\Program Files\\Z-Snap\\ZSnap.exe", "{suite}\\apps\\z-snap\\ZSnap.exe", "R:\\Z-Snap\\demos\\lazarus\\Binary\\ZSnap.exe"],
+      "processes": ["ZSnap.exe"],
+      "port": 0,
+      "deps": [],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/Z-Snap/releases/download/v2.0.0/ZSnap-2.0.0-win64-portable.zip"
+      }
+    },
+    {
+      "id": "z-updatecenter",
+      "name": "Z-UpdateCenter",
+      "version": "1.0.0",
+      "category": "系统与发布",
+      "role": "Z 系工具统一更新中心，集中检查、下载并校验各工具版本。",
+      "glyph": "updates",
+      "paths": ["{suite}\\apps\\z-updatecenter\\zupdatecenter.exe", "R:\\Z-UpdateCenter\\dist\\Z-UpdateCenter-1.0.0-win64\\zupdatecenter.exe"],
+      "processes": ["zupdatecenter.exe"],
+      "port": 0,
+      "deps": [],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/Z-UpdateCenter/releases/download/v1.0.0/Z-UpdateCenter-1.0.0-win64.zip"
+      }
+    },
+    {
+      "id": "zinstaller",
+      "name": "ZInstaller2.0",
+      "version": "2.0.0",
+      "category": "系统与发布",
+      "role": "Z 系工具安装包制作与自检工具链，支撑大集合安装包发布。",
+      "glyph": "updates",
+      "paths": ["R:\\ZInstaller2.0\\bin\\zInstaller2FMX.exe"],
+      "processes": ["zInstaller2FMX.exe"],
+      "port": 0,
+      "deps": [],
+      "download": {
+        "kind": "zip",
+        "url": "https://github.com/PassByYou888/ZInstaller2.0/releases/download/v2.0.0/ZInstaller2.0-sdk-v2.0.0.zip"
+      }
+    }
+  ]
+}

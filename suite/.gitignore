@@ -1,0 +1,16 @@
+# Lazarus / FPC build artifacts
+*.o
+*.ppu
+*.or
+*.a
+*.compiled
+*.res
+*.obj
+*.exe
+*.exe~
+lib/
+backup/
+
+# Staging and temporary verification
+dist/
+Temp/

@@ -1,0 +1,2 @@
+# Allow publishing suite installers inside the repository release folder.
+!*.exe
