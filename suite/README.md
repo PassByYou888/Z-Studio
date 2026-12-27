@@ -48,10 +48,10 @@ Z-Studio 本体只负责 Demo；ZToolBox 负责把工具装起来、探测起来
 
 ```powershell
 # 编译 ZToolBox
-C:\lazarus\lazbuild.exe G:\Z-Studio\suite\ztoolbox.lpi --bm=Release
+lazbuild suite\ztoolbox.lpi --bm=Release
 
-# 构建三版安装包到 G:\Z-Studio\release\package
-powershell -ExecutionPolicy Bypass -File G:\Z-Studio\suite\build_suite.ps1
+# 从仓库根目录构建三版安装包到 release\package
+powershell -ExecutionPolicy Bypass -File .\suite\build_suite.ps1
 ```
 
 ## 目录
