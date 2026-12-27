@@ -15,7 +15,7 @@
 #endif
 
 #define MyAppName "ZToolBox 工具大集合"
-#define MyAppVersion "1.2.0"
+#define MyAppVersion "2.0.0"
 #define MyAppPublisher "PassByYou888"
 #define MyAppURL "https://zpascal.net"
 #define MyAppExeName "ztoolbox.exe"
@@ -37,7 +37,7 @@ DisableProgramGroupPage=yes
 DisableDirPage=no
 PrivilegesRequired=lowest
 OutputDir={#OutputDir}
-OutputBaseFilename=ZToolBox-Suite-1.2.0-{#Edition}
+OutputBaseFilename=ZToolBox-Suite-2.0.0-{#Edition}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern

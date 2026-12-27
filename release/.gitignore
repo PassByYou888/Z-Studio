@@ -2,3 +2,5 @@
 !*.exe
 # Large per-tool archives are published as Release assets, not tracked in git.
 *.zip
+# 2.0.0 full offline installers are 800MB+ each: publish them as GitHub/Gitee Release assets only.
+/package/ZToolBox-Suite-2.0.0-*.exe

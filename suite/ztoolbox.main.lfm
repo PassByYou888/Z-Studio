@@ -29,7 +29,7 @@ object ZToolBoxForm: TZToolBoxForm
     Title = 'Z 系工具大集合'
     Subtitle = 'Z-Studio 2.15 Flux Workbench · 统一入口 · 自动协作 · 缺资源降级'
     Glyph = 'grid'
-    Badge = 'Z-TOOLBOX 1.2.0'
+    Badge = 'Z-TOOLBOX 2.0.0'
   end
   object CardSide: TZCardPanel
     Left = 16
@@ -412,3 +412,4 @@ object ZToolBoxForm: TZToolBoxForm
     Top = 720
   end
 end
+
