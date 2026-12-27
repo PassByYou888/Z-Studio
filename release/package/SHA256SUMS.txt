@@ -1,3 +1,3 @@
-fda8f786064f07db430b2ca84f8ebdb1f2aa03e0fef51123c70797e4ae62fe62  7031835  ZToolBox-Suite-1.1.0-cpu.exe
-cdc1ce8f4ec05da3d0bdb545021975d962a9750682ae51b1e82bc65fe7c570c7  7031838  ZToolBox-Suite-1.1.0-cuda.exe
-70693a3ded712a400b43cffdcbdb4f8b56681c3c533a59b4b1ff4fddd70cc656  7031940  ZToolBox-Suite-1.1.0-worker.exe
+80bdce783d4cb96b9f4b23719d8e9930af50df551c48b2d1ebceaa6beb24e714  8179016  ZToolBox-Suite-1.2.0-cpu.exe
+3511ce1d90d0958e0acd4f7df301087630b77b5119f99fbb066c52ae1ca2978a  8180218  ZToolBox-Suite-1.2.0-cuda.exe
+5a0e324db3f878119e42a5a5df5eb3361d7191a4a0ca1a4b61940ff0b97f9199  8179898  ZToolBox-Suite-1.2.0-worker.exe

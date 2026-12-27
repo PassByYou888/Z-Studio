@@ -53,6 +53,15 @@ if ($Kind -eq "zip") {
   if (Test-Path -LiteralPath $Dest) { Remove-Item -LiteralPath $Dest -Recurse -Force }
   New-Item -ItemType Directory -Force -Path $Dest | Out-Null
   Expand-Archive -LiteralPath $Target -DestinationPath $Dest -Force
+  $Entries = @(Get-ChildItem -LiteralPath $Dest -Force)
+  if ($Entries.Count -eq 1 -and $Entries[0].PSIsContainer) {
+    $Top = $Entries[0].FullName
+    foreach ($Child in @(Get-ChildItem -LiteralPath $Top -Force)) {
+      Move-Item -LiteralPath $Child.FullName -Destination $Dest -Force
+    }
+    Remove-Item -LiteralPath $Top -Recurse -Force
+    Write-Host "==> 已拍平单一顶层目录 $($Entries[0].Name)"
+  }
   Write-Host "==> 已解压到 $Dest"
 } elseif ($Kind -eq "inno" -or $Kind -eq "exe") {
   if ($Url -notmatch '\.exe($|\?)') { throw "安装包格式不是 exe: $Url" }

@@ -15,7 +15,7 @@
 #endif
 
 #define MyAppName "ZToolBox 工具大集合"
-#define MyAppVersion "1.1.0"
+#define MyAppVersion "1.2.0"
 #define MyAppPublisher "PassByYou888"
 #define MyAppURL "https://zpascal.net"
 #define MyAppExeName "ztoolbox.exe"
@@ -37,7 +37,7 @@ DisableProgramGroupPage=yes
 DisableDirPage=no
 PrivilegesRequired=lowest
 OutputDir={#OutputDir}
-OutputBaseFilename=ZToolBox-Suite-1.1.0-{#Edition}
+OutputBaseFilename=ZToolBox-Suite-1.2.0-{#Edition}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
@@ -63,6 +63,7 @@ Source: "{#StageDir}\ztoolbox.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\edition.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "{#StageDir}\manifest\*"; DestDir: "{app}\manifest"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\tools\*"; DestDir: "{app}\tools"; Flags: ignoreversion recursesubdirs createallsubdirs
+Source: "{#StageDir}\apps\*"; DestDir: "{app}\apps"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\assets\*"; DestDir: "{app}\assets"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\docs\*"; DestDir: "{app}\docs"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "{#StageDir}\README.md"; DestDir: "{app}"; Flags: ignoreversion isreadme

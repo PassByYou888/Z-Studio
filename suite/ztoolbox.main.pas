@@ -119,6 +119,7 @@ type
     function SanitizeDisplay(const S: string): string;
     function ApplyBindings(AItem: TZToolItem): Integer;
     function ActiveCount: Integer;
+    procedure SyncUpdateRegistry;
     procedure StartChain(const ChainId: string);
     function IsActive(AItem: TZToolItem): Boolean;
     function ProcessExists(const ExeName: string): Boolean;
@@ -254,6 +255,7 @@ begin
   LoadCatalog;
   ApplyTheme;
   UpdateStatuses(False);
+  SyncUpdateRegistry;
   if FItems.Count > 0 then
     ToolGrid.SetSelected(0, True);
   UpdateDetail;
@@ -916,7 +918,8 @@ procedure TZToolBoxForm.BtnRefreshClick(Sender: TObject);
 begin
   LoadCatalog;
   UpdateStatuses(True);
-  SetStatus('已重新探测工具安装与运行状态。');
+  SyncUpdateRegistry;
+  SetStatus('已重新探测工具安装与运行状态，并同步更新中心登记。');
 end;
 
 procedure TZToolBoxForm.BtnThemeClick(Sender: TObject);
@@ -1124,6 +1127,8 @@ var
   Note: string;
 begin
   Item := FindItem('z-updatecenter');
+  UpdateStatuses(False);
+  SyncUpdateRegistry;
   if (Item <> nil) and Item.Installed then
   begin
     StartTool(Item, 0, Note);
@@ -1131,6 +1136,77 @@ begin
   end
   else
     SetStatus('Z-UpdateCenter 尚未安装，可先在工具卡片中安装。');
+end;
+
+procedure TZToolBoxForm.SyncUpdateRegistry;
+var
+  O, ToolObj: TJSONObject;
+  A: TJSONArray;
+  I, Count: Integer;
+  Item: TZToolItem;
+  DataDir, Dir, Rel, Stamp, JsonText: string;
+  FS: TFileStream;
+
+  function RelativeOrAbs(const D: string): string;
+  var
+    Base, Full: string;
+  begin
+    Base := IncludeTrailingPathDelimiter(LowerCase(FSuiteDir));
+    Full := IncludeTrailingPathDelimiter(LowerCase(D));
+    if Pos(Base, Full) = 1 then
+      Result := Copy(D, Length(FSuiteDir) + 2, MaxInt)
+    else
+      Result := D;
+  end;
+
+begin
+  try
+    DataDir := FSuiteDir + '\data';
+    ForceDirectories(DataDir);
+    Stamp := FormatDateTime('yyyy-mm-dd"T"hh:nn:ss"Z"', Now);
+    O := TJSONObject.Create;
+    try
+      O.Add('schema', 1);
+      O.Add('updated', Stamp);
+      A := TJSONArray.Create;
+      for I := 0 to FItems.Count - 1 do
+      begin
+        Item := TZToolItem(FItems[I]);
+        if (not Item.Installed) or (Item.ExePath = '') then
+          Continue;
+        Dir := ExtractFileDir(Item.ExePath);
+        if Dir = '' then
+          Continue;
+        Rel := RelativeOrAbs(Dir);
+        ToolObj := TJSONObject.Create;
+        ToolObj.Add('id', Item.Id);
+        ToolObj.Add('name', Item.Name);
+        ToolObj.Add('version', Item.Version);
+        ToolObj.Add('install_dir', Rel);
+        ToolObj.Add('channel', 'stable');
+        ToolObj.Add('suite', 'z-toolbox');
+        ToolObj.Add('installed_at', Stamp);
+        ToolObj.Add('last_updated', Stamp);
+        A.Add(ToolObj);
+      end;
+      O.Add('tools', A);
+      Count := A.Count;
+      JsonText := O.AsJSON + LineEnding;
+    finally
+      O.Free;
+    end;
+    FS := TFileStream.Create(DataDir + '\installed.json', fmCreate);
+    try
+      if Length(JsonText) > 0 then
+        FS.WriteBuffer(JsonText[1], Length(JsonText));
+    finally
+      FS.Free;
+    end;
+    DbgLog('updatecenter registry synced ' + IntToStr(Count) + ' tool(s)');
+  except
+    on E: Exception do
+      DbgLog('updatecenter registry sync failed: ' + E.Message);
+  end;
 end;
 
 procedure TZToolBoxForm.StartChain(const ChainId: string);
