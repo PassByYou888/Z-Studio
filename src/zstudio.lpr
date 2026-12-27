@@ -31,7 +31,7 @@ begin
     Halt(RunCliMode);
 
   RequireDerivedFormResource := True;
-  Application.Scaled := False;
+  Application.Scaled := True;
   Application.Initialize;
   Application.Title := 'Z-Studio 2.15';
   Application.CreateForm(TZStudioMainForm, MainForm);

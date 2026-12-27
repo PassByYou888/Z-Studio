@@ -8,6 +8,7 @@ object ZDepsForm: TZDepsForm
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
   Font.Height = -13
+  Font.Quality = fqCleartypeNatural
   Font.Name = 'Microsoft YaHei UI'
   Font.Style = []
   KeyPreview = True
@@ -89,6 +90,7 @@ object ZDepsForm: TZDepsForm
       AutoSize = False
       Caption = '就绪。选择依赖或填写项目环境后即可一键下载。'
       Font.Height = -12
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -137,6 +139,7 @@ object ZDepsForm: TZDepsForm
     Height = 624
     Anchors = [akLeft, akTop, akRight, akBottom]
     Font.Height = -13
+    Font.Quality = fqCleartypeNatural
     Font.Name = 'Microsoft YaHei UI'
     ParentFont = False
     TabOrder = 1
@@ -174,6 +177,7 @@ object ZDepsForm: TZDepsForm
           Caption = '资产详情'
           AutoSize = False
           Font.Height = -12
+          Font.Quality = fqCleartypeNatural
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = [fsBold]
           ParentFont = False
@@ -207,6 +211,7 @@ object ZDepsForm: TZDepsForm
           AutoSize = False
           Caption = '下载通道：zpascal.net → GitHub → Gitee 自动回退'
           Font.Height = -12
+          Font.Quality = fqCleartypeNatural
           Font.Name = 'Microsoft YaHei UI'
           ParentFont = False
         end
@@ -218,6 +223,7 @@ object ZDepsForm: TZDepsForm
           Caption = '当前项目目录（可选）'
           AutoSize = False
           Font.Height = -12
+          Font.Quality = fqCleartypeNatural
           Font.Name = 'Microsoft YaHei UI'
           ParentFont = False
         end
@@ -306,6 +312,7 @@ object ZDepsForm: TZDepsForm
         Caption = '项目目录'
         AutoSize = False
         Font.Height = -13
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         ParentFont = False
       end
@@ -351,6 +358,7 @@ object ZDepsForm: TZDepsForm
         AutoSize = False
         Caption = '每个项目独立创建 .venv、.zstudio\env.json、.zstudio\deps、run-project.cmd 与 run-project.sh，互不污染。'
         Font.Height = -12
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         ParentFont = False
       end
@@ -362,6 +370,7 @@ object ZDepsForm: TZDepsForm
         Caption = 'Python 版本'
         AutoSize = False
         Font.Height = -13
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         ParentFont = False
       end
@@ -395,6 +404,7 @@ object ZDepsForm: TZDepsForm
         Caption = 'PyTorch 后端'
         AutoSize = False
         Font.Height = -13
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         ParentFont = False
       end
@@ -438,6 +448,7 @@ object ZDepsForm: TZDepsForm
         AutoSize = False
         Caption = '说明：缺少指定 Python 版本时会明确报错，不会偷换版本；PyTorch 自动识别本机 GPU/CUDA，不可用时回退 CPU；大包优先使用 SJTU 与阿里云 PyTorch 镜像，pip 依赖在 6 个国内 PyPI 镜像间测速与失败切换。创建完成后以项目目录下 .venv\.zstudio-ready 标记判定就绪。'
         Font.Height = -12
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         ParentFont = False
         WordWrap = True
@@ -485,6 +496,7 @@ object ZDepsForm: TZDepsForm
         Caption = '下载 URL（多个备用直链用 | 分隔，失败自动切换）'
         AutoSize = False
         Font.Height = -13
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         ParentFont = False
       end
@@ -516,6 +528,7 @@ object ZDepsForm: TZDepsForm
         AutoSize = False
         Caption = '默认保存到 %LOCALAPPDATA%\ZStudio\deps\custom；勾选后保存到当前项目 .zstudio\deps。'
         Font.Height = -12
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         ParentFont = False
       end

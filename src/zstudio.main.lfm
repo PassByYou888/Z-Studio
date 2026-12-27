@@ -9,6 +9,7 @@ object ZStudioMainForm: TZStudioMainForm
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
   Font.Height = -13
+  Font.Quality = fqCleartypeNatural
   Font.Name = 'Microsoft YaHei UI'
   Font.Style = []
   Position = poScreenCenter
@@ -85,6 +86,7 @@ object ZStudioMainForm: TZStudioMainForm
       Height = 32
       Caption = 'Z-Studio'
       Font.Height = -23
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = [fsBold]
       ParentFont = False
@@ -96,6 +98,7 @@ object ZStudioMainForm: TZStudioMainForm
       Height = 20
       Caption = 'Z 系开源项目本地体验启动器 · 2.15.0 · 网站驱动运行数据 · 在线 Demo 预览图库'
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = []
       ParentFont = False
@@ -163,6 +166,7 @@ object ZStudioMainForm: TZStudioMainForm
         Height = 20
         Caption = '后台任务'
         Font.Height = -14
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         Font.Style = [fsBold]
         ParentFont = False
@@ -229,6 +233,7 @@ object ZStudioMainForm: TZStudioMainForm
           AutoSize = False
           Caption = '条目详情'
           Font.Height = -13
+          Font.Quality = fqCleartypeNatural
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = [fsBold]
           ParentFont = False
@@ -242,6 +247,7 @@ object ZStudioMainForm: TZStudioMainForm
           AutoSize = False
           Caption = '请选择一个条目'
           Font.Height = -18
+          Font.Quality = fqCleartypeNatural
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = [fsBold]
           ParentFont = False
@@ -256,6 +262,7 @@ object ZStudioMainForm: TZStudioMainForm
           AutoSize = False
           Caption = ''
           Font.Height = -13
+          Font.Quality = fqCleartypeNatural
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = []
           ParentFont = False
@@ -277,6 +284,7 @@ object ZStudioMainForm: TZStudioMainForm
           Height = 20
           Caption = '项目预览图'
           Font.Height = -14
+          Font.Quality = fqCleartypeNatural
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = [fsBold]
           ParentFont = False
@@ -466,6 +474,7 @@ object ZStudioMainForm: TZStudioMainForm
           Height = 20
           Caption = '结果列表'
           Font.Height = -14
+          Font.Quality = fqCleartypeNatural
           Font.Name = 'Microsoft YaHei UI'
           Font.Style = [fsBold]
           ParentFont = False
@@ -521,6 +530,7 @@ object ZStudioMainForm: TZStudioMainForm
         AutoSize = False
         Caption = '正在从网站读取数据…'
         Font.Height = -24
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         Font.Style = [fsBold]
         ParentFont = False
@@ -535,6 +545,7 @@ object ZStudioMainForm: TZStudioMainForm
         AutoSize = False
         Caption = '正在下载最新目录、截图索引与下载规则，完成后自动进入。'
         Font.Height = -14
+        Font.Quality = fqCleartypeNatural
         Font.Name = 'Microsoft YaHei UI'
         ParentFont = False
       end

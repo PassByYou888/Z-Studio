@@ -8,7 +8,10 @@ program zstudio_cli;
 
 uses
   SysUtils, ZStudio.Config, ZStudio.Cli;
+{$R *.res}
 
 begin
+  RequireDerivedFormResource := True;
+  Application.Scaled := True;
   Halt(RunCliMain);
 end.

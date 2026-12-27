@@ -8,6 +8,7 @@ object ZImageViewerForm: TZImageViewerForm
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
   Font.Height = -13
+  Font.Quality = fqCleartypeNatural
   Font.Name = 'Microsoft YaHei UI'
   Font.Style = []
   KeyPreview = True
@@ -68,6 +69,7 @@ object ZImageViewerForm: TZImageViewerForm
       AutoSize = False
       Caption = ''
       Font.Height = -12
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = [fsBold]
       ParentFont = False
@@ -82,6 +84,7 @@ object ZImageViewerForm: TZImageViewerForm
       Alignment = taRightJustify
       Caption = '1 / 1'
       Font.Height = -12
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -92,6 +95,7 @@ object ZImageViewerForm: TZImageViewerForm
       Height = 18
       Caption = '← / → 切换 · Esc 关闭 · 也可以直接保存当前图片'
       Font.Height = -11
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end

@@ -8,6 +8,7 @@ object ZSettingsForm: TZSettingsForm
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
   Font.Height = -13
+  Font.Quality = fqCleartypeNatural
   Font.Name = 'Microsoft YaHei UI'
   Font.Style = []
   KeyPreview = True
@@ -46,6 +47,7 @@ object ZSettingsForm: TZSettingsForm
       Caption = '本机 Demo 根目录'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -90,6 +92,7 @@ object ZSettingsForm: TZSettingsForm
       Caption = '开源仓库下载目录'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -134,6 +137,7 @@ object ZSettingsForm: TZSettingsForm
       Caption = '模型下载目录'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -178,6 +182,7 @@ object ZSettingsForm: TZSettingsForm
       Caption = '本地知识目录'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -222,6 +227,7 @@ object ZSettingsForm: TZSettingsForm
       Caption = 'pmmake 路径'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -266,6 +272,7 @@ object ZSettingsForm: TZSettingsForm
       Caption = 'modelscope 路径'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -310,6 +317,7 @@ object ZSettingsForm: TZSettingsForm
       Caption = 'Python 解释器'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -354,6 +362,7 @@ object ZSettingsForm: TZSettingsForm
       Caption = '国内 PyPI 镜像'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -413,6 +422,7 @@ object ZSettingsForm: TZSettingsForm
       Caption = '环境探测结果'
       AutoSize = False
       Font.Height = -12
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       Font.Style = [fsBold]
       ParentFont = False

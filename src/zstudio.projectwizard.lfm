@@ -8,6 +8,7 @@ object ZProjectWizardForm: TZProjectWizardForm
   Font.Charset = DEFAULT_CHARSET
   Font.Color = clWindowText
   Font.Height = -13
+  Font.Quality = fqCleartypeNatural
   Font.Name = 'Microsoft YaHei UI'
   Font.Style = []
   KeyPreview = True
@@ -46,6 +47,7 @@ object ZProjectWizardForm: TZProjectWizardForm
       Caption = '工程名'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -75,6 +77,7 @@ object ZProjectWizardForm: TZProjectWizardForm
       Caption = '工程目录'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -118,6 +121,7 @@ object ZProjectWizardForm: TZProjectWizardForm
       Caption = '仓库目录'
       AutoSize = False
       Font.Height = -13
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -162,6 +166,7 @@ object ZProjectWizardForm: TZProjectWizardForm
       Caption = '本机已下载仓库（点选自动填入）'
       AutoSize = False
       Font.Height = -12
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
     end
@@ -194,6 +199,7 @@ object ZProjectWizardForm: TZProjectWizardForm
       AutoSize = False
       Caption = '就绪：选择工程目录和仓库目录后点击“一键接入”。'
       Font.Height = -12
+      Font.Quality = fqCleartypeNatural
       Font.Name = 'Microsoft YaHei UI'
       ParentFont = False
       WordWrap = True
