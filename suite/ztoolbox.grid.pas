@@ -15,13 +15,26 @@ uses
 type
   TZToolState = (ztsMissing, ztsReady, ztsActive);
 
+  TZEnvBind = class
+  public
+    Name: string;
+    Literal: string;
+    ToolId: string;
+    Base: string;      // root | dir
+    Rel: string;
+  end;
+
   TZToolItem = class
   public
     Id, Name, Version, Category, Role, Glyph, ExePath, WorkDir, Args, DownloadUrl: string;
     DownloadKind: string;
     DownloadCpu, DownloadCuda: string;
+    RootDir: string;
+    RootMarker: string;
     Processes: TStringList;
     Deps: TStringList;
+    Chains: TStringList;
+    Bindings: TList;
     Port: Integer;
     Installed: Boolean;
     State: TZToolState;
@@ -75,6 +88,8 @@ begin
   inherited Create;
   Processes := TStringList.Create;
   Deps := TStringList.Create;
+  Chains := TStringList.Create;
+  Bindings := TList.Create;
   Processes.CaseSensitive := False;
   Deps.Delimiter := ',';
   Port := 0;
@@ -83,7 +98,13 @@ begin
 end;
 
 destructor TZToolItem.Destroy;
+var
+  I: Integer;
 begin
+  for I := 0 to Bindings.Count - 1 do
+    TZEnvBind(Bindings[I]).Free;
+  Bindings.Free;
+  Chains.Free;
   Processes.Free;
   Deps.Free;
   inherited Destroy;
@@ -426,6 +447,9 @@ begin
     FSurface.Text(Item.Category, CR.Left + 16, CR.Bottom - 23, CR.Right - CR.Left - 32, 10, SubC, False, zaLeft, True);
     if Item.Deps.Count > 0 then
       FSurface.Text(IntToStr(Item.Deps.Count) + ' 项协作依赖', CR.Left + 16, CR.Bottom - 23,
+        CR.Right - CR.Left - 32 - Round(NW) - 14, 10, SubC, False, zaRight, True)
+    else if Item.Chains.Count > 0 then
+      FSurface.Text(IntToStr(Item.Chains.Count) + ' 条工具链', CR.Left + 16, CR.Bottom - 23,
         CR.Right - CR.Left - 32 - Round(NW) - 14, 10, SubC, False, zaRight, True);
   end;
 

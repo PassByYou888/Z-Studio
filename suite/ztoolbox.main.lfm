@@ -29,7 +29,7 @@ object ZToolBoxForm: TZToolBoxForm
     Title = 'Z 系工具大集合'
     Subtitle = 'Z-Studio 2.15 Flux Workbench · 统一入口 · 自动协作 · 缺资源降级'
     Glyph = 'grid'
-    Badge = 'Z-TOOLBOX 1.0.0'
+    Badge = 'Z-TOOLBOX 1.1.0'
   end
   object CardSide: TZCardPanel
     Left = 16
@@ -82,7 +82,7 @@ object ZToolBoxForm: TZToolBoxForm
       Width = 192
       Height = 92
       AutoSize = False
-      Caption = '灰色卡片 = 未安装；彩色卡片 = 已安装；绿色描边 = 已激活。启动一个工具时，已安装的上游依赖会自动拉起，缺资源时降级独立运行。'
+      Caption = '灰色卡片 = 未安装；彩色卡片 = 已安装；绿色描边 = 已激活。点击链路按钮按清单自动拉起工具并注入协作环境变量；缺资源时跳过并降级独立运行。'
       WordWrap = True
       Font.Height = -12
       Font.Quality = fqCleartypeNatural
@@ -138,11 +138,11 @@ object ZToolBoxForm: TZToolBoxForm
     TabOrder = 2
     Radius = 14
     object BtnImageChain: TZFlatButton
-      Left = 12
+      Left = 10
       Top = 8
-      Width = 150
+      Width = 118
       Height = 36
-      Caption = '图像生成链路'
+      Caption = '图像生成链'
       TabOrder = 0
       Kind = zbkPrimary
       Glyph = 'models'
@@ -151,11 +151,11 @@ object ZToolBoxForm: TZToolBoxForm
       OnClick = BtnImageChainClick
     end
     object BtnAgentChain: TZFlatButton
-      Left = 170
+      Left = 132
       Top = 8
-      Width = 150
+      Width = 118
       Height = 36
-      Caption = '智能体链路'
+      Caption = '智能体链'
       TabOrder = 1
       Kind = zbkSecondary
       Glyph = 'ai'
@@ -163,13 +163,39 @@ object ZToolBoxForm: TZToolBoxForm
       CornerRadius = 10
       OnClick = BtnAgentChainClick
     end
-    object BtnAllStart: TZFlatButton
-      Left = 328
+    object BtnVoiceChain: TZFlatButton
+      Left = 254
       Top = 8
-      Width = 132
+      Width = 118
       Height = 36
-      Caption = '一键协同启动'
+      Caption = '语音媒体链'
       TabOrder = 2
+      Kind = zbkSecondary
+      Glyph = 'send'
+      IconSize = 17
+      CornerRadius = 10
+      OnClick = BtnVoiceChainClick
+    end
+    object BtnDevChain: TZFlatButton
+      Left = 376
+      Top = 8
+      Width = 118
+      Height = 36
+      Caption = '工程发布链'
+      TabOrder = 3
+      Kind = zbkSecondary
+      Glyph = 'wizard'
+      IconSize = 17
+      CornerRadius = 10
+      OnClick = BtnDevChainClick
+    end
+    object BtnAllStart: TZFlatButton
+      Left = 498
+      Top = 8
+      Width = 118
+      Height = 36
+      Caption = '一键协同'
+      TabOrder = 4
       Kind = zbkSecondary
       Glyph = 'link'
       IconSize = 17
@@ -177,9 +203,9 @@ object ZToolBoxForm: TZToolBoxForm
       OnClick = BtnAllStartClick
     end
     object LblToolbarHint: TLabel
-      Left = 634
+      Left = 630
       Top = 17
-      Width = 122
+      Width = 128
       Height = 18
       Anchors = [akTop, akRight]
       Caption = '有资源协作 · 缺资源降级'

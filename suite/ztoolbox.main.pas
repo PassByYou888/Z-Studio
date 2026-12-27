@@ -36,6 +36,15 @@ function Process32FirstW(hSnapshot: THandle; var lppe: TZProcessEntry32W): BOOL;
 function Process32NextW(hSnapshot: THandle; var lppe: TZProcessEntry32W): BOOL; stdcall; external 'kernel32.dll';
 
 type
+  TZChainItem = class
+  public
+    Id: string;
+    Name: string;
+    Tools: TStringList;
+    constructor Create;
+    destructor Destroy; override;
+  end;
+
   TZToolBoxForm = class(TForm)
     Header: TZDialogHeader;
     CardSide: TZCardPanel;
@@ -49,6 +58,8 @@ type
     CardToolbar: TZCardPanel;
     BtnImageChain: TZFlatButton;
     BtnAgentChain: TZFlatButton;
+    BtnVoiceChain: TZFlatButton;
+    BtnDevChain: TZFlatButton;
     BtnAllStart: TZFlatButton;
     LblToolbarHint: TLabel;
     ToolGrid: TZToolGrid;
@@ -78,6 +89,8 @@ type
     procedure BtnUpdateCenterClick(Sender: TObject);
     procedure BtnImageChainClick(Sender: TObject);
     procedure BtnAgentChainClick(Sender: TObject);
+    procedure BtnVoiceChainClick(Sender: TObject);
+    procedure BtnDevChainClick(Sender: TObject);
     procedure BtnAllStartClick(Sender: TObject);
     procedure BtnLaunchClick(Sender: TObject);
     procedure BtnStopClick(Sender: TObject);
@@ -86,6 +99,7 @@ type
     procedure TimerTimer(Sender: TObject);
   private
     FItems: TList;
+    FChains: TList;
     FCatalogPath: string;
     FSuiteDir: string;
     FEdition: string;
@@ -100,6 +114,12 @@ type
     procedure UpdateDetail;
     function SelectedItem: TZToolItem;
     function FindItem(const AId: string): TZToolItem;
+    function FindChain(const AId: string): TZChainItem;
+    function ResolveRoot(const ExePath, Marker: string): string;
+    function SanitizeDisplay(const S: string): string;
+    function ApplyBindings(AItem: TZToolItem): Integer;
+    function ActiveCount: Integer;
+    procedure StartChain(const ChainId: string);
     function IsActive(AItem: TZToolItem): Boolean;
     function ProcessExists(const ExeName: string): Boolean;
     function PortOpen(const Host: string; APort: Integer): Boolean;
@@ -118,6 +138,32 @@ var
 implementation
 
 {$R *.lfm}
+
+constructor TZChainItem.Create;
+begin
+  inherited Create;
+  Tools := TStringList.Create;
+  Tools.Delimiter := ',';
+  Tools.StrictDelimiter := True;
+end;
+
+destructor TZChainItem.Destroy;
+begin
+  Tools.Free;
+  inherited Destroy;
+end;
+
+function ListHasText(SL: TStringList; const S: string): Boolean;
+var
+  I: Integer;
+begin
+  Result := False;
+  if SL = nil then
+    Exit;
+  for I := 0 to SL.Count - 1 do
+    if SL[I] = S then
+      Exit(True);
+end;
 
 function JStr(O: TJSONObject; const Key, Def: string): string;
 var
@@ -181,6 +227,7 @@ var
   SL: TStringList;
 begin
   FItems := TList.Create;
+  FChains := TList.Create;
   FSuiteDir := ExtractFileDir(ParamStr(0));
   FEdition := 'cpu';
   for I := 1 to ParamCount do
@@ -225,6 +272,7 @@ procedure TZToolBoxForm.FormDestroy(Sender: TObject);
 begin
   ClearItems;
   FItems.Free;
+  FChains.Free;
 end;
 
 function TZToolBoxForm.ExpandPath(const P: string): string;
@@ -265,16 +313,24 @@ begin
   for I := 0 to FItems.Count - 1 do
     TZToolItem(FItems[I]).Free;
   FItems.Clear;
+  if FChains <> nil then
+  begin
+    for I := 0 to FChains.Count - 1 do
+      TZChainItem(FChains[I]).Free;
+    FChains.Clear;
+  end;
 end;
 
 procedure TZToolBoxForm.LoadCatalog;
 var
   Data: TJSONData;
-  Root, TObj, DObj: TJSONObject;
-  Arr, PA, PrA, DepA: TJSONArray;
-  I, J: Integer;
+  Root, TObj, DObj, EObj, ChainObj: TJSONObject;
+  Arr, PA, PrA, DepA, EnvA, ChainArr, OrderA: TJSONArray;
+  I, J, K: Integer;
   Item: TZToolItem;
-  P, FirstPath: string;
+  Chain: TZChainItem;
+  Bind: TZEnvBind;
+  P, FirstPath, ToolId: string;
   Found: Boolean;
   FS: TFileStream;
 begin
@@ -348,6 +404,8 @@ begin
       if not Found then
         Item.ExePath := FirstPath;
       Item.Installed := Found;
+      Item.RootMarker := JStr(TObj, 'root_marker', '');
+      Item.RootDir := ResolveRoot(Item.ExePath, Item.RootMarker);
 
       if TObj.Find('workdir') <> nil then
         Item.WorkDir := ExpandPath(JStr(TObj, 'workdir', ''))
@@ -380,6 +438,22 @@ begin
         for J := 0 to DepA.Count - 1 do
           Item.Deps.Add(DepA.Strings[J]);
 
+      EnvA := TObj.Find('env') as TJSONArray;
+      if EnvA <> nil then
+        for J := 0 to EnvA.Count - 1 do
+        begin
+          if not (EnvA.Items[J] is TJSONObject) then
+            Continue;
+          EObj := TJSONObject(EnvA.Items[J]);
+          Bind := TZEnvBind.Create;
+          Bind.Name := JStr(EObj, 'name', '');
+          Bind.Literal := JStr(EObj, 'value', '');
+          Bind.ToolId := JStr(EObj, 'tool', '');
+          Bind.Base := JStr(EObj, 'base', 'root');
+          Bind.Rel := JStr(EObj, 'rel', '');
+          Item.Bindings.Add(Bind);
+        end;
+
       DObj := TObj.Find('download') as TJSONObject;
       if DObj <> nil then
       begin
@@ -390,6 +464,39 @@ begin
       end;
 
       FItems.Add(Item);
+    end;
+
+    ChainArr := Root.Find('chains') as TJSONArray;
+    if ChainArr <> nil then
+      for I := 0 to ChainArr.Count - 1 do
+      begin
+        if not (ChainArr.Items[I] is TJSONObject) then
+          Continue;
+        ChainObj := TJSONObject(ChainArr.Items[I]);
+        Chain := TZChainItem.Create;
+        Chain.Id := JStr(ChainObj, 'id', '');
+        Chain.Name := JStr(ChainObj, 'name', Chain.Id);
+        OrderA := ChainObj.Find('order') as TJSONArray;
+        if OrderA <> nil then
+          for J := 0 to OrderA.Count - 1 do
+            Chain.Tools.Add(OrderA.Strings[J]);
+        if (Chain.Id <> '') and (Chain.Tools.Count > 0) then
+          FChains.Add(Chain)
+        else
+          Chain.Free;
+      end;
+
+    DbgLog('chains count=' + IntToStr(FChains.Count));
+    for K := 0 to FChains.Count - 1 do
+    begin
+      Chain := TZChainItem(FChains[K]);
+      for J := 0 to Chain.Tools.Count - 1 do
+      begin
+        ToolId := Chain.Tools[J];
+        Item := FindItem(ToolId);
+        if (Item <> nil) and not ListHasText(Item.Chains, Chain.Name) then
+          Item.Chains.Add(Chain.Name);
+      end;
     end;
   finally
     Data.Free;
@@ -553,6 +660,124 @@ begin
       Exit(TZToolItem(FItems[I]));
 end;
 
+function TZToolBoxForm.FindChain(const AId: string): TZChainItem;
+var
+  I: Integer;
+begin
+  Result := nil;
+  if FChains = nil then
+    Exit;
+  for I := 0 to FChains.Count - 1 do
+    if SameText(TZChainItem(FChains[I]).Id, AId) then
+      Exit(TZChainItem(FChains[I]));
+end;
+
+function TZToolBoxForm.ResolveRoot(const ExePath, Marker: string): string;
+var
+  D, ParentDir: string;
+  I: Integer;
+begin
+  Result := ExtractFileDir(ExePath);
+  if (Marker = '') or (ExePath = '') then
+    Exit;
+  D := Result;
+  for I := 0 to 6 do
+  begin
+    if FileExists(IncludeTrailingPathDelimiter(D) + Marker) or
+       DirectoryExists(IncludeTrailingPathDelimiter(D) + Marker) then
+      Exit(D);
+    ParentDir := ExtractFileDir(D);
+    if (ParentDir = '') or SameText(ParentDir, D) then
+      Break;
+    D := ParentDir;
+  end;
+end;
+
+function TZToolBoxForm.SanitizeDisplay(const S: string): string;
+var
+  I: Integer;
+begin
+  Result := S;
+  I := 1;
+  while I <= Length(Result) - 2 do
+  begin
+    if (Result[I] in ['A'..'Z', 'a'..'z']) and (Result[I + 1] = ':') and
+       (Result[I + 2] = '\') and
+       ((I = 1) or (Result[I - 1] in [' ', #9, #13, #10, '"', '''', '=', ',', ';'])) then
+    begin
+      Delete(Result, I, 2);
+      Insert('…', Result, I);
+    end;
+    Inc(I);
+  end;
+end;
+
+function TZToolBoxForm.ApplyBindings(AItem: TZToolItem): Integer;
+var
+  I: Integer;
+  B: TZEnvBind;
+  Target: TZToolItem;
+  Base, Val, Alt: string;
+begin
+  Result := 0;
+  if (AItem = nil) or (AItem.Bindings.Count = 0) then
+    Exit;
+  for I := 0 to AItem.Bindings.Count - 1 do
+  begin
+    B := TZEnvBind(AItem.Bindings[I]);
+    if B.Name = '' then
+      Continue;
+    Val := '';
+    if B.ToolId = '' then
+      Val := ExpandPath(B.Literal)
+    else
+    begin
+      Target := FindItem(B.ToolId);
+      if (Target = nil) or (not Target.Installed) then
+        Continue;
+      if SameText(B.Base, 'dir') then
+        Base := ExtractFileDir(Target.ExePath)
+      else
+        Base := Target.RootDir;
+      if Base = '' then
+        Continue;
+      if B.Rel = '' then
+      begin
+        if not DirectoryExists(Base) then
+          Continue;
+        Val := Base;
+      end
+      else
+      begin
+        Val := IncludeTrailingPathDelimiter(Base) + B.Rel;
+        if not FileExists(Val) and SameText(B.Base, 'root') then
+        begin
+          Alt := IncludeTrailingPathDelimiter(ExtractFileDir(Target.ExePath)) + B.Rel;
+          if FileExists(Alt) then
+            Val := Alt;
+        end;
+        if not FileExists(Val) then
+          Continue;
+      end;
+    end;
+    if Val = '' then
+      Continue;
+    SetEnvironmentVariable(PChar(B.Name), PChar(Val));
+    DbgLog('bind ' + B.Name + '=' + Val);
+    Inc(Result);
+  end;
+end;
+
+function TZToolBoxForm.ActiveCount: Integer;
+var
+  I: Integer;
+begin
+  Result := 0;
+  for I := 0 to FItems.Count - 1 do
+    if TZToolItem(FItems[I]).State = ztsActive then
+      Inc(Result);
+end;
+
 function TZToolBoxForm.DownloadUrlFor(AItem: TZToolItem): string;
 begin
   Result := AItem.DownloadUrl;
@@ -594,12 +819,12 @@ begin
   if Item.Installed then
   begin
     if Item.Args <> '' then
-      MemoPath.Text := Item.ExePath + #13#10 + Item.Args
+      MemoPath.Text := SanitizeDisplay(Item.ExePath + #13#10 + Item.Args)
     else
-      MemoPath.Text := Item.ExePath;
+      MemoPath.Text := SanitizeDisplay(Item.ExePath);
   end
   else
-    MemoPath.Text := '尚未安装。点击「安装 / 下载」获取官方安装包。' + #13#10 + Item.ExePath;
+    MemoPath.Text := '尚未安装。点击「安装 / 下载」获取官方安装包。' + #13#10 + SanitizeDisplay(Item.ExePath);
   MemoDeps.Lines.BeginUpdate;
   try
     MemoDeps.Lines.Clear;
@@ -618,6 +843,18 @@ begin
         else
           MemoDeps.Lines.Add('○ ' + Dep.Name + ' · 未安装（降级运行）');
       end;
+    if Item.Chains.Count > 0 then
+    begin
+      S := '';
+      for I := 0 to Item.Chains.Count - 1 do
+      begin
+        if S <> '' then
+          S := S + ' · ';
+        S := S + Item.Chains[I];
+      end;
+      MemoDeps.Lines.Add('');
+      MemoDeps.Lines.Add('工具链：' + S);
+    end;
   finally
     MemoDeps.Lines.EndUpdate;
   end;
@@ -744,11 +981,10 @@ end;
 
 procedure TZToolBoxForm.StartTool(AItem: TZToolItem; Depth: Integer; out Note: string);
 var
-  I: Integer;
+  I, BindCount: Integer;
   Dep: TZToolItem;
   SubNote: string;
-  FontCli, SdApi: string;
-  FontItem: TZToolItem;
+  StatusText: string;
 begin
   Note := '';
   if (AItem = nil) or (Depth > 6) then
@@ -782,21 +1018,8 @@ begin
     end;
   end;
 
-  { 把上游工具的实际路径注入环境变量，让下游无需人工配置即可协作。 }
-  if AItem.Id = 'z-imlang' then
-  begin
-    FontItem := FindItem('z-fontstudio');
-    if (FontItem <> nil) and FontItem.Installed then
-    begin
-      FontCli := ExtractFileDir(FontItem.ExePath) + '\zfontstudio-cli.exe';
-      if FileExists(FontCli) then
-        SetEnvironmentVariable('Z_FONTSTUDIO_CLI', PChar(FontCli));
-    end;
-    if FindItem('zsd-studio') <> nil then
-      SetEnvironmentVariable('Z_SD_API_URL', PChar('http://127.0.0.1:8795'));
-  end;
-  if AItem.Id = 'zsearch-studio' then
-    SetEnvironmentVariable('ZWIKI_URL', PChar('http://127.0.0.1:8790'));
+  { 清单驱动的协作环境变量：仅绑定已安装的上游资源，缺资源自动跳过。 }
+  BindCount := ApplyBindings(AItem);
 
   if LaunchProcess(AItem) then
   begin
@@ -804,10 +1027,12 @@ begin
     AItem.State := ztsReady;
     if IsActive(AItem) then
       AItem.State := ztsActive;
-    if Note = '' then
-      SetStatus('已启动：' + AItem.Name)
-    else
-      SetStatus('已启动：' + AItem.Name + ' · ' + Note);
+    StatusText := '已启动：' + AItem.Name;
+    if BindCount > 0 then
+      StatusText := StatusText + ' · 已注入 ' + IntToStr(BindCount) + ' 项协作参数';
+    if Note <> '' then
+      StatusText := StatusText + ' · ' + Note;
+    SetStatus(StatusText);
   end;
   UpdateStatuses(False);
 end;
@@ -908,80 +1133,129 @@ begin
     SetStatus('Z-UpdateCenter 尚未安装，可先在工具卡片中安装。');
 end;
 
-procedure TZToolBoxForm.BtnImageChainClick(Sender: TObject);
+procedure TZToolBoxForm.StartChain(const ChainId: string);
 var
+  Chain: TZChainItem;
+  I, LastIdx, Processed, Missing, ActiveBefore, NewActive: Integer;
   Item: TZToolItem;
-  Note: string;
+  Note, S: string;
 begin
-  { 图像生成链：zSD 后端 → FontStudio（字体）→ Z.ImLang Workbench }
-  Item := FindItem('zsd-studio');
-  if (Item <> nil) and Item.Installed then
-    StartTool(Item, 0, Note);
-  Item := FindItem('z-fontstudio');
-  if (Item <> nil) and Item.Installed then
-    StartTool(Item, 0, Note);
-  Item := FindItem('z-imlang');
-  if Item <> nil then
+  Chain := FindChain(ChainId);
+  if Chain = nil then
   begin
-    if Item.Installed then
-    begin
-      StartTool(Item, 0, Note);
-      ToolGrid.SetSelected(FItems.IndexOf(Item), True);
-      if Pos('降级', Note) > 0 then
-        SetStatus('图像链路已启动（降级模式）：ImLang 可独立编辑，但未检测到完整生成底座。')
-      else
-        SetStatus('图像链路已启动：zSD → Z.ImLang（FontStudio 字体协作已注入）。');
-    end
-    else
-      SetStatus('图像链路：Z.ImLang 未安装，请先安装后重试。');
+    SetStatus('未在工具清单中找到链路：' + ChainId);
+    Exit;
   end;
+  UpdateStatuses(False);
+  ActiveBefore := ActiveCount;
+  LastIdx := -1;
+  Processed := 0;
+  Missing := 0;
+  for I := 0 to Chain.Tools.Count - 1 do
+  begin
+    Item := FindItem(Chain.Tools[I]);
+    if Item = nil then
+      Continue;
+    if not Item.Installed then
+    begin
+      Inc(Missing);
+      Continue;
+    end;
+    StartTool(Item, 0, Note);
+    Inc(Processed);
+    LastIdx := FItems.IndexOf(Item);
+  end;
+  Sleep(500);
+  UpdateStatuses(True);
+  NewActive := ActiveCount - ActiveBefore;
+  if LastIdx >= 0 then
+    ToolGrid.SetSelected(LastIdx, True);
+  S := Chain.Name + '已联动启动：处理 ' + IntToStr(Processed) + ' 个工具，当前已激活 ' +
+    IntToStr(ActiveCount) + ' 个（本次新增 ' + IntToStr(NewActive) + ' 个）';
+  if Missing > 0 then
+    S := S + '，跳过未安装 ' + IntToStr(Missing) + ' 个（缺资源工具可独立运行）';
+  SetStatus(S);
+end;
+
+procedure TZToolBoxForm.BtnImageChainClick(Sender: TObject);
+begin
+  StartChain('image');
 end;
 
 procedure TZToolBoxForm.BtnAgentChainClick(Sender: TObject);
-var
-  Item: TZToolItem;
-  Note: string;
 begin
-  { 智能体链：zWiki → ZSearch → Z-AgentHub → Z-AgentChat }
-  Item := FindItem('zwiki-lf');
-  if (Item <> nil) and Item.Installed then
-    StartTool(Item, 0, Note);
-  Item := FindItem('zsearch-studio');
-  if (Item <> nil) and Item.Installed then
-    StartTool(Item, 0, Note);
-  Item := FindItem('z-agenthub');
-  if (Item <> nil) and Item.Installed then
-    StartTool(Item, 0, Note);
-  Item := FindItem('z-agentchat');
-  if (Item <> nil) and Item.Installed then
-  begin
-    StartTool(Item, 0, Note);
-    ToolGrid.SetSelected(FItems.IndexOf(Item), True);
-    SetStatus('智能体链路已启动：zWiki → ZSearch → Z-AgentHub → Z-AgentChat。');
-  end
-  else
-    SetStatus('智能体链路：Z-AgentChat 未安装，可只启动 Hub 或搜索工具。');
+  StartChain('agent');
+end;
+
+procedure TZToolBoxForm.BtnVoiceChainClick(Sender: TObject);
+begin
+  StartChain('voice');
+end;
+
+procedure TZToolBoxForm.BtnDevChainClick(Sender: TObject);
+begin
+  StartChain('devops');
 end;
 
 procedure TZToolBoxForm.BtnAllStartClick(Sender: TObject);
 var
-  I: Integer;
+  I, J, Processed, Missing, ActiveBefore, NewActive: Integer;
   Item: TZToolItem;
-  Note: string;
-  Started: Integer;
-begin
-  Started := 0;
-  for I := 0 to FItems.Count - 1 do
+  Chain: TZChainItem;
+  Note, ToolId: string;
+  Seen: TStringList;
+
+  procedure LaunchOne(AItem: TZToolItem);
   begin
-    Item := TZToolItem(FItems[I]);
-    if Item.Installed and (Item.State <> ztsActive) then
+    if AItem = nil then
+      Exit;
+    if not AItem.Installed then
     begin
-      StartTool(Item, 0, Note);
-      Inc(Started);
+      Inc(Missing);
+      Exit;
     end;
+    StartTool(AItem, 0, Note);
+    Inc(Processed);
   end;
+
+begin
+  Processed := 0;
+  Missing := 0;
+  UpdateStatuses(False);
+  ActiveBefore := ActiveCount;
+  Seen := TStringList.Create;
+  try
+    Seen.CaseSensitive := False;
+    { 先按清单中的工具链顺序联动，再补上未归入链路的工具。 }
+    for I := 0 to FChains.Count - 1 do
+    begin
+      Chain := TZChainItem(FChains[I]);
+      for J := 0 to Chain.Tools.Count - 1 do
+      begin
+        ToolId := Chain.Tools[J];
+        if ListHasText(Seen, ToolId) then
+          Continue;
+        Seen.Add(ToolId);
+        LaunchOne(FindItem(ToolId));
+      end;
+    end;
+    for I := 0 to FItems.Count - 1 do
+    begin
+      Item := TZToolItem(FItems[I]);
+      if ListHasText(Seen, Item.Id) then
+        Continue;
+      Seen.Add(Item.Id);
+      LaunchOne(Item);
+    end;
+  finally
+    Seen.Free;
+  end;
+  Sleep(500);
   UpdateStatuses(True);
-  SetStatus('已执行一键协同启动，共处理 ' + IntToStr(Started) + ' 个可用工具。');
+  NewActive := ActiveCount - ActiveBefore;
+  SetStatus('全链路协同完成：处理 ' + IntToStr(Processed) + ' 个工具，当前已激活 ' +
+    IntToStr(ActiveCount) + ' 个（本次新增 ' + IntToStr(NewActive) + ' 个），跳过未安装 ' +
+    IntToStr(Missing) + ' 个。');
 end;
 
 procedure TZToolBoxForm.TimerTimer(Sender: TObject);

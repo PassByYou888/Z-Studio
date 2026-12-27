@@ -61,11 +61,11 @@ foreach ($Ed in $Editions) {
   $Iss = Join-Path $Suite "installer\ZToolBox.iss"
   & $InnoCompiler "/DStageDir=$Stage" "/DOutputDir=$OutputDir" "/DEdition=$Name" "/DAppGuid=$($Ed.Guid)" $Iss
   if ($LASTEXITCODE -ne 0) { throw "ISCC failed for edition $Name (exit $LASTEXITCODE)" }
-  Write-Host "Built: $OutputDir\ZToolBox-Suite-1.0.0-$Name.exe"
+  Write-Host "Built: $OutputDir\ZToolBox-Suite-1.1.0-$Name.exe"
 }
 
 $Lines = @()
-Get-ChildItem -LiteralPath $OutputDir -Filter "ZToolBox-Suite-1.0.0-*.exe" | Sort-Object Name | ForEach-Object {
+Get-ChildItem -LiteralPath $OutputDir -Filter "ZToolBox-Suite-1.1.0-*.exe" | Sort-Object Name | ForEach-Object {
   $Hash = (Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash.ToLowerInvariant()
   $Lines += ("{0}  {1}  {2}" -f $Hash, $_.Length, $_.Name)
 }

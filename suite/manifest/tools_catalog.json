@@ -1,8 +1,30 @@
 {
   "suite": "Z-Studio Tools Collection",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "ui_standard": "Z-Studio 2.15 Flux Workbench",
-  "release_tag": "z-tools-1.0.0",
+  "release_tag": "z-tools-1.1.0",
+  "chains": [
+    {
+      "id": "image",
+      "name": "图像生成链",
+      "order": ["zsd-studio", "z-fontbuilder", "z-fontstudio", "z-imlang", "z-iconstudio", "zcaption", "z-mediastudio"]
+    },
+    {
+      "id": "agent",
+      "name": "智能体链",
+      "order": ["zwiki-lf", "zsearch-studio", "z-agenthub", "z-agentchat"]
+    },
+    {
+      "id": "voice",
+      "name": "语音媒体链",
+      "order": ["ztts-studio", "zasr-studio", "zcaption", "z-mediastudio", "zfiletunnel"]
+    },
+    {
+      "id": "devops",
+      "name": "工程发布链",
+      "order": ["z-iconstudio", "z-fontbuilder", "z-snap", "z-updatecenter", "zinstaller"]
+    }
+  ],
   "tools": [
     {
       "id": "z-agenthub",
@@ -14,7 +36,15 @@
       "paths": ["{localappdata}\\Programs\\Z-AgentHub\\bin\\ZAgentHub.Desktop.exe", "R:\\Z-AgentHub\\installer\\stage\\bin\\ZAgentHub.Desktop.exe"],
       "processes": ["ZAgentHub.Desktop.exe", "hub_runtime.py"],
       "port": 19200,
+      "root_marker": "src\\hub_server.py",
       "deps": ["zsearch-studio", "zwiki-lf"],
+      "env": [
+        {"name": "ZSEARCH_DIR", "tool": "zsearch-studio", "base": "root"},
+        {"name": "ZWIKI_DIR", "tool": "zwiki-lf", "base": "root"},
+        {"name": "IMLANG_DIR", "tool": "z-imlang", "base": "root"},
+        {"name": "ZSDCPP_DIR", "tool": "zsd-studio", "base": "root"},
+        {"name": "ZWIKI_URL", "value": "http://127.0.0.1:8790"}
+      ],
       "download": {
         "kind": "inno",
         "cpu": "https://github.com/PassByYou888/Z-Studio/releases/download/z-tools-1.0.0/Z-AgentHub-Setup-1.1.3-win-cpu.exe",
@@ -32,6 +62,14 @@
       "processes": ["zagentchat.exe"],
       "port": 0,
       "deps": ["z-agenthub", "zsearch-studio", "zwiki-lf"],
+      "env": [
+        {"name": "ZWIKI_URL", "value": "http://127.0.0.1:8790"},
+        {"name": "ZSEARCH_EXE", "tool": "zsearch-studio", "base": "dir", "rel": "app\\zsearch.exe"},
+        {"name": "ZTTS_STUDIO_HOME", "tool": "ztts-studio", "base": "root"},
+        {"name": "ZTTS_PYTHON", "tool": "ztts-studio", "base": "root", "rel": "runtime\\python\\python.exe"},
+        {"name": "ZASR_STUDIO_HOME", "tool": "zasr-studio", "base": "root"},
+        {"name": "ZASR_PYTHON", "tool": "zasr-studio", "base": "root", "rel": "runtime\\python\\python.exe"}
+      ],
       "download": {
         "kind": "zip",
         "url": "https://github.com/PassByYou888/Z-AgentChat/releases/download/v3.4.2/zagentchat-win64-v3.4.2-portable.zip"
@@ -47,7 +85,11 @@
       "paths": ["C:\\Program Files\\ZSearch Studio\\ZSearch Studio.exe", "R:\\ZSearch-Studio\\dist\\stage\\ZSearch Studio.exe"],
       "processes": ["ZSearch Studio.exe", "zsearch.exe"],
       "port": 0,
+      "root_marker": "core\\zsearch_mcp.py",
       "deps": ["zwiki-lf"],
+      "env": [
+        {"name": "ZWIKI_URL", "value": "http://127.0.0.1:8790"}
+      ],
       "download": {
         "kind": "inno",
         "url": "https://github.com/PassByYou888/ZSearch-Studio/releases/download/v1.5.0/ZSearchStudio-Setup-1.5.0.exe"
@@ -63,6 +105,7 @@
       "paths": ["{localappdata}\\Programs\\zWiki-LF\\zWiki 控制中心.exe", "R:\\zWiki-LF\\installer\\stage\\payload\\zWiki 控制中心.exe"],
       "processes": ["zWiki 控制中心.exe", "zWiki-ctl.exe"],
       "port": 8790,
+      "root_marker": "wiki_mcp.py",
       "deps": [],
       "download": {
         "kind": "inno",
@@ -79,6 +122,7 @@
       "paths": ["C:\\Program Files\\zSD Studio\\zSDStudio.exe", "R:\\zSDCPP-LF\\dist\\stage-cpu\\zSDStudio.exe"],
       "processes": ["zSDStudio.exe"],
       "port": 8795,
+      "root_marker": "deploy\\zsd_mcp.exe",
       "deps": [],
       "download": {
         "kind": "inno",
@@ -96,7 +140,12 @@
       "paths": ["C:\\Program Files\\Z.ImLang Workbench\\Z.ImLang.Workbench.exe", "G:\\Z-ImLang\\demos\\lazarus\\Binary\\_343_ImLangWorkbench.exe"],
       "processes": ["Z.ImLang.Workbench.exe", "_343_ImLangWorkbench.exe"],
       "port": 19892,
+      "root_marker": "demos\\lazarus\\Binary\\imlang-mcp.exe",
       "deps": ["zsd-studio", "z-fontstudio"],
+      "env": [
+        {"name": "Z_SD_API_URL", "value": "http://127.0.0.1:8795"},
+        {"name": "Z_FONTSTUDIO_CLI", "tool": "z-fontstudio", "base": "dir", "rel": "zfontstudio-cli.exe"}
+      ],
       "download": {
         "kind": "inno",
         "url": "https://github.com/PassByYou888/Z-ImLang/releases/download/v1.7.0/Z.ImLang-Workbench-Setup-1.7.0.exe"
@@ -123,10 +172,10 @@
       "name": "Z-FontBuilder",
       "version": "1.1.2",
       "category": "图像与设计",
-      "role": "字体资源构建器，把字体转换为 Z 系运行时可直接加载的格式。",
+      "role": "字体资源构建器（CLI / MCP），把字体转换为 Z 系运行时可直接加载的格式。",
       "glyph": "projects",
-      "paths": ["{suite}\\apps\\z-fontbuilder\\zfontbuilder.exe", "R:\\Z-FontBuilder\\release\\Z-FontBuilder-1.1.2-win64\\zfontbuilder.exe", "R:\\Z-FontBuilder\\demos\\lazarus\\Binary\\zfontbuilder-cli.exe"],
-      "processes": ["zfontbuilder.exe", "zfontbuilder-cli.exe"],
+      "paths": ["{suite}\\apps\\z-fontbuilder\\zfontbuilder.exe", "R:\\Z-FontBuilder\\release\\Z-FontBuilder-1.1.2-win64\\zfontbuilder.exe", "{suite}\\apps\\z-fontbuilder\\zfontbuilder-mcp.exe", "R:\\Z-FontBuilder\\release\\Z-FontBuilder-1.1.2-win64\\zfontbuilder-mcp.exe", "R:\\Z-FontBuilder\\demos\\lazarus\\Binary\\zfontbuilder-mcp.exe"],
+      "processes": ["zfontbuilder.exe", "zfontbuilder-mcp.exe"],
       "port": 0,
       "deps": [],
       "download": {
@@ -171,7 +220,7 @@
       "name": "zCaption Studio",
       "version": "0.2.0",
       "category": "图像与设计",
-      "role": "字幕识别、比对与编辑工作台，为媒体资产补齐可检索字幕。",
+      "role": "本地图像描述工作台（Florence-2 / BLIP / OFA-CN），为生成素材补齐提示词反推与内容理解。",
       "glyph": "projects",
       "paths": ["{suite}\\apps\\zcaption\\zCaption_Studio.exe", "R:\\zCaption-LF\\Binary\\zCaption_Studio.exe"],
       "processes": ["zCaption_Studio.exe", "zCaption_Compare.exe"],
@@ -205,11 +254,12 @@
       "category": "语音与传输",
       "role": "本地文字转语音工作台，向智能体与媒体工具提供语音合成服务。",
       "glyph": "send",
-      "paths": ["C:\\Program Files\\zTTS-Studio\\runtime\\python\\pythonw.exe", "R:\\zTTS-Studio\\dist\\stage\\runtime\\python\\pythonw.exe"],
+      "paths": ["C:\\Program Files\\zTTS-Studio\\runtime\\python\\python.exe", "R:\\zTTS-Studio\\dist\\stage\\runtime\\python\\python.exe"],
       "workdirs": ["C:\\Program Files\\zTTS-Studio", "R:\\zTTS-Studio\\dist\\stage"],
       "args": "-X utf8 ztts_studio.py --serve --host 127.0.0.1 --port 8780",
       "processes": [],
       "port": 8780,
+      "root_marker": "ztts_studio.py",
       "deps": [],
       "download": {
         "kind": "inno",
@@ -223,11 +273,12 @@
       "category": "语音与传输",
       "role": "本地语音识别工作台，把会议、视频和口述音频转成可检索文字。",
       "glyph": "ai",
-      "paths": ["C:\\Program Files\\zASR-Studio\\runtime\\python\\pythonw.exe", "R:\\zASR-Studio\\dist\\stage\\runtime\\python\\pythonw.exe"],
+      "paths": ["C:\\Program Files\\zASR-Studio\\runtime\\python\\python.exe", "R:\\zASR-Studio\\dist\\stage\\runtime\\python\\python.exe"],
       "workdirs": ["C:\\Program Files\\zASR-Studio", "R:\\zASR-Studio\\dist\\stage"],
       "args": "-X utf8 zasr_studio.py --serve --host 127.0.0.1 --port 8781",
       "processes": [],
       "port": 8781,
+      "root_marker": "zasr_studio.py",
       "deps": [],
       "download": {
         "kind": "inno",
