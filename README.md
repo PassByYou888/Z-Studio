@@ -275,6 +275,28 @@ bin/zstudio-cli.exe --version
 
 MIT 许可证，详见根目录 [LICENSE](LICENSE)。按“现状”提供，无明示或暗示担保。
 
+## Z 系工具体系与仓库互链
+
+- 工具体系底座：Z-AgentHub（含 Z-AgentHub RAG 信息支持子系统）。
+- 依赖 Z-AgentHub 的工具：Z-AgentHub RAG、Z-AgentChat、ZSearch Studio、zWiki-LF。
+- 层级关系：Z-AgentChat 是最高层应用；其下为中间层 ZSearch Studio；底座为 Z-AgentHub（含 RAG）。
+- 检索链路：Z-AgentChat 触发搜索时，把搜索请求转给 ZSearch Studio；ZSearch Studio 按当前环境决定是否检索 zWiki-LF，并同时把查询转给 Z-AgentHub RAG。
+- 本仓库定位：本仓库是 Z 系工具体系中的总入口桌面工作台，与检索链上的 Z-AgentChat、ZSearch Studio、zWiki-LF 通过 Z-AgentHub 关联。
+
+### 其他 Z 系工具仓库
+
+- Z-AgentHub（含 RAG）：https://github.com/PassByYou888/Z-AgentHub
+- Z-AgentChat：https://github.com/PassByYou888/Z-AgentChat
+- ZSearch Studio：https://github.com/PassByYou888/ZSearch-Studio
+- Z-MediaStudio：https://github.com/PassByYou888/Z-MediaStudio
+- Z.ImLang Studio：https://github.com/PassByYou888/Z-ImLang
+- zCaption Studio（zCaption-LF）：https://github.com/PassByYou888/zCaption-LF
+- zWiki-LF：https://github.com/PassByYou888/zWiki-LF
+- zFileTunnel-LF：https://github.com/PassByYou888/zFileTunnel-LF
+- Z-Snap：https://github.com/PassByYou888/Z-Snap
+- zSDCPP-LF（zSDStudio）：https://github.com/PassByYou888/zSDCPP-LF
+- zShell（远程执行工作室）：https://github.com/PassByYou888/zShell
+
 ## 技术体系与代码量
 
 - 语言与框架：Pascal（Lazarus + FPC，LCL），SQLite 动态库，WinHTTP 动态库，GDI+ 自绘渲染，Python 3 数据采集与同步编译脚本。
